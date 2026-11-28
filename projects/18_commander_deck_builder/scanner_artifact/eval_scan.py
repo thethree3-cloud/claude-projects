@@ -40,6 +40,7 @@ P18 = HERE.parent
 PAGE = HERE / "index.html"
 TRUTH = P18 / "fixtures" / "binder_truth.json"
 CARDS = P18 / "data" / "scanner_artifact" / "cards.json"
+FLAVOR = P18 / "data" / "scanner_artifact" / "flavor.json"
 OUT = P18 / "data" / "scanner_eval"
 ENV = P18.parents[1] / ".env"
 
@@ -118,8 +119,10 @@ def lev(a, b, cap):
 
 
 class Matcher:
-    def __init__(self, names):
+    def __init__(self, names, flavor=None):
         self.by_key, self.by_first, self.names = {}, {}, names
+        # Alternate printed names (flavor.json): "Battle Bus" -> Smuggler's Copter, as the page does.
+        self.flavor = {norm(k): v for k, v in (flavor or {}).items()}
         for n in names:
             k, front = norm(n), norm(n.split(" // ")[0])
             self.by_key.setdefault(k, n)
@@ -133,6 +136,8 @@ class Matcher:
         hit = self.by_key.get(k) or self.by_key.get(norm(k.split(" // ")[0]))
         if hit:
             return hit, "exact"
+        if k in self.flavor:
+            return self.flavor[k], "flavor"
         cap = max(2, len(k) // 5)
         best, best_d = None, cap + 1
         for n in self.by_first.get(k[0], []):
@@ -213,7 +218,8 @@ def main(argv=None):
     args = ap.parse_args(argv)
     load_dotenv(ENV)
     client = anthropic.Anthropic()
-    matcher = Matcher([r[0] for r in json.loads(CARDS.read_text(encoding="utf-8"))])
+    matcher = Matcher([r[0] for r in json.loads(CARDS.read_text(encoding="utf-8"))],
+                      json.loads(FLAVOR.read_text(encoding="utf-8")) if FLAVOR.exists() else None)
     truth = json.loads(TRUTH.read_text(encoding="utf-8"))
     results = []
     for case_id, im, expected in cases(args.photos, truth, args.only):

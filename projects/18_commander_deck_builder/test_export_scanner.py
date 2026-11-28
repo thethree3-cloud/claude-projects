@@ -96,5 +96,24 @@ class RisingTests(unittest.TestCase):
         self.assertIsNone(export_scanner_data.rising_cards(self.trends(("X", 40, None), base=0)))
 
 
+class FlavorTests(unittest.TestCase):
+    def test_flavor_names_map_to_known_cards(self):
+        import gzip
+        with tempfile.TemporaryDirectory() as tmp:
+            bulk = Path(tmp) / "b.jsonl.gz"
+            rows = [{"name": "Smuggler's Copter", "flavor_name": "Battle Bus"},
+                    {"name": "Smuggler's Copter"},                                       # no flavor name
+                    {"name": "Some Unknown Card", "flavor_name": "Ignored"},              # not a known card
+                    {"name": "Fire // Ice", "card_faces": [{"name": "Fire", "flavor_name": "Hot"}, {"name": "Ice"}]},
+                    {"name": "Sol Ring", "flavor_name": "Sol Ring"}]                      # same as the name
+            with gzip.open(bulk, "wt", encoding="utf-8") as f:
+                f.write("\n".join(json.dumps(r) for r in rows))
+            got = export_scanner_data.export_flavor_names({"Smuggler's Copter", "Fire // Ice", "Sol Ring"}, bulk)
+        self.assertEqual(got, {"Battle Bus": "Smuggler's Copter", "Hot": "Fire // Ice"})
+
+    def test_missing_bulk_gives_empty(self):
+        self.assertEqual(export_scanner_data.export_flavor_names({"X"}, Path("/nonexistent.gz")), {})
+
+
 if __name__ == "__main__":
     unittest.main()

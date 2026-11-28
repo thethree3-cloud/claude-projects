@@ -21,6 +21,9 @@ files), so the facts it needs ship beside it as compact JSON:
     rising.json     cards showing up in clearly more new Archidekt decks this week than
                     in the 4 weeks before (data/archidekt.sqlite, sampled daily); only
                     rises that pass a two-proportion z test are kept
+    flavor.json     {printed flavor name: card name}: Secret Lair / Universes Beyond cards
+                    printed with another name in the title bar ("Battle Bus" is Smuggler's
+                    Copter), from the cached Scryfall bulk file
     meta.json       when the prices were last updated, counts
 
 No API calls: it reads data/cache/cards.sqlite and data/cache/edhrec_*.json.
@@ -310,6 +313,30 @@ def export_rising(path=None, log=print):
     return r
 
 
+BULK = HERE / "data" / "cache" / "default-cards.jsonl.gz"
+
+
+def export_flavor_names(known, bulk=BULK):
+    """``{flavor name: card name}`` for printings whose title bar shows a different name.
+    ``known`` limits it to cards the page knows. Empty if the bulk file isn't there."""
+    import gzip
+    out = {}
+    if not Path(bulk).exists():
+        return out
+    with gzip.open(bulk, "rt", encoding="utf-8") as f:
+        for line in f:
+            if '"flavor_name"' not in line:
+                continue
+            d = json.loads(line)
+            name = d.get("name")
+            if name not in known:
+                continue
+            for fn in [d.get("flavor_name")] + [x.get("flavor_name") for x in d.get("card_faces") or []]:
+                if fn and fn != name and fn not in known:
+                    out[fn] = name
+    return out
+
+
 def write_lines(path, records):
     """A JSON array with one record per line (easy to diff, still one JSON.parse)."""
     with path.open("w", encoding="utf-8") as f:
@@ -355,6 +382,9 @@ def export_all(out=DEFAULT_OUT, log=print):
     wanted = WANTED.read_text(encoding="utf-8").splitlines() if WANTED.exists() else []
     top_cmd = export_top_commanders(conn, wanted=wanted, log=log)
     (args.out / "top_commanders.json").write_text(json.dumps(top_cmd, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    flavor = export_flavor_names({c[0] for c in cards})
+    (args.out / "flavor.json").write_text(json.dumps(flavor, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    log(f"flavor names: {len(flavor)}")
     rising = export_rising(log=log)
     (args.out / "rising.json").write_text(json.dumps(rising or {"cards": {}}, ensure_ascii=False, separators=(",", ":")),
                                           encoding="utf-8")

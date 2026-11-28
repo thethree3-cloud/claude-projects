@@ -76,6 +76,29 @@ python scanner_artifact/eval_scan.py --photos /mnt/c/Users/<you>/Downloads/magic
     combos are not checked here);
   - swap ideas and popular missing cards, with a budget filter;
   - copy buttons, and a review from Claude.
+- **Buy:** a shopping list (synced like the pile) that shows each card's
+  cheapest regular printing, how much that saves against a typical printing,
+  and a total, then exports TCGplayer Mass Entry or a CSV. Cards already in
+  your pile are left out. Buy-timing tags come from the 14 weekly prices:
+  *Near its low*, *Dropping*, *Spiked: wait*, and *May climb* (Rising on
+  Archidekt). **Best value** ranks the commander's EDHREC cards you don't own
+  by inclusion % per dollar under a price limit; **Upgrades across your decks**
+  counts the popular cards missing from each saved deck. **Deal check** (photo
+  or name plus an asking price) compares the price with market and the Card
+  Kingdom buylist, for buying at a store. At a shop's inventory kiosk, type
+  each card's **store price** on the shopping list: every card is marked Good,
+  Fair or Over against market, the total splits "buy here" from "cheaper
+  online", and exports can leave out what you're buying at the store.
+- **Store mode:** a "My cards / Store case" switch on the scan section. In
+  Store case, photos of a shop's display case are read the same way, but
+  nothing goes into your pile: each card shows its market price, 14-week trend
+  and 30-day change, Card Kingdom's offer, buy-timing tag, fit with your
+  commander, and ON YOUR LIST / GOOD FIT tags. Sort by price, going up, going
+  down, or wanted first; type the case price in "Store $"; tap + Want to add it
+  to the shopping list. Results stay on the device. Secret Lair / Universes
+  Beyond cards printed under another name (Balin's Tomb, Battle Bus) are
+  matched to the real card through `flavor.json`. `eval_store_case.py`
+  measures how many names are read from a whole case photo vs closer shots.
 - **Organize:** places (binder or box, page, slot), a set-symbol filter, and a
   trade binder (cards in none of your decks).
 - **Export:** TCGplayer Mass Entry, Moxfield/Archidekt collection CSV, or a
@@ -97,8 +120,10 @@ export_scanner_data.py      ──► data/scanner_artifact/  (gitignored)
    set_icons.json    Scryfall set symbols (downloaded once, cached)
    oracle.json       rules text, loaded only for "Ask Claude"
    rising.json       cards rising in new Archidekt decks (data/archidekt.sqlite)
+   flavor.json       alternate printed names ("Battle Bus" = Smuggler's Copter), 610 of them
 index.html                  the page; Claude is reached through the artifact runtime
 eval_scan.py                the accuracy test above
+eval_store_case.py          store display case: whole photo vs 4 closer cuts
 ```
 
 The artifact can't call Scryfall or EDHREC, and can't show their images. That's

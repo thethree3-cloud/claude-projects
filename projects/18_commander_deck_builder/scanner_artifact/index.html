@@ -170,6 +170,7 @@ details.more[open] summary { margin-bottom: 6px; }
 .fprice { display: inline-flex; align-items: center; gap: 4px; font-size: .86rem; }
 .fprice input { width: 4.4rem; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
 .fcount { font-size: .8rem; color: var(--muted); }
+[hidden] { display: none !important; }   /* "hidden" always wins over a display rule (the Undo toast showed empty) */
 .toast { position: fixed; z-index: 30; left: 50%; transform: translateX(-50%);
   bottom: calc(16px + env(safe-area-inset-bottom, 0px)); max-width: calc(100% - 32px); display: flex; gap: 12px; align-items: center;
   background: var(--ink); color: var(--bg); padding: 10px 12px 10px 16px; border-radius: 10px; box-shadow: 0 10px 30px -12px rgba(0,0,0,.5); font-size: .9rem; }
@@ -209,6 +210,41 @@ details.more[open] summary { margin-bottom: 6px; }
 .rlist li.pull { background: var(--good-bg); box-shadow: inset 5px 0 0 var(--good); padding-left: 12px; padding-right: 6px; border-radius: 6px; border-bottom-color: transparent; margin: 2px 0; }
 .rlist li.pull .rprice { font-size: 1.02rem; }
 .rlist li.leave { opacity: .62; }
+/* Buying: want buttons, buy-timing tags, deal verdicts. */
+.wantb { font-size: .74rem; padding: 2px 8px; margin-left: 6px; }
+.wantb.on { color: var(--good); border-color: var(--good); font-weight: 700; }
+.sig { display: inline-block; font-size: .7rem; font-weight: 700; border-radius: 6px; padding: 2px 7px; margin-left: 6px; white-space: nowrap; border: 1px solid; line-height: 1.2; vertical-align: .05em; }
+.sig.low { color: var(--good); background: var(--good-bg); border-color: var(--good); }
+.sig.drop { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
+.sig.spike { color: var(--bad); background: var(--bad-bg); border-color: var(--bad); }
+.sig.climb { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }
+.golist li.owned { opacity: .6; }
+.modes { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; justify-self: start; }
+.modes button { border: 0; background: var(--surface); padding: 8px 14px; font-size: .88rem; color: var(--ink); }
+.modes button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+body:not(.store-mode) .store-only { display: none; }
+body.store-mode .mine-only { display: none; }
+.modes.small button { padding: 5px 10px; font-size: .8rem; }
+.storetrend { grid-column: 1 / -1; }
+.golist .gsub.fixnote { color: var(--warn); font-weight: 600; }
+.storetrend .trend { margin: 0; }
+.tagon, .tagfit { display: inline-block; font-size: .7rem; font-weight: 800; letter-spacing: .06em; border-radius: 6px; padding: 2px 7px; margin-left: 6px; white-space: nowrap; vertical-align: .05em; }
+.tagon { color: var(--accent-ink); background: var(--good); box-shadow: 0 0 0 3px var(--good-bg); }
+.tagfit { color: var(--good); background: var(--good-bg); border: 1px solid var(--good); }
+.golist li.onlist { background: var(--good-bg); box-shadow: inset 5px 0 0 var(--good); padding-left: 10px; border-radius: 6px; }
+.storerow { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: .82rem; }
+.storerow label { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-weight: 600; }
+.storerow .storein { width: 88px; padding: 4px 6px; font-family: var(--mono); }
+.storesum { font-size: .86rem; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.storesum:empty { display: none; }
+.golist .gp .qty { vertical-align: middle; margin-left: 6px; }
+.verdict { border-radius: 8px; padding: 10px 12px; font-size: .9rem; display: grid; gap: 2px; }
+.verdict b { font-size: 1.05rem; }
+.verdict.good { background: var(--good-bg); color: var(--good); box-shadow: inset 5px 0 0 var(--good); }
+.verdict.fair { background: var(--ok-bg); color: var(--ok); }
+.verdict.over { background: var(--bad-bg); color: var(--bad); box-shadow: inset 5px 0 0 var(--bad); }
+.dealres { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; min-width: 0; }
+.dealres select { width: 100%; max-width: 100%; }
 /* Rising: blue, so it never reads as PULL (green) or LEAVE (brown). */
 .risingb { display: inline-block; font-size: .7rem; font-weight: 700; letter-spacing: .04em; border-radius: 6px; padding: 2px 7px;
   margin-left: 6px; vertical-align: .05em; line-height: 1.2; white-space: nowrap; color: var(--ok); background: var(--ok-bg); border: 1px solid var(--ok); }
@@ -328,6 +364,11 @@ select.btn { max-width: 100%; }
   </section>
 
   <section class="panel" aria-label="Scan">
+    <div class="modes" role="group" aria-label="What you're scanning">
+      <button type="button" data-mode="mine" aria-pressed="true">My cards</button>
+      <button type="button" data-mode="store" aria-pressed="false">Store case</button>
+    </div>
+    <p class="hint tip store-only">Store case: cards you photograph are checked against your shopping list and your commander, priced, and kept out of your pile. Best results: 9 to 12 cards per photo, phone flat against the glass, no flash.</p>
     <div class="scanbtns">
       <label class="btn primary" id="photoBtn">
         <input id="photoInput" type="file" accept="image/*" capture="environment" hidden>
@@ -340,7 +381,7 @@ select.btn { max-width: 100%; }
     </div>
     <p class="hint" id="scanHint">One card, a few loose cards (lay out 4 to 9 face up, titles visible), or a binder page. Take the next photo while one is being read: photos wait in line. Claude reads the title bars, then every name is checked against the card database: exact matches are kept, near misses are corrected and flagged, anything else is shown to you, never guessed.</p>
     <p class="hint tip" id="iosTip" hidden><b>Fastest on iPhone:</b> take all your photos in the Camera app first (no "Use Photo" step between shots), then tap Upload photos → Select, and pick up to 30 at a time. They're read one after another.</p>
-    <div class="opts">
+    <div class="opts mine-only">
       <div class="opt grow">
         <label class="label" for="placeInput">Where are these cards?</label>
         <input id="placeInput" type="text" list="placeList" placeholder="e.g. Bulk box A, or Born of the Gods binder" autocomplete="off" maxlength="60">
@@ -355,7 +396,7 @@ select.btn { max-width: 100%; }
         <span class="money-in">$<input id="pullInput" type="number" min="0" step="0.25" value="1" inputmode="decimal"></span>
       </div>
     </div>
-    <div class="checks">
+    <div class="checks mine-only">
       <label><input id="nextPage" type="checkbox" checked> Each photo is the next page</label>
       <label><input id="reviewOn" type="checkbox" checked> Review before adding</label>
       <label><input id="dropLeave" type="checkbox"> Delete LEAVE cards automatically (keep only PULL)</label>
@@ -368,6 +409,42 @@ select.btn { max-width: 100%; }
       <label class="sr" for="addInput">Add a card by name</label>
       <input id="addInput" type="search" autocomplete="off" placeholder="Or type a card name to add it" disabled>
     </div>
+  </section>
+
+  <section class="deck" id="storeSec" aria-label="Store case results" hidden>
+    <div class="deckhead"><h2>Store case</h2><span class="deckstats" id="storeCount"></span></div>
+    <div class="row-actions" id="storeActions" hidden>
+      <div class="modes small" role="group" aria-label="Sort store cards">
+        <button type="button" data-ssort="price" aria-pressed="true">Price</button>
+        <button type="button" data-ssort="up">Going up</button>
+        <button type="button" data-ssort="down">Going down</button>
+        <button type="button" data-ssort="want">Wanted first</button>
+      </div>
+      <button type="button" class="btn small" id="storeAllBtn" aria-pressed="false">Only wanted and good fits</button>
+      <button type="button" class="btn small" id="storeClear">Clear results</button>
+    </div>
+    <div id="storeList"></div>
+    <p class="hint">Each card shows its market price and 14-week trend (the line, and the change over 30 days). Tags: ON YOUR LIST, GOOD FIT, and buy timing (Near its low, Dropping, Spiked: wait, May climb). A good fit is a card played often with your commander (EDHREC). Prices are market for the cheapest regular printing; type the case's price in “Store $” to see if it's a deal. These results stay on this device only.</p>
+  </section>
+
+  <section class="deck" id="dealSec" aria-label="Deal check">
+    <div class="deckhead"><h2>Deal check</h2><span class="hint">At a store or trade night: is the asking price fair?</span></div>
+    <div class="scanbtns">
+      <label class="btn" id="dealPhotoBtn"><input id="dealPhoto" type="file" accept="image/*" capture="environment" hidden>Photo of the card</label>
+    </div>
+    <div class="opts">
+      <div class="opt grow">
+        <div class="suggest" id="dealSuggest"><label class="label" for="dealName">Or type its name</label>
+          <input id="dealName" type="search" autocomplete="off" placeholder="Card name" disabled></div>
+      </div>
+      <div class="opt">
+        <label class="label" for="dealAsk">Asking price</label>
+        <span class="money-in">$<input id="dealAsk" type="number" min="0" step="0.25" inputmode="decimal" placeholder="0.00"></span>
+      </div>
+    </div>
+    <label class="checks"><input id="dealFoil" type="checkbox"> Foil</label>
+    <p class="hint" id="dealStatus" aria-live="polite"></p>
+    <div class="dealres" id="dealResult" hidden></div>
   </section>
 
   <section class="deck" aria-label="Deck">
@@ -392,6 +469,32 @@ select.btn { max-width: 100%; }
       </div>
     </div>
     <div id="deckView"><p class="hint">Load a decklist to see its value, any cards outside its colors, the popular cards that go with it but aren't in it, and which cards in your pile it's missing.</p></div>
+  </section>
+
+  <section class="deck" aria-label="Shopping list">
+    <div class="deckhead"><h2>Shopping list</h2><span class="deckstats" id="shopTotal"></span></div>
+    <div class="suggest" id="wantSuggest">
+      <label class="sr" for="wantInput">Add a card to the shopping list</label>
+      <input id="wantInput" type="search" autocomplete="off" placeholder="Search for a card to add to the list" disabled>
+    </div>
+    <div id="shopList"></div>
+    <div class="row-actions" id="shopActions" hidden>
+      <button type="button" class="btn primary small" id="shopTcg">TCGplayer Mass Entry</button>
+      <button type="button" class="btn small" id="shopCsv">Shopping list (.csv)</button>
+      <button type="button" class="btn small" id="shopClearStore" hidden>Clear store prices</button>
+      <button type="button" class="btn small" id="shopClear">Clear list</button>
+    </div>
+    <label class="checks" id="shopSkipWrap" hidden><input id="shopSkipStore" type="checkbox" checked> Exports leave out cards priced well at the store (buy those there)</label>
+    <div class="storesum" id="shopStore" aria-live="polite"></div>
+    <p class="hint" id="shopMsg" aria-live="polite"></p>
+    <p class="hint">At a shop's inventory kiosk: type each card's store price in its “Store $” box. Each card is marked Good, Fair or Over against market (the cheapest regular printing, near mint), and the total says what to buy there and what's cheaper online. If the kiosk lists a pricier printing or a played copy, check it in Deal check.</p>
+    <p class="hint">Buy-timing tags: <b>Near its low</b>, a good time to buy · <b>Dropping</b>, no rush · <b>Spiked: wait</b>, up sharply and often settles · <b>May climb</b>, more new decks are playing it. From 14 weeks of prices for the cheapest regular printing.</p>
+    <div class="deckhead"><h2 id="valueTitle">Best value</h2>
+      <span><label class="sr" for="valueBudget">Price limit</label>
+        <select id="valueBudget" class="btn small"><option value="1">Under $1</option><option value="2">Under $2</option><option value="5">Under $5</option><option value="10">Under $10</option><option value="25">Under $25</option></select></span></div>
+    <div id="valueList"></div>
+    <h2>Upgrades across your decks</h2>
+    <div id="upgradeList"></div>
   </section>
 
   <section class="summary" aria-label="Pile summary">
@@ -483,6 +586,7 @@ select.btn { max-width: 100%; }
     printings: {}, sets: null, photos: new Map(),   // photos: pile entry id -> blob: URL (this visit only)
     decks: [], deckId: null, queue: [], scanning: false, review: [], place: "", budget: null, trade: false, deckReview: null,
     icons: null, setNames: null, setFilter: null, allSets: false,
+    want: [], valueBudget: 2, storeMode: false, storeSeen: [], storeOnly: false, storeSort: "price", storeUnknown: 0,   // shopping list [{n, q, at}] and the Best value price limit
   };
   let samplePromise = null;
   let scanCtl = null;
@@ -523,7 +627,8 @@ select.btn { max-width: 100%; }
   // ---------- data ----------
   async function load() {
     const get = (f) => fetch(f).then((r) => { if (!r.ok) throw new Error(f + " " + r.status); return r.json(); });
-    const [rows, edh, meta] = await Promise.all([get("cards.json"), get("commanders.json"), get("meta.json")]);
+    const [rows, edh, meta, flavor] = await Promise.all([get("cards.json"), get("commanders.json"), get("meta.json"),
+      fetch("flavor.json").then((r) => r.ok ? r.json() : {}).catch(() => ({}))]);
     S.meta = meta; S.edh = edh;
     for (const r of rows) {
       const c = { name: r[0], ci: r[1], type: r[2], mv: r[3], usd: r[4], usdMax: r[5], rank: r[6], flags: r[7], roles: r[8] || "", set: r[9] || null, rar: r[10] || null };
@@ -536,6 +641,9 @@ select.btn { max-width: 100%; }
       if (!S.byFirst.has(f)) S.byFirst.set(f, []);
       S.byFirst.get(f).push(c);
     }
+    // Alternate printed names (Secret Lair / Universes Beyond): "Battle Bus" is Smuggler's Copter.
+    S.flavor = new Map();
+    for (const [fn, name] of Object.entries(flavor || {})) { const c = S.byKey.get(norm(name)); if (c && !S.byKey.has(norm(fn))) S.flavor.set(norm(fn), c); }
     // Commanders: every card that can lead a deck, plus cached EDHREC pair pages.
     const seen = new Set();
     for (const c of S.cards) if (c.flags & FLAG.CMD) { S.commanders.push({ name: c.name, ci: c.ci, rank: c.rank }); seen.add(c.name); }
@@ -569,6 +677,8 @@ select.btn { max-width: 100%; }
     if (!k) return { card: null };
     const exact = S.byKey.get(k) || S.byKey.get(norm(k.split(" // ")[0]));
     if (exact) return { card: exact, how: "exact" };
+    const fl = S.flavor?.get(k);
+    if (fl) return { card: fl, how: "flavor" };
     const max = Math.max(2, Math.floor(k.length * 0.2));
     let best = null, bestD = max + 1;
     const pools = [S.byFirst.get(k[0]) || []];
@@ -773,6 +883,7 @@ select.btn { max-width: 100%; }
       store.set(DECK_KEY, { decks: S.decks, active: S.deckId });
       render();
     }, () => {});
+    await initWantSync(db);
   }
 
   // ---------- pile ----------
@@ -1028,7 +1139,7 @@ select.btn { max-width: 100%; }
       kids.push(el("ul", { class: "golist" }, swaps.map(({ w, r }) => el("li", null,
         el("span", { class: "gname" }, "Cut ", el("a", { href: scryfallCard(w.c.name), target: "_blank", rel: "noopener", text: w.c.name }),
           r ? [" → add ", el("a", { href: scryfallCard(r.c.name), target: "_blank", rel: "noopener", text: r.c.name }), r.mine ? el("span", { class: "have", text: " · in your pile" }) : null] : null),
-        el("span", { class: "gp", text: r ? money(r.c.usd) : "" }),
+        el("span", { class: "gp" }, r ? money(r.c.usd) : "", r && !r.mine ? [" ", wantBtn(r.c)] : null),
         el("span", { class: "gsub", text: (w.inc ? `${w.c.name.split(",")[0]}: in ${w.inc}% of decks` : `${w.c.name.split(",")[0]}: not on EDHREC's list for this commander`) +
           (r ? ` · ${r.c.name.split(",")[0]}: in ${r.inc}%` : " · no clearly better replacement found") })))));
     }
@@ -1053,7 +1164,7 @@ select.btn { max-width: 100%; }
       kids.push(missing.length ? el("ul", { class: "golist" }, missing.map(({ c, inc, syn }) => el("li", null,
         el("span", { class: "gname" }, el("a", { href: scryfallCard(c.name), target: "_blank", rel: "noopener", text: c.name }),
           pileNames.has(c.name) ? el("span", { class: "have", text: " · in your pile" }) : null),
-        el("span", { class: "gp", text: money(c.usd) }),
+        el("span", { class: "gp" }, money(c.usd), pileNames.has(c.name) ? null : [" ", wantBtn(c)]),
         el("span", { class: "gsub", text: `In ${inc}% of decks${syn ? ` · synergy ${syn > 0 ? "+" : ""}${syn}%` : ""} · ${c.type}` }))))
         : el("p", { class: "hint", text: "Nothing at this price. Raise the budget." }));
     } else {
@@ -1198,6 +1309,8 @@ ${candidates.join("\n") || "(none)"}`;
     $("empty").textContent = filtersActive() || S.place || S.setFilter || S.trade
       ? "No cards match these filters." : "No cards yet. Take a photo of a card or a binder page.";
     $("pile").replaceChildren(...rows.map(cardRow));
+    renderShop();
+    renderStore();
   }
 
   function versionsTable(p, c, list) {
@@ -1484,6 +1597,8 @@ ${candidates.join("\n") || "(none)"}`;
       if (n.startsWith(q)) pre.push(x); else if (n.includes(q)) mid.push(x);
       if (pre.length >= 8) break;
     }
+    const exact = pre.findIndex((x) => norm(nameOf(x)) === q);   // "lightning bolt" -> Lightning Bolt first
+    if (exact > 0) pre.unshift(...pre.splice(exact, 1));
     return pre.concat(mid);
   }
 
@@ -1507,7 +1622,7 @@ ${candidates.join("\n") || "(none)"}`;
   function setStatus(text, kind, withStop) {
     const s = $("status");
     s.hidden = !text; s.className = "status" + (kind ? " " + kind : "");
-    s.replaceChildren(el("span", { text }), withStop ? el("button", { type: "button", class: "btn small", text: "Stop", onclick: () => scanCtl?.abort() }) : null);
+    s.replaceChildren(...[el("span", { text }), withStop ? el("button", { type: "button", class: "btn small", text: "Stop", onclick: () => scanCtl?.abort() }) : null].filter(Boolean));
   }
 
   // Large photos: the platform shrinks each image to about 1.2 MP, too small for binder-page
@@ -1542,7 +1657,7 @@ Reply with only JSON: {"layout": "single" | "loose" | "grid", "cards": [{"name":
   const pullAt = () => { const v = Number($("pullInput").value); return isFinite(v) && v >= 0 ? v : 1; };
   function saveOpts() {
     store.set(OPTS_KEY, { place: $("placeInput").value.trim(), page: $("pageInput").value, next: $("nextPage").checked,
-      review: $("reviewOn").checked, drop: $("dropLeave").checked, pull: $("pullInput").value });
+      review: $("reviewOn").checked, drop: $("dropLeave").checked, pull: $("pullInput").value, storeMode: !!S.storeMode });
   }
   function loadOpts() {
     const o = store.get(OPTS_KEY, {}) || {};
@@ -1677,7 +1792,7 @@ Reply with only JSON: {"layout": "single" | "loose" | "grid", "cards": [{"name":
         if (!m.card) { group.unknown.push(raw); continue; }
         const set = typeof item?.set === "string" ? item.set.trim().slice(0, 8) : "";
         const num = item?.number != null ? String(item.number).trim().slice(0, 10) : "";
-        const it = { card: m.card, raw: m.how === "corrected" ? raw : null, slot, keep: true, foil: item.foil === true, print: null };
+        const it = { card: m.card, raw: m.how === "corrected" ? raw : null, fl: m.how === "flavor" ? raw : null, slot, keep: true, foil: item.foil === true, print: null };
         // Printed set + number -> that exact printing (checked against the database, never guessed).
         if (set && num) {
           const v = findPrint(await printingsOf(m.card.name), set, num);
@@ -1685,6 +1800,7 @@ Reply with only JSON: {"layout": "single" | "loose" | "grid", "cards": [{"name":
         }
         group.items.push(it);
       }
+      if (S.storeMode) { storeAdd(group, label); return true; }   // a shop's case: nothing goes into your pile
       const found = group.items.length;
       const dropped = $("dropLeave").checked ? dropLeaves(group) : 0;
       const value = group.items.reduce((a, it) => a + (itemPrice(it) ?? 0), 0);
@@ -1764,6 +1880,7 @@ Reply with only JSON: {"layout": "single" | "loose" | "grid", "cards": [{"name":
         cb.addEventListener("change", () => { it.keep = cb.checked; renderReview(); });
         const sub = [
           it.raw ? `read as “${it.raw}”, corrected` : null,
+          it.fl ? `printed as “${it.fl}”` : null,
           it.print ? `${it.print.set.toUpperCase()} #${it.print.number}${it.print.foil ? " foil" : ""}` : "cheapest printing",
           S.commander ? fit(it.card).label : null,
         ].filter(Boolean).join(" · ");
@@ -1900,6 +2017,468 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
     setTimeout(() => { btn.textContent = label; }, 1500);
   }
 
+  // ---------- buying: want list, buy signals, cheapest printing, best value, upgrades, deal check ----------
+  const WANT_KEY = "ccs.want.v1";
+  const wantOf = (name) => S.want.find((w) => w.n === name) || null;
+  const wantBody = () => ({ cards: S.want.map(({ n, q, at, sp }) => ({ n, q, at, sp: sp ?? null })) });
+  function wantFrom(list) {
+    if (!Array.isArray(list)) return [];
+    const out = [], seen = new Set();
+    for (const w of list.slice(0, 300)) {
+      if (!w || typeof w.n !== "string") continue;
+      const c = S.byKey.get(norm(w.n));
+      if (!c || seen.has(c.name)) continue;
+      seen.add(c.name);
+      const sp = Number(w.sp);   // store (kiosk) price for one copy, typed at the shop
+      out.push({ n: c.name, q: Math.max(1, Math.min(99, Number(w.q) || 1)), at: Number(w.at) || 0,
+        sp: w.sp != null && w.sp !== "" && isFinite(sp) && sp >= 0 && sp < 100000 ? Math.round(sp * 100) / 100 : null });
+    }
+    return out;
+  }
+  let wantSeen = null;
+  function saveWant() {
+    store.set(WANT_KEY, S.want);
+    if (!Sync.on || !Sync.want) return;
+    const body = wantBody(), j = stable(body);
+    if (j === wantSeen) return;
+    wantSeen = j;
+    queueWrite("want/main", () => Sync.want.set(body));
+  }
+  // want/main {cards: [{n, q, at}]}: the account copy wins once it exists, so a card removed on
+  // the phone isn't brought back by an older copy in another browser.
+  async function initWantSync(db) {
+    Sync.want = db.doc("want/main");
+    try {
+      const snap = await Sync.want.get();
+      if (snap.exists) { S.want = wantFrom(snap.data()?.cards); wantSeen = stable(wantBody()); store.set(WANT_KEY, S.want); }
+      else saveWant();
+      render();
+      if (typeof Sync.want.onSnapshot === "function") Sync.want.onSnapshot((s) => {
+        if (!s.exists) return;
+        const list = wantFrom(s.data()?.cards);
+        // Our own save coming back: skip the redraw, or typing in a "Store $" box would lose focus.
+        if (stable({ cards: list.map(({ n, q, at, sp }) => ({ n, q, at, sp: sp ?? null })) }) === wantSeen) return;
+        S.want = list; wantSeen = stable(wantBody()); store.set(WANT_KEY, S.want); render();
+      }, () => {});
+    } catch { Sync.want = null; }
+  }
+  function toggleWant(name) {
+    const w = wantOf(name);
+    if (w) S.want = S.want.filter((x) => x !== w); else S.want.push({ n: name, q: 1, at: Date.now() });
+    saveWant(); render();
+    if (Deal.card) renderDeal();
+  }
+  function wantBtn(c) {
+    const on = !!wantOf(c.name);
+    return el("button", { type: "button", class: "btn small wantb" + (on ? " on" : ""), "aria-pressed": String(on),
+      "aria-label": `${on ? "Remove" : "Add"} ${c.name} ${on ? "from" : "to"} your shopping list`, text: on ? "✓ Want" : "+ Want",
+      onclick: (e) => { e.stopPropagation(); toggleWant(c.name); } });
+  }
+
+  // When to buy, from the 14 weekly prices of the cheapest regular printing (TCGplayer via MTGJSON).
+  function buySignal(name) {
+    const t = trendOf(name), r = risingOf(name);
+    const climb = r ? `It's also in more new decks (${r[1]}% → ${r[0]}% on Archidekt), so demand may push it up.` : "";
+    const vals = t ? t.pts.filter((v) => v != null) : [];
+    if (vals.length >= 8 && t.now != null) {
+      const lo = Math.min(...vals), hi = Math.max(...vals), mid = [...vals].sort((a, b) => a - b)[vals.length >> 1];
+      if (t.change != null && t.change >= 25 && t.now >= mid * 1.2)
+        return { cls: "spike", label: "Spiked: wait", why: `Up ${t.change}% in 30 days and above its usual ${money(mid / 100)} (14-week median). Spikes often settle back.` };
+      if (t.now <= lo * 1.05 && hi >= lo * 1.15)
+        return { cls: "low", label: "Near its low", why: `${money(t.now / 100)} is close to its 14-week low of ${money(lo / 100)} (high ${money(hi / 100)}). ${climb}`.trim() };
+      if (t.change != null && t.change <= -15)
+        return { cls: "drop", label: "Dropping", why: `Down ${-t.change}% in 30 days; it may keep falling, so there's no rush.` };
+    }
+    if (r) return { cls: "climb", label: "May climb", why: climb };
+    return null;
+  }
+  const sigTag = (s) => s ? el("span", { class: "sig " + s.cls, title: s.why, text: s.label }) : null;
+
+  // Cheapest regular (non-promo) printing and the priciest one, from printings/<letter>.json.
+  async function printInfo(name) {
+    const reg = (await printingsOf(name)).filter((v) => !v[6] && v[7] != null).sort((a, b) => a[7] - b[7]);
+    if (!reg.length) return null;
+    // "Typical" = the median regular printing, so one $2,000 collector printing doesn't skew savings.
+    const lo = reg[0], hi = reg[reg.length - 1], mid = reg[reg.length >> 1][7];
+    return { set: lo[0], number: lo[1], rar: lo[3], price: lo[7], mid, max: hi[7], maxSet: hi[0], n: reg.length };
+  }
+  const shopInfo = new Map();   // card name -> printInfo result (undefined while loading)
+  function ensureInfo(names) {
+    const need = names.filter((n) => !shopInfo.has(n));
+    if (!need.length) return;
+    for (const n of need) shopInfo.set(n, undefined);
+    Promise.all(need.map((n) => printInfo(n).then((i) => shopInfo.set(n, i), () => shopInfo.set(n, null)))).then(() => renderShop());
+  }
+  function pileCounts() {
+    const m = new Map();
+    for (const p of S.pile) if (!p.example) m.set(p.name, (m.get(p.name) || 0) + p.qty);
+    return m;
+  }
+  const link = (c) => el("a", { href: scryfallCard(c.name), target: "_blank", rel: "noopener", text: c.name });
+
+  function shopRows() {
+    const have = pileCounts();
+    return S.want.map((w) => ({ w, c: S.byKey.get(norm(w.n)) })).filter((x) => x.c).map((x) => {
+      const info = shopInfo.get(x.c.name);
+      return { ...x, info, each: info?.price ?? x.c.usd, have: have.get(x.c.name) || 0 };
+    });
+  }
+
+  // Store price vs market (the cheapest regular printing) and the Card Kingdom buylist.
+  function storeVerdict(sp, market, buy) {
+    if (sp == null || market == null || market <= 0) return null;
+    const pct = Math.round(((sp - market) / market) * 100);
+    if (buy != null && sp <= buy) return { cls: "low", label: "Great: under buylist", here: true, pct };
+    if (pct <= -10) return { cls: "low", label: `Good: ${-pct}% under`, here: true, pct };
+    if (pct <= 10) return { cls: "drop", label: pct === 0 ? "Fair: at market" : `Fair: ${Math.abs(pct)}% ${pct < 0 ? "under" : "over"}`, here: true, pct };
+    return { cls: "spike", label: `Over: ${pct}% above market`, here: false, pct };
+  }
+  const buyOf = (name) => { const t = trendOf(name); return t?.buy != null ? t.buy / 100 : null; };
+  function renderStoreSummary(rows) {
+    rows = rows || shopRows();
+    const priced = rows.filter((x) => !x.have && x.w.sp != null);
+    $("shopClearStore").hidden = !priced.length;
+    $("shopSkipWrap").hidden = !priced.length;
+    if (!priced.length) { $("shopStore").replaceChildren(); return; }
+    let st = 0, mt = 0, hereN = 0, hereT = 0, onN = 0, onOver = 0;
+    for (const { w, c, each } of priced) {
+      st += w.sp * w.q; mt += (each ?? 0) * w.q;
+      const v = storeVerdict(w.sp, each, buyOf(c.name));
+      if (v?.here) { hereN += w.q; hereT += w.sp * w.q; }
+      else if (v) { onN += w.q; onOver += (w.sp - each) * w.q; }
+    }
+    const left = rows.filter((x) => !x.have).length - priced.length;
+    $("shopStore").replaceChildren(el("b", { text: "At the store: " }),
+      `${money(st)} for the ${priced.length} card${priced.length === 1 ? "" : "s"} you priced, vs ${money(mt)} market. `,
+      hereN ? el("span", { class: "sig low", text: `Buy here: ${hereN} (${money(hereT)})` }) : null, " ",
+      onN ? el("span", { class: "sig spike", text: `Cheaper online: ${onN} (${money(onOver)} over)` }) : null,
+      left ? ` ${left} not priced yet.` : "");
+  }
+  let spTimer = null;
+  function renderShop() {
+    const rows = shopRows();
+    ensureInfo(rows.map((x) => x.c.name));
+    let total = 0, n = 0, saved = 0, owned = 0;
+    const items = rows.map(({ w, c, info, each, have }) => {
+      if (have) owned++;
+      else { total += (each ?? 0) * w.q; n += w.q; if (info && info.mid > info.price) saved += (info.mid - info.price) * w.q; }
+      const s = buySignal(c.name);
+      const qty = el("span", { class: "qty" },
+        el("button", { type: "button", "aria-label": "One fewer", text: "−", onclick: () => {
+          if (w.q > 1) { w.q -= 1; saveWant(); renderShop(); return; }
+          S.want = S.want.filter((x) => x !== w); saveWant(); render(); } }),
+        el("span", { text: String(w.q) }),
+        el("button", { type: "button", "aria-label": "One more", text: "+", onclick: () => { w.q = Math.min(99, w.q + 1); saveWant(); renderShop(); } }));
+      const printTxt = info === undefined ? "Finding the cheapest printing…"
+        : info ? `Cheapest: ${info.set.toUpperCase()} #${info.number} at ${money(info.price)}` +
+          (info.n > 1 && info.mid > info.price ? ` · saves ${money(info.mid - info.price)} on a typical printing (${money(info.mid)}); ${info.n} printings, up to ${money(info.max)}` : "")
+        : "No price listed for a regular printing.";
+      const vt = el("span");
+      const showV = () => { const v = storeVerdict(w.sp, each, buyOf(c.name)); vt.replaceChildren(...(v ? [el("span", { class: "sig " + v.cls, text: v.label })] : [])); };
+      showV();
+      const sp = el("input", { type: "number", min: "0", step: "0.01", inputmode: "decimal", class: "storein", placeholder: "price",
+        "aria-label": `Store price for one ${c.name}`, value: w.sp != null ? String(w.sp) : null });
+      sp.addEventListener("input", () => {
+        const v = sp.value.trim(), num = Number(v);
+        w.sp = v !== "" && isFinite(num) && num >= 0 ? Math.round(num * 100) / 100 : null;
+        showV(); renderStoreSummary();
+        clearTimeout(spTimer); spTimer = setTimeout(saveWant, 600);   // save after typing stops, without redrawing the list
+      });
+      const storeRow = have ? null : el("span", { class: "storerow" },
+        el("label", null, "Store $", sp), vt);
+      return el("li", { class: have ? "owned" : null },
+        el("span", { class: "gname" }, info ? setSymbol(info.set, info.rar) : null, " ", link(c), sigTag(s),
+          have ? el("span", { class: "have", text: ` · you have ${have}` }) : null),
+        el("span", { class: "gp" }, money(each != null ? each * w.q : null), " ", qty),
+        storeRow,
+        el("span", { class: "gsub", text: [printTxt, s?.why, have ? "Already in your pile, so it's left out of the total and the export." : null].filter(Boolean).join(" ") }));
+    });
+    $("shopList").replaceChildren(...(items.length ? [el("ul", { class: "golist" }, items)]
+      : [el("p", { class: "hint", text: "Nothing on your list yet. Tap “+ Want” on a suggestion below or in the Deck section, or search for a card." })]));
+    $("shopTotal").replaceChildren(items.length ? el("span", null, el("b", { text: money(total) }), ` for ${n} card${n === 1 ? "" : "s"} at the cheapest printings` +
+      (saved >= 0.5 ? `, ${money(saved)} less than typical printings` : "") + (owned ? `. ${owned} already in your pile, left out.` : ".")) : "");
+    $("shopActions").hidden = !items.length;
+    renderStoreSummary(rows);
+    renderValue();
+    renderUpgrades();
+  }
+
+  function shopExport(kind) {
+    // "Leave out cards priced well at the store": after the kiosk, export only what's left to buy online.
+    const skip = !$("shopSkipWrap").hidden && $("shopSkipStore").checked;
+    const rows = shopRows().filter((x) => !x.have && !(skip && storeVerdict(x.w.sp, x.each, buyOf(x.c.name))?.here));
+    const stamp = new Date().toISOString().slice(0, 10);
+    if (kind === "tcg") return { filename: `shopping-list-${stamp}-tcgplayer.txt`, n: rows.length,
+      data: rows.map(({ w, c, info }) => `${w.q} ${c.name}${info ? ` [${info.set.toUpperCase()}]` : ""}`).join("\n") + "\n" };
+    const out = [["Quantity", "Name", "Cheapest set", "Number", "Each", "Total", "Buy signal", "Store each", "Store verdict"]];
+    let t = 0;
+    for (const { w, c, info, each } of rows) {
+      t += (each ?? 0) * w.q;
+      out.push([w.q, c.name, info ? info.set.toUpperCase() : "", info?.number || "", each?.toFixed(2) ?? "", each != null ? (each * w.q).toFixed(2) : "",
+        buySignal(c.name)?.label || "", w.sp != null ? w.sp.toFixed(2) : "", storeVerdict(w.sp, each, buyOf(c.name))?.label || ""]);
+    }
+    out.push([], ["", "Total", "", "", "", t.toFixed(2), "", "", ""]);
+    return { filename: `shopping-list-${stamp}.csv`, data: csv(out), n: rows.length };
+  }
+  async function saveOrCopy(f, btn, note) {
+    if (!f.n) { note.textContent = "Nothing to export: every card on the list is already in your pile."; return; }
+    const label = btn.textContent;
+    const downloads = window.claude?.use ? await claude.use("downloads").catch(() => null) : null;
+    if (downloads) {
+      try { await downloads.save({ filename: f.filename, data: f.data }); note.textContent = `Saved ${f.filename} (${f.n} card${f.n === 1 ? "" : "s"}).`; return; }
+      catch (e) {
+        if (e?.code === "declined") { note.textContent = "Not saved."; return; }
+        if (e?.code === "rate_limited") { note.textContent = "Another save is still open. Finish it, then try again."; return; }
+      }
+    }
+    try { await navigator.clipboard.writeText(f.data); btn.textContent = "Copied"; note.textContent = `This view can't save files, so the ${f.n} lines were copied. On TCGplayer, open Mass Entry and paste them.`; }
+    catch { note.textContent = "This view can't save files or copy. Open the page in a browser to export."; }
+    setTimeout(() => { btn.textContent = label; }, 1500);
+  }
+
+  // Best value for the commander: EDHREC inclusion % per dollar, cards you don't own.
+  function renderValue() {
+    const box = $("valueList"), cm = S.commander;
+    $("valueTitle").textContent = cm ? `Best value for ${cm.short}` : "Best value";
+    if (!cm) { box.replaceChildren(el("p", { class: "hint", text: "Pick a commander to see the most-played cards you don't own, cheapest first." })); return; }
+    const have = pileCounts(), cap = S.valueBudget, data = S.edh[cm.name];
+    const ok = (c) => c && (c.flags & FLAG.LEGAL) && subset(c.ci, cm.ci) && !have.has(c.name) && !/basic land/i.test(c.type) &&
+      c.usd != null && c.usd <= cap && !cm.name.split(" // ").includes(c.name);
+    let list, hint;
+    if (data) {
+      list = Object.entries(data.cards).map(([n, [inc, syn]]) => ({ c: S.byKey.get(norm(n)), inc, syn }))
+        .filter((x) => x.inc >= 5 && ok(x.c)).map((x) => ({ ...x, score: x.inc / Math.max(x.c.usd, 0.25) }))
+        .sort((a, b) => b.score - a.score).slice(0, 20);
+      hint = `Cards in at least 5% of ${data.decks.toLocaleString()} ${cm.short} decks that aren't in your pile, under ${money(cap)}, ranked by how often they're played per dollar.`;
+    } else {
+      list = S.cards.filter((c) => c.rank && c.rank <= 3000 && ok(c)).sort((a, b) => a.rank - b.rank).slice(0, 20).map((c) => ({ c }));
+      hint = `No EDHREC data for ${cm.short}, so these are the most popular cards overall in its colors, under ${money(cap)}, that aren't in your pile.`;
+    }
+    box.replaceChildren(el("p", { class: "hint", text: hint }), list.length ? el("ul", { class: "golist" }, list.map(({ c, inc, syn }) => el("li", null,
+      el("span", { class: "gname" }, link(c), sigTag(buySignal(c.name)), risingTag(c)),
+      el("span", { class: "gp" }, money(c.usd), " ", wantBtn(c)),
+      el("span", { class: "gsub", text: inc != null ? `In ${inc}% of decks${syn ? ` · synergy ${syn > 0 ? "+" : ""}${syn}%` : ""} · ${c.type}` : `#${c.rank.toLocaleString()} on EDHREC · ${c.type}` }))))
+      : el("p", { class: "hint", text: "Nothing at this price that you don't already have. Raise the limit." }));
+  }
+
+  // Upgrades across your decks: popular missing cards counted over every saved deck with EDHREC data.
+  function renderUpgrades() {
+    const box = $("upgradeList"), have = pileCounts(), tally = new Map();
+    let used = 0;
+    for (const d of S.decks) {
+      const data = d.commander && S.edh[d.commander], cm = d.commander && commanderByName(d.commander);
+      if (!data || !cm) continue;
+      used++;
+      const inDeck = new Set(d.cards.map(([n]) => n)), parts = d.commander.split(" // ");
+      for (const [n, [inc]] of Object.entries(data.cards)) {
+        if (inc < 20 || inDeck.has(n) || parts.includes(n)) continue;
+        const c = S.byKey.get(norm(n));
+        if (!c || have.has(c.name) || !(c.flags & FLAG.LEGAL) || !subset(c.ci, cm.ci) || /basic land/i.test(c.type) || !budgetOk(c)) continue;
+        if (!tally.has(c.name)) tally.set(c.name, { c, decks: [] });
+        tally.get(c.name).decks.push([d.name, inc]);
+      }
+    }
+    if (!used) { box.replaceChildren(el("p", { class: "hint", text: S.decks.length ? "None of your saved decks has a commander with cached EDHREC data yet." : "Load your decks in the Deck section, and the cards most of them are missing show up here." })); return; }
+    const list = [...tally.values()].map((x) => ({ ...x, avg: x.decks.reduce((a, [, i]) => a + i, 0) / x.decks.length }))
+      .sort((a, b) => b.decks.length - a.decks.length || b.avg - a.avg).slice(0, 20);
+    box.replaceChildren(el("p", { class: "hint", text: `Cards in at least 20% of EDHREC decks for ${used === 1 ? "your deck's commander" : `the commanders of ${used} of your decks`} that those decks don't run and you don't own${S.budget != null ? `, under ${money(S.budget)}` : ""}. Cards that help the most decks come first.` +
+      (used === 1 ? " Load more decks to find cards that help several at once." : "") }),
+      list.length ? el("ul", { class: "golist" }, list.map(({ c, decks }) => el("li", null,
+        el("span", { class: "gname" }, link(c), decks.length > 1 ? el("span", { class: "have", text: ` · ${decks.length} decks` }) : null, sigTag(buySignal(c.name))),
+        el("span", { class: "gp" }, money(c.usd), " ", wantBtn(c)),
+        el("span", { class: "gsub", text: "Missing from " + decks.map(([n, i]) => `${n} (${i}%)`).join(", ") }))))
+        : el("p", { class: "hint", text: "Your decks already have the popular cards at this price." }));
+  }
+
+  // ---------- deal check: is the asking price fair? ----------
+  const Deal = { card: null, print: null, foil: false, list: [], others: [] };
+  function dealMarket() {
+    const c = Deal.card; if (!c) return null;
+    if (Deal.print) return priceOf(Deal.print, Deal.foil) ?? null;
+    if (Deal.foil) { const f = Deal.list.filter((v) => !v[6]).map((v) => v[8] ?? v[9]).filter((x) => x != null); return f.length ? Math.min(...f) : null; }
+    return c.usd;
+  }
+  async function dealPick(card, set, number, foil) {
+    Deal.card = card; Deal.foil = !!foil; Deal.print = null;
+    Deal.list = await printingsOf(card.name);
+    if (set && number) Deal.print = findPrint(Deal.list, set, number);
+    $("dealFoil").checked = Deal.foil;
+    renderDeal();
+  }
+  function renderDeal() {
+    const box = $("dealResult"), c = Deal.card;
+    if (!c) { box.hidden = true; return; }
+    box.hidden = false;
+    const market = dealMarket(), ask = readNum("dealAsk"), t = trendOf(c.name), buy = t?.buy != null ? t.buy / 100 : null;
+    const s = buySignal(c.name), f = S.commander ? fit(c) : null, have = pileCounts().get(c.name) || 0;
+    let verdict = null;
+    if (ask != null && market != null && market > 0) {
+      const pct = Math.round(((ask - market) / market) * 100);
+      const [cls, head] = buy != null && ask <= buy ? ["good", "Great deal: below what Card Kingdom pays"]
+        : pct <= -10 ? ["good", "Good deal"] : pct <= 10 ? ["fair", "Fair price"] : ["over", "Over market"];
+      verdict = el("div", { class: "verdict " + cls }, el("b", { text: head }), el("div", { text:
+        `Asking ${money(ask)}, market ${money(market)}: ${pct === 0 ? "the same" : `${Math.abs(pct)}% ${pct < 0 ? "under" : "over"}`}.` +
+        (buy != null ? ` Card Kingdom would pay ${money(buy)}.` : "") }));
+    } else if (market == null) verdict = el("div", { class: "verdict fair", text: "No market price listed for this printing." });
+    const sel = el("select", { class: "btn small", "aria-label": "Which printing" },
+      el("option", { value: "", text: `Cheapest regular printing (${money(c.usd)})` }),
+      ...Deal.list.map((v, i) => el("option", { value: String(i), text: `${v[0].toUpperCase()} #${v[1]}${v[4] ? " " + v[4] : ""}${v[6] ? " promo" : ""} · ${money(v[7])}${v[8] != null ? ` / foil ${money(v[8])}` : ""}` })));
+    sel.value = Deal.print ? String(Deal.list.indexOf(Deal.print)) : "";
+    sel.addEventListener("change", () => { Deal.print = sel.value ? Deal.list[Number(sel.value)] : null; renderDeal(); });
+    box.replaceChildren(...[
+      el("div", { class: "cmdrow" }, setSymbol(...(Deal.print ? [Deal.print[0], Deal.print[3]] : [c.set, c.rar])), el("span", { class: "cmdname", text: c.name }), pips(c.ci), sigTag(s), risingTag(c)),
+      Deal.others.length ? el("div", { class: "row-actions" }, el("span", { class: "hint", text: "Also in the photo:" }),
+        ...Deal.others.map((o) => el("button", { type: "button", class: "btn small", text: o.name, onclick: () => { Deal.others = [Deal.card, ...Deal.others.filter((x) => x !== o)]; dealPick(o); } }))) : null,
+      el("div", { class: "row-actions" }, sel),
+      verdict,
+      el("div", { class: "deckstats" },
+        el("span", null, "Market ", el("b", { text: money(market) }), Deal.foil ? " foil" : ""),
+        buy != null ? el("span", null, "Card Kingdom pays ", el("b", { text: money(buy) })) : null,
+        t?.change != null ? el("span", null, "30 days ", el("b", { text: `${t.change > 0 ? "+" : ""}${t.change}%` })) : null),
+      s ? el("p", { class: "hint", text: s.why }) : null,
+      f && !f.none ? el("p", { class: "hint" }, el("b", { text: `${f.label} for ${S.commander.short}. ` }), f.why) : null,
+      el("div", { class: "row-actions" }, wantBtn(c), have ? el("span", { class: "have", text: `You already have ${have}` }) : null,
+        el("button", { type: "button", class: "btn small", text: "Add to my pile", onclick: (e) => {
+          const p = addToPile(c);
+          if (Deal.print) { p.print = { set: Deal.print[0], number: Deal.print[1], foil: Deal.foil, price: priceOf(Deal.print, Deal.foil) ?? null, rar: Deal.print[3] }; savePile(); }
+          e.target.textContent = "Added"; render(); } })),
+      el("p", { class: "hint", text: "Market = TCGplayer market via Scryfall from the last update; the trend follows the cheapest regular printing. Condition isn't priced: played cards usually sell for less." }),
+    ].filter(Boolean));   // replaceChildren would print a null as the text "null"
+  }
+  async function dealScan(file) {
+    const st = $("dealStatus");
+    const sample = await getSample();
+    if (!sample) { st.textContent = "Photo reading needs Claude, which isn't available here. Type the name instead."; return; }
+    const lim = await sample.limits().catch(() => null);
+    if (!lim?.images) { st.textContent = ERR.images_unavailable; return; }
+    st.textContent = "Reading the card…";
+    try {
+      const extra = lim.images.maxCount >= 5 ? await quarters(file) : [];
+      const images = [file, ...extra];
+      const res = await sample.json(SCAN_PROMPT(images.length), { images });
+      const found = [];
+      for (const it of (Array.isArray(res?.cards) ? res.cards : []).slice(0, 12)) {
+        const m = match(String(it?.name ?? "").slice(0, 120));
+        if (m.card && !found.some((x) => x.card === m.card)) found.push({ card: m.card, it, how: m.how });
+      }
+      if (!found.length) { st.textContent = "No card title found. Try closer, with less glare, or type the name."; return; }
+      const [first, ...rest] = found;
+      Deal.others = rest.map((x) => x.card);
+      st.textContent = first.how === "corrected" ? `Read “${first.it.name}”, matched to the closest real card. Check it's right.` : "";
+      const set = typeof first.it.set === "string" ? first.it.set.trim().slice(0, 8) : "", num = first.it.number != null ? String(first.it.number).trim().slice(0, 10) : "";
+      await dealPick(first.card, set, num, first.it.foil === true);
+      $("dealAsk").focus();
+    } catch (e) { st.textContent = errText(e); }
+  }
+
+  // ---------- Store mode: scan a shop's display case without adding anything to your pile ----------
+  const STORE_KEY = "ccs.store.v1";
+  // S.storeSeen: [{n, q, at, set?, num?, sp?}] cards read from store photos (this device only).
+  function storeFrom(list) {
+    if (!Array.isArray(list)) return [];
+    return list.slice(0, 600).filter((e) => e && typeof e.n === "string" && S.byKey.has(norm(e.n))).map((e) => ({
+      n: S.byKey.get(norm(e.n)).name, q: Math.max(1, Math.min(99, Number(e.q) || 1)), at: Number(e.at) || 0,
+      set: typeof e.set === "string" ? e.set.slice(0, 8) : null, num: typeof e.num === "string" ? e.num.slice(0, 10) : null,
+      sp: typeof e.sp === "number" && e.sp >= 0 ? e.sp : null, raw: typeof e.raw === "string" ? e.raw.slice(0, 120) : null, fl: typeof e.fl === "string" ? e.fl.slice(0, 120) : null }));
+  }
+  const saveStore = () => store.set(STORE_KEY, S.storeSeen);
+  const goodFit = (c) => !!S.commander && fit(c).score >= 4;
+  function setStoreMode(on) {
+    S.storeMode = !!on;
+    document.body.classList.toggle("store-mode", S.storeMode);
+    document.querySelectorAll("[data-mode]").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.mode === "store") === S.storeMode)));
+    $("storeSec").hidden = !S.storeMode && !S.storeSeen.length;
+    saveOpts(); renderStore();
+  }
+  function storeAdd(group, label) {
+    let on = 0, good = 0;
+    const seen = new Set();
+    for (const it of group.items) {
+      const c = it.card;
+      let e = S.storeSeen.find((x) => x.n === c.name);
+      if (e) e.q += 1;
+      else { e = { n: c.name, q: 1, at: Date.now() + S.storeSeen.length, set: it.print?.set || null, num: it.print?.number || null, sp: null, raw: it.raw || null, fl: it.fl || null }; S.storeSeen.push(e); }
+      if (!it.raw) e.raw = null;   // read exactly at least once: no need to flag it
+      if (seen.has(c.name)) continue;
+      seen.add(c.name);
+      if (wantOf(c.name)) on++;
+      if (goodFit(c)) good++;
+    }
+    S.storeUnknown = (S.storeUnknown || 0) + group.unknown.length;
+    if (group.photo) URL.revokeObjectURL(group.photo);
+    saveStore(); renderStore();
+    $("storeSec").hidden = false;
+    const n = group.items.length;
+    setStatus(`${label}: ${n} card${n === 1 ? "" : "s"} read` + (on ? `, ${on} on your shopping list` : "") +
+      (S.commander ? `, ${good} good fit${good === 1 ? "" : "s"} for ${S.commander.short}` : "") +
+      (group.unknown.length ? `, ${group.unknown.length} title${group.unknown.length === 1 ? "" : "s"} not matched` : "") + ".", "okay", S.queue.length > 0);
+  }
+  function renderStore() {
+    const box = $("storeList");
+    if (!box) return;
+    const have = pileCounts();
+    const rows = S.storeSeen.map((e) => ({ e, c: S.byKey.get(norm(e.n)) })).filter((x) => x.c).map((x) => ({
+      ...x, w: wantOf(x.c.name), good: goodFit(x.c), f: S.commander ? fit(x.c) : null, have: have.get(x.c.name) || 0 }));
+    const onList = rows.filter((x) => x.w).length, good = rows.filter((x) => x.good && !x.w).length;
+    const shown = S.storeOnly ? rows.filter((x) => x.w || x.good) : rows.slice();
+    const chg = (x) => trendOf(x.c.name)?.change ?? null;
+    const sorters = {
+      price: (a, b) => (b.c.usd ?? -1) - (a.c.usd ?? -1),
+      up: (a, b) => (chg(b) ?? -1e9) - (chg(a) ?? -1e9),       // biggest risers first
+      down: (a, b) => (chg(a) ?? 1e9) - (chg(b) ?? 1e9),       // biggest fallers first
+      want: (a, b) => (b.w ? 1 : 0) - (a.w ? 1 : 0) || (b.good ? 1 : 0) - (a.good ? 1 : 0) || (b.c.usd ?? 0) - (a.c.usd ?? 0),
+    };
+    shown.sort(sorters[S.storeSort] || sorters.price);
+    $("storeCount").textContent = rows.length
+      ? `${rows.length} card${rows.length === 1 ? "" : "s"} read · ${onList} on your list · ${good} more good fit${good === 1 ? "" : "s"}` +
+        (S.storeUnknown ? ` · ${S.storeUnknown} title${S.storeUnknown === 1 ? "" : "s"} not matched` : "")
+      : "";
+    $("storeAllBtn").setAttribute("aria-pressed", String(!!S.storeOnly));
+    $("storeAllBtn").textContent = S.storeOnly ? `Show all ${rows.length}` : "Only wanted and good fits";
+    document.querySelectorAll("[data-ssort]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.ssort === S.storeSort)));
+    $("storeActions").hidden = !rows.length;
+    if (!rows.length) {
+      box.replaceChildren(el("p", { class: "hint", text: "Nothing scanned yet. Photograph the case 9 to 12 cards at a time, phone flat against the glass, then upload the photos together." }));
+      return;
+    }
+    if (!shown.length) {
+      box.replaceChildren(el("p", { class: "hint", text: `None of the ${rows.length} cards read is on your shopping list or a good fit${S.commander ? ` for ${S.commander.short}` : ""}. Tap “Show all” to see everything.` }));
+      return;
+    }
+    box.replaceChildren(el("ul", { class: "golist" }, shown.map(({ e, c, w, good, f, have }) => {
+      const market = c.usd;
+      const vt = el("span");
+      const spOf = () => (w ? w.sp : e.sp) ?? null;
+      const showV = () => { const v = storeVerdict(spOf(), market, buyOf(c.name)); vt.replaceChildren(...(v ? [el("span", { class: "sig " + v.cls, text: v.label })] : [])); };
+      showV();
+      const sp = el("input", { type: "number", min: "0", step: "0.01", inputmode: "decimal", class: "storein", placeholder: "price",
+        "aria-label": `Store price for ${c.name}`, value: spOf() != null ? String(spOf()) : null });
+      sp.addEventListener("input", () => {
+        const v = sp.value.trim(), num = Number(v), val = v !== "" && isFinite(num) && num >= 0 ? Math.round(num * 100) / 100 : null;
+        if (w) { w.sp = val; clearTimeout(spTimer); spTimer = setTimeout(saveWant, 600); } else { e.sp = val; saveStore(); }
+        showV();
+      });
+      const add = el("button", { type: "button", class: "btn small wantb" + (w ? " on" : ""), "aria-pressed": String(!!w),
+        text: w ? "✓ Want" : "+ Want", "aria-label": `${w ? "Remove" : "Add"} ${c.name} ${w ? "from" : "to"} your shopping list`,
+        onclick: () => {
+          if (w) S.want = S.want.filter((x) => x !== w);
+          else S.want.push({ n: c.name, q: 1, at: Date.now(), sp: e.sp ?? null });
+          saveWant(); render();
+        } });
+      return el("li", { class: w ? "onlist" : good ? "goodfit" : null },
+        el("span", { class: "gname" }, setSymbol(e.set || c.set, c.rar), " ", link(c),
+          w ? el("span", { class: "tagon", text: "ON YOUR LIST" }) : good ? el("span", { class: "tagfit", text: "GOOD FIT" }) : null,
+          sigTag(buySignal(c.name)), risingTag(c)),
+        el("span", { class: "gp" }, money(market), " ", add),
+        el("span", { class: "storetrend" }, trendLine(c) || el("span", { class: "hint", text: "No price history for this card yet." })),
+        el("span", { class: "storerow" }, el("label", null, "Store $", sp), vt),
+        e.fl ? el("span", { class: "gsub", text: `Printed as “${e.fl}”, an alternate name for this card. Price shown is the cheapest regular printing; the alternate-name printing usually costs more, so check it in Deal check.` }) : null,
+        e.raw ? el("span", { class: "gsub fixnote", text: `Read as “${e.raw}”, matched to the closest real card. Check the case before you rely on it.` }) : null,
+        el("span", { class: "gsub", text: [f && !f.none ? `${f.label}. ${f.why}` : null, e.q > 1 ? `Seen ${e.q} times.` : null,
+          have ? `You already have ${have}.` : null].filter(Boolean).join(" ") }));
+    })));
+  }
+
   // ---------- price age + update instructions ----------
   function daysOld(d) { return d && !isNaN(d) ? Math.floor((Date.now() - d.getTime()) / 86400000) : null; }
   function showAge(when) {
@@ -1960,6 +2539,17 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
     setCommander(savedCmdr === NO_CMDR || commanderByName(savedCmdr) ? savedCmdr : DEFAULT_CMDR);
     loadOpts();
     const b = store.get("ccs.budget.v1", null); S.budget = typeof b === "number" ? b : null;
+    S.want = wantFrom(store.get(WANT_KEY, []));
+    S.storeSeen = storeFrom(store.get(STORE_KEY, []));
+    setStoreMode(!!store.get(OPTS_KEY, {})?.storeMode);
+    const vb = store.get("ccs.valuebudget.v1", 2); S.valueBudget = [1, 2, 5, 10, 25].includes(vb) ? vb : 2;
+    $("valueBudget").value = String(S.valueBudget);
+    suggestBox("wantSuggest", "wantInput", (q) => searchIn(S.cards, q, (c) => c.name).map((c) => ({
+      label: c.name, value: c.name, note: money(c.usd) })), (name) => { const c = S.byKey.get(norm(name)); if (c && !wantOf(c.name)) toggleWant(c.name); });
+    suggestBox("dealSuggest", "dealName", (q) => searchIn(S.cards, q, (c) => c.name).map((c) => ({
+      label: c.name, value: c.name, note: money(c.usd) })), (name) => { const c = S.byKey.get(norm(name)); if (c) { Deal.others = []; $("dealStatus").textContent = ""; dealPick(c, null, null, $("dealFoil").checked); } });
+    $("wantInput").disabled = false; $("dealName").disabled = false;
+    render();
 
     fetch("top_commanders.json").then((r) => r.ok ? r.json() : null).then((t) => { if (t) { S.topCmd = t; render(); } }).catch(() => {});
     Promise.all([fetch("set_icons.json").then((r) => r.ok ? r.json() : null), fetch("sets.json").then((r) => r.ok ? r.json() : null)])
@@ -1981,9 +2571,9 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
     }
     renderReview(); render();
   });
-  document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll(".seg button[data-sort]").forEach((b) => b.addEventListener("click", () => {
     S.sort = b.dataset.sort;
-    document.querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    document.querySelectorAll(".seg button[data-sort]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
     render();
   }));
   $("deckLoadBtn").addEventListener("click", () => { $("deckForm").hidden = false; $("deckText").focus(); });
@@ -2045,6 +2635,33 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
     withUndo(`Cleared ${n} card${n === 1 ? "" : "s"}.`, () => { S.pile = []; savePile(); $("confirmClear").hidden = true; render(); });
   });
   $("undoBtn").addEventListener("click", undo);
+  $("dealPhoto").addEventListener("change", (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) dealScan(f); });
+  $("dealAsk").addEventListener("input", renderDeal);
+  $("dealFoil").addEventListener("change", () => { Deal.foil = $("dealFoil").checked; renderDeal(); });
+  $("shopTcg").addEventListener("click", (e) => saveOrCopy(shopExport("tcg"), e.currentTarget, $("shopMsg")));
+  $("shopCsv").addEventListener("click", (e) => saveOrCopy(shopExport("csv"), e.currentTarget, $("shopMsg")));
+  document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => setStoreMode(b.dataset.mode === "store")));
+  $("storeAllBtn").addEventListener("click", () => { S.storeOnly = !S.storeOnly; renderStore(); });
+  document.querySelectorAll("[data-ssort]").forEach((b) => b.addEventListener("click", () => { S.storeSort = b.dataset.ssort; renderStore(); }));
+  let storeArm = null;
+  $("storeClear").addEventListener("click", () => {
+    const b = $("storeClear");
+    if (!storeArm) { b.textContent = "Tap again to clear"; storeArm = setTimeout(() => { storeArm = null; b.textContent = "Clear results"; }, 3000); return; }
+    clearTimeout(storeArm); storeArm = null; b.textContent = "Clear results";
+    S.storeSeen = []; S.storeUnknown = 0; saveStore(); renderStore();
+  });
+  $("shopClearStore").addEventListener("click", () => {
+    for (const w of S.want) w.sp = null;
+    saveWant(); renderShop(); $("shopMsg").textContent = "Store prices cleared.";
+  });
+  let clearArm = null;
+  $("shopClear").addEventListener("click", () => {
+    const b = $("shopClear");
+    if (!clearArm) { b.textContent = "Tap again to clear"; clearArm = setTimeout(() => { clearArm = null; b.textContent = "Clear list"; }, 3000); return; }
+    clearTimeout(clearArm); clearArm = null; b.textContent = "Clear list";
+    S.want = []; saveWant(); render(); $("shopMsg").textContent = "Shopping list cleared.";
+  });
+  $("valueBudget").addEventListener("change", () => { S.valueBudget = Number($("valueBudget").value); store.set("ccs.valuebudget.v1", S.valueBudget); renderValue(); });
   $("copyBtn").addEventListener("click", async () => {
     const text = S.pile.filter((p) => !p.example).map((p) => `${p.qty} ${p.name}`).join("\n");
     const b = $("copyBtn");
