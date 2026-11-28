@@ -61,6 +61,10 @@ python scanner_artifact/eval_scan.py --photos /mnt/c/Users/<you>/Downloads/magic
   code and number read from the photo set it automatically, or you pick it with
   "Mine" in the versions table. Each card also shows a 14-week trend (MTGJSON)
   and the Card Kingdom buylist offer.
+- **Rising:** a blue ▲ RISING tag on cards showing up in clearly more new
+  Archidekt decks this week than in the 4 weeks before (from the daily sample
+  in `archidekt.sqlite`). A card needs 10+ decks, 1.5× its earlier share, and a
+  two-proportion z of 2 or more, so small-sample noise doesn't get tagged.
 - **Fit:** pick a commander, or use Prices only. For the commanders with
   cached EDHREC data, fit uses real inclusion % and synergy. For any other
   commander it uses color identity plus overall rank, and says so.
@@ -92,6 +96,7 @@ export_scanner_data.py      ──► data/scanner_artifact/  (gitignored)
    trends.json       weekly prices + Card Kingdom buylist (watchlist.sqlite)
    set_icons.json    Scryfall set symbols (downloaded once, cached)
    oracle.json       rules text, loaded only for "Ask Claude"
+   rising.json       cards rising in new Archidekt decks (data/archidekt.sqlite)
 index.html                  the page; Claude is reached through the artifact runtime
 eval_scan.py                the accuracy test above
 ```

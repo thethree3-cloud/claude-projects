@@ -70,5 +70,31 @@ class ExportTests(unittest.TestCase):
         self.assertEqual(cached["top"], [])
 
 
+class RisingTests(unittest.TestCase):
+    def trends(self, *cards, recent=750, base=210):
+        return {"recent_decks": recent, "base_decks": base, "from": "2026-11-22", "base_from": "2026-10-25",
+                "cards": [{"name": n, "decks": d, "share": d / recent, "base_share": b} for n, d, b in cards]}
+
+    def test_keeps_only_clear_rises(self):
+        r = export_scanner_data.rising_cards(self.trends(
+            ("Real Riser", 45, 0.019),     # 6.0% vs 1.9%: kept
+            ("Steady", 150, 0.19),         # 20% vs 19%: not 1.5x
+            ("Too Few", 8, 0.0),           # under 10 decks
+            ("Noise", 12, 0.012),          # 1.6% vs 1.2%: not 1.5x
+            ("Brand New Card", 20, 0.0),   # 2.7% vs 0%: kept
+            ("No Base", 30, None)))        # nothing to compare with
+        self.assertEqual(sorted(r["cards"]), ["Brand New Card", "Real Riser"])
+        self.assertEqual(r["cards"]["Real Riser"], [6.0, 1.9, 45])
+        self.assertEqual((r["recent_decks"], r["base_decks"]), (750, 210))
+
+    def test_small_samples_fail_the_z_test(self):
+        # 3x the share, but on 40 vs 20 decks that's within noise.
+        r = export_scanner_data.rising_cards(self.trends(("Lucky", 12, 0.10), recent=40, base=20))
+        self.assertEqual(r["cards"], {})
+
+    def test_no_earlier_window_gives_none(self):
+        self.assertIsNone(export_scanner_data.rising_cards(self.trends(("X", 40, None), base=0)))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -209,6 +209,11 @@ details.more[open] summary { margin-bottom: 6px; }
 .rlist li.pull { background: var(--good-bg); box-shadow: inset 5px 0 0 var(--good); padding-left: 12px; padding-right: 6px; border-radius: 6px; border-bottom-color: transparent; margin: 2px 0; }
 .rlist li.pull .rprice { font-size: 1.02rem; }
 .rlist li.leave { opacity: .62; }
+/* Rising: blue, so it never reads as PULL (green) or LEAVE (brown). */
+.risingb { display: inline-block; font-size: .7rem; font-weight: 700; letter-spacing: .04em; border-radius: 6px; padding: 2px 7px;
+  margin-left: 6px; vertical-align: .05em; line-height: 1.2; white-space: nowrap; color: var(--ok); background: var(--ok-bg); border: 1px solid var(--ok); }
+.rising { font-size: .82rem; color: var(--ok); }
+.rising b { font-variant-numeric: tabular-nums; }
 .card.pull { border-color: var(--good); box-shadow: inset 6px 0 0 var(--good), 0 6px 18px -14px var(--good); }
 .card.pull .bar { background: var(--good-bg); }
 .card.pull .bar .price { color: var(--good); font-weight: 600; font-size: 1.05rem; }
@@ -353,6 +358,7 @@ select.btn { max-width: 100%; }
     <div class="checks">
       <label><input id="nextPage" type="checkbox" checked> Each photo is the next page</label>
       <label><input id="reviewOn" type="checkbox" checked> Review before adding</label>
+      <label><input id="dropLeave" type="checkbox"> Delete LEAVE cards automatically (keep only PULL)</label>
     </div>
     <div class="status" id="status" hidden></div>
     <p class="hint" id="wakeNote" hidden>This view can't keep your screen on by itself. Keep the phone unlocked and this page open until the photos are read; if the phone locks, the queue carries on when you come back, though the photo being read at that moment may fail and need picking again.</p>
@@ -1247,6 +1253,20 @@ ${candidates.join("\n") || "(none)"}`;
     svg.append(line, dot);
     return svg;
   }
+  // Rising on Archidekt: in clearly more new decks this week than in the 4 weeks before (rising.json).
+  const risingOf = (name) => S.rising?.cards?.[name] || null;
+  function risingTag(c) {
+    const r = risingOf(c.name);
+    return r ? el("span", { class: "risingb", title: `In ${r[0]}% of new Archidekt decks this week, up from ${r[1]}%`, text: "▲ RISING" }) : null;
+  }
+  function risingLine(c) {
+    const r = risingOf(c.name);
+    if (!r) return null;
+    const R = S.rising, d = (x) => x ? new Date(x + "T00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "?";
+    return el("div", { class: "rising", title: "From the daily sample of new Commander decks on Archidekt. Only rises that are clearly more than sampling noise get the tag." },
+      "▲ Rising on Archidekt: in ", el("b", { text: `${r[0]}%` }), ` of ${R.recent_decks.toLocaleString()} new decks since ${d(R.from)}, up from `,
+      el("b", { text: `${r[1]}%` }), ` of ${R.base_decks.toLocaleString()} before.`);
+  }
   function trendLine(c) {
     const t = trendOf(c.name);
     if (!t) return null;
@@ -1416,12 +1436,12 @@ ${candidates.join("\n") || "(none)"}`;
     return el("li", { class: "card" + (f.score < 0 ? " isbad" : "") + (pullMode ? (isPull ? " pull" : " leave") : "") },
       el("div", { class: "bar" }, setSymbol(...entrySet(p, c)), el("span", { class: "name", text: c.name }),
         pullMode ? el("span", { class: isPull ? "pullb" + (fresh ? " fresh" : "") : "leaveb", text: isPull ? "PULL" : "LEAVE" }) : null,
-        pips(c.ci), price),
+        risingTag(c), pips(c.ci), price),
       el("div", { class: "body" },
         el("div", { class: "cardgrid" },
           el("div", { class: "body", style: "padding:0;min-width:0" },
             el("div", { class: "meta" }, el("span", { text: `${c.type} · MV ${c.mv}` }), ...tags),
-            fitLine, bar, trendLine(c), playedIn, yourPrint,
+            fitLine, bar, trendLine(c), risingLine(c), playedIn, yourPrint,
             p.locs?.length ? el("div", { class: "place", text: "Where: " + [...new Set(p.locs.map(placeText))].slice(-4).join("; ") }) : null,
             p.read ? el("div", { class: "read", text: `Read from the photo as “${p.read}”, corrected to the closest real card.` }) : null),
           photo ? el("div", { class: "thumb", title: "Your photo (this visit only)" }, el("img", { src: photo, alt: "Your photo of " + c.name })) : null),
@@ -1522,7 +1542,7 @@ Reply with only JSON: {"layout": "single" | "loose" | "grid", "cards": [{"name":
   const pullAt = () => { const v = Number($("pullInput").value); return isFinite(v) && v >= 0 ? v : 1; };
   function saveOpts() {
     store.set(OPTS_KEY, { place: $("placeInput").value.trim(), page: $("pageInput").value, next: $("nextPage").checked,
-      review: $("reviewOn").checked, pull: $("pullInput").value });
+      review: $("reviewOn").checked, drop: $("dropLeave").checked, pull: $("pullInput").value });
   }
   function loadOpts() {
     const o = store.get(OPTS_KEY, {}) || {};
@@ -1530,6 +1550,7 @@ Reply with only JSON: {"layout": "single" | "loose" | "grid", "cards": [{"name":
     if (o.page) $("pageInput").value = o.page;
     if (typeof o.next === "boolean") $("nextPage").checked = o.next;
     if (typeof o.review === "boolean") $("reviewOn").checked = o.review;
+    if (typeof o.drop === "boolean") $("dropLeave").checked = o.drop;
     if (o.pull != null && o.pull !== "") $("pullInput").value = o.pull;
   }
   // The place and page for the next photo; advances the page when "next page" is on.
@@ -1664,10 +1685,18 @@ Reply with only JSON: {"layout": "single" | "loose" | "grid", "cards": [{"name":
         }
         group.items.push(it);
       }
+      const found = group.items.length;
+      const dropped = $("dropLeave").checked ? dropLeaves(group) : 0;
       const value = group.items.reduce((a, it) => a + (itemPrice(it) ?? 0), 0);
       const pulls = group.items.filter((it) => (itemPrice(it) ?? 0) >= pullAt()).length;
-      const summary = `${label}: ${group.items.length} card${group.items.length === 1 ? "" : "s"} found, ${money(value)}` +
-        (pulls ? `, ${pulls} worth ${money(pullAt())}+` : "") + (group.unknown.length ? `, ${group.unknown.length} not matched` : "") + ".";
+      const summary = `${label}: ${found} card${found === 1 ? "" : "s"} found, ${money(value)}` +
+        (pulls ? `, ${pulls} worth ${money(pullAt())}+` : "") + (dropped ? `, ${dropped} LEAVE deleted` : "") +
+        (group.unknown.length ? `, ${group.unknown.length} not matched` : "") + ".";
+      if (!group.items.length && !group.unknown.length) {
+        if (group.photo) URL.revokeObjectURL(group.photo);   // still counts as scanned for the duplicate check
+        setStatus(`${label}: ${found} card${found === 1 ? "" : "s"} found, all LEAVE, so nothing was kept.`, "okay", S.queue.length > 0);
+        return true;
+      }
       if ($("reviewOn").checked) {
         S.review.push(group); renderReview();
         setStatus(summary + " Check them below, then add.", "okay", S.queue.length > 0);
@@ -1686,6 +1715,12 @@ Reply with only JSON: {"layout": "single" | "loose" | "grid", "cards": [{"name":
   }
 
   const itemPrice = (it) => it.print?.price ?? it.card.usd;
+  // "Delete LEAVE cards automatically": removes cards under the PULL price (or with no price) from a group. Returns how many.
+  function dropLeaves(group) {
+    const at = pullAt(), before = group.items.length;
+    group.items = group.items.filter((it) => (itemPrice(it) ?? 0) >= at);
+    return before - group.items.length;
+  }
 
   // A ~320 px thumbnail for display, so dozens of full-size phone photos aren't kept in memory.
   async function thumbnail(file) {
@@ -1735,7 +1770,7 @@ Reply with only JSON: {"layout": "single" | "loose" | "grid", "cards": [{"name":
         const isPull = (price ?? 0) >= at;
         return el("li", { class: (isPull ? "pull" : "leave") + (it.keep ? "" : " off") },
           cb,
-          el("span", { class: "rname" }, setSymbol(...(it.print ? [it.print.set, it.print.rar] : [it.card.set, it.card.rar])), " ", it.card.name, isPull ? el("span", { class: "pullb fresh", text: "PULL" }) : el("span", { class: "leaveb", text: "LEAVE" })),
+          el("span", { class: "rname" }, setSymbol(...(it.print ? [it.print.set, it.print.rar] : [it.card.set, it.card.rar])), " ", it.card.name, isPull ? el("span", { class: "pullb fresh", text: "PULL" }) : el("span", { class: "leaveb", text: "LEAVE" }), risingTag(it.card)),
           el("span", { class: "rprice", text: money(price) }),
           el("button", { type: "button", class: "rdel", title: "Remove from this list", "aria-label": "Remove " + it.card.name + " from this list",
             text: "✕", onclick: () => { g.items.splice(g.items.indexOf(it), 1); if (!g.items.length && !g.unknown.length) { S.review.splice(S.review.indexOf(g), 1); forgetPhoto(g); } renderReview(); } }),
@@ -1929,6 +1964,7 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
     fetch("top_commanders.json").then((r) => r.ok ? r.json() : null).then((t) => { if (t) { S.topCmd = t; render(); } }).catch(() => {});
     Promise.all([fetch("set_icons.json").then((r) => r.ok ? r.json() : null), fetch("sets.json").then((r) => r.ok ? r.json() : null)])
       .then(([ic, names]) => { if (ic?.icons) S.icons = ic; if (names) { S.setNames = names; S.sets = Promise.resolve(names); } render(); renderReview(); }).catch(() => {});
+    fetch("rising.json").then((r) => r.ok ? r.json() : null).then((t) => { if (t?.cards && Object.keys(t.cards).length) { S.rising = t; render(); renderReview(); } }).catch(() => {});
     fetch("trends.json").then((r) => r.ok ? r.json() : null).then((t) => { if (t?.cards) { S.trends = t; render(); } }).catch(() => {});
     initSync().catch(() => setSyncNote("Saved in this browser only."));
     getSample().then((s) => { if (!s) { $("scanHint").textContent = "Photo reading needs Claude, which isn't available in this view. Type card names below instead."; hidePhoto(); } });
@@ -1936,7 +1972,15 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
 
   $("photoInput").addEventListener("change", (e) => { enqueue(e.target.files); e.target.value = ""; });
   $("uploadInput").addEventListener("change", (e) => { enqueue(e.target.files); e.target.value = ""; });
-  for (const id of ["placeInput", "pageInput", "nextPage", "reviewOn", "pullInput"]) $(id).addEventListener("change", () => { saveOpts(); renderReview(); render(); });
+  for (const id of ["placeInput", "pageInput", "nextPage", "reviewOn", "dropLeave", "pullInput"]) $(id).addEventListener("change", () => {
+    saveOpts();
+    if ($("dropLeave").checked && S.review.length) {
+      let n = 0;
+      for (const g of [...S.review]) { n += dropLeaves(g); if (!g.items.length && !g.unknown.length) { S.review.splice(S.review.indexOf(g), 1); if (g.photo) URL.revokeObjectURL(g.photo); } }
+      if (n) setStatus(`Deleted ${n} LEAVE card${n === 1 ? "" : "s"} waiting for review.`, "okay");
+    }
+    renderReview(); render();
+  });
   document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => {
     S.sort = b.dataset.sort;
     document.querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));

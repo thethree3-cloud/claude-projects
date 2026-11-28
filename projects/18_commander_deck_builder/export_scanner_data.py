@@ -18,6 +18,9 @@ files), so the facts it needs ship beside it as compact JSON:
                     downloaded once into data/cache/set_icons/ (only new sets are fetched later)
     trends.json     weekly price points (last ~90 days) and the Card Kingdom buylist
                     offer per card, from data/watchlist.sqlite (MTGJSON history)
+    rising.json     cards showing up in clearly more new Archidekt decks this week than
+                    in the 4 weeks before (data/archidekt.sqlite, sampled daily); only
+                    rises that pass a two-proportion z test are kept
     meta.json       when the prices were last updated, counts
 
 No API calls: it reads data/cache/cards.sqlite and data/cache/edhrec_*.json.
@@ -256,6 +259,57 @@ def export_top_commanders(conn, wanted=(), budget=COMMANDER_FETCH_BUDGET, top_ra
     return out
 
 
+RISING_MIN_DECKS = 10      # in at least this many new decks this week
+RISING_MIN_RATIO = 1.5     # and at least 1.5x its share in the weeks before
+RISING_MIN_Z = 2.0         # and a rise unlikely to be sampling noise
+
+
+def rising_cards(trends, min_decks=RISING_MIN_DECKS, min_ratio=RISING_MIN_RATIO, min_z=RISING_MIN_Z):
+    """Filter ``Archidekt.trends()`` to rises worth a tag.
+
+    Returns ``{"recent_decks", "base_decks", "from", "base_from", "cards": {name: [now %, before %, decks]}}``,
+    or None when there's no earlier window to compare with. A small sample swings a lot, so a card needs
+    enough decks, a real multiple of its old share, and z >= min_z on the difference of the two shares.
+    """
+    n1, n2 = trends.get("recent_decks") or 0, trends.get("base_decks") or 0
+    if not n1 or not n2:
+        return None
+    out = {}
+    for c in trends["cards"]:
+        if c["decks"] < min_decks or c["base_share"] is None:
+            continue
+        p1, p2 = c["share"], c["base_share"]
+        if p1 < min_ratio * p2:
+            continue
+        pooled = (p1 * n1 + p2 * n2) / (n1 + n2)
+        se = (pooled * (1 - pooled) * (1 / n1 + 1 / n2)) ** 0.5
+        if not se or (p1 - p2) / se < min_z:
+            continue
+        out[c["name"]] = [round(p1 * 100, 1), round(p2 * 100, 1), c["decks"]]
+    return {"recent_decks": n1, "base_decks": n2, "from": trends.get("from"), "base_from": trends.get("base_from"),
+            "cards": out}
+
+
+def export_rising(path=None, log=print):
+    """rising.json content from the daily Archidekt sample, or None if there's no sample yet."""
+    try:
+        import archidekt
+        if path is None and not archidekt.DB_PATH.exists():
+            return None
+        a = archidekt.Archidekt(path)
+        try:
+            t = a.trends(min_decks=RISING_MIN_DECKS)
+        finally:
+            a.close()
+    except Exception as e:   # the scanner export must not fail over an optional extra
+        log(f"rising: skipped ({e})")
+        return None
+    r = rising_cards(t)
+    if r:
+        log(f"rising: {len(r['cards'])} cards ({r['recent_decks']} new decks vs {r['base_decks']} before)")
+    return r
+
+
 def write_lines(path, records):
     """A JSON array with one record per line (easy to diff, still one JSON.parse)."""
     with path.open("w", encoding="utf-8") as f:
@@ -301,6 +355,9 @@ def export_all(out=DEFAULT_OUT, log=print):
     wanted = WANTED.read_text(encoding="utf-8").splitlines() if WANTED.exists() else []
     top_cmd = export_top_commanders(conn, wanted=wanted, log=log)
     (args.out / "top_commanders.json").write_text(json.dumps(top_cmd, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    rising = export_rising(log=log)
+    (args.out / "rising.json").write_text(json.dumps(rising or {"cards": {}}, ensure_ascii=False, separators=(",", ":")),
+                                          encoding="utf-8")
     icons = export_set_icons(log=log)
     if icons:
         (args.out / "set_icons.json").write_text(json.dumps(icons, separators=(",", ":")), encoding="utf-8")
