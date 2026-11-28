@@ -1,57 +1,71 @@
 <title>Commander Card Scanner</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap">
 <style>
-/* Layout: one working column. Sticky commander bar on top, scan controls, then the pile
-   as a stack of card "title bars" (name + mana pips + price), the way a card reads. */
+/* Layout: "deckbox". A dark lid band (title, data age, five-color mana stripe) over one working
+   column; a sticky commander bar; each job on its own tab (Scan, Store, Deck, Shop, Pile) in a
+   bottom tab bar; cards read like their title bars (name, tags, pips, price). */
 :root {
-  --bg: #f3f4f1;          /* pale slate-sage paper */
+  --bg: #eef0f4;          /* cool card stock */
   --surface: #ffffff;
-  --sunken: #e8eae5;
-  --ink: #1c211f;
-  --muted: #5d6762;
-  --line: #d4d8d2;
-  --accent: #2f5d50;      /* deep verdigris, like an aged frame edge */
-  --accent-ink: #ffffff;
-  --good: #22744a; --good-bg: #e2f2e8;
-  --ok: #2b5f9e;   --ok-bg: #e4edf8;
-  --meh: #6b6f6c;  --meh-bg: #ecedea;
-  --bad: #a3352b;  --bad-bg: #f8e5e2;
-  --warn: #8a5a00; --warn-bg: #f9eed6;
+  --sunken: #e4e7ee;
+  --ink: #161a24;
+  --muted: #5a6172;
+  --line: #d3d8e2;
+  --accent: #8a5a12;      /* brass, like a gilded frame edge */
+  --accent-ink: #fff8ec;
+  --accent-bg: #f6ead2;
+  --lid: #141925;         /* the deckbox lid: dark in both themes */
+  --lid-ink: #f1e6cf;
+  --lid-muted: #b8b2a3;
+  --brass: #d9a956;
+  --good: #1f7a4a; --good-bg: #e0f2e7;
+  --ok: #2a5fa0;   --ok-bg: #e3ecf8;
+  --meh: #626876;  --meh-bg: #eceef3;
+  --bad: #b0382c;  --bad-bg: #f9e4e1;
+  --warn: #8a5a00; --warn-bg: #f8eed8;
+  --sheen: #c9f2d9;
   --pip-w: #f4efd2; --pip-u: #a9cde9; --pip-b: #b9aeaa; --pip-r: #eba58f; --pip-g: #9dcfae; --pip-c: #d5d4cf;
   --pip-ink: #1c211f;
+  --mana-w: #f4efd2; --mana-u: #7fb0e0; --mana-b: #6b5f5a; --mana-r: #e0765c; --mana-g: #5fae7a;
   --rar-c: #2a2f2c; --rar-u: #6f8594; --rar-r: #a8862e; --rar-m: #d0592a; --rar-s: #7b5ab0;
   --leave: #8b5a2b; --leave-bg: #f4e7d4; --leave-line: #e2c9a6;
+  --shadow: 0 1px 2px rgba(20,25,37,.06), 0 8px 24px -18px rgba(20,25,37,.35);
   --display: "Cinzel", "Trajan Pro", Georgia, serif;
-  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --body: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "JetBrains Mono", ui-monospace, "SF Mono", Consolas, monospace;
-  --r: 10px;
+  --r: 14px;
+  --tabh: 64px;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --bg: #121614; --surface: #1b201e; --sunken: #232927; --ink: #e7ebe8; --muted: #9aa49f; --line: #2f3633;
-  --accent: #6fb39f; --accent-ink: #0f1513;
-  --good: #6fcf97; --good-bg: #183424; --ok: #8bb8f0; --ok-bg: #1a2a40; --meh: #a3a8a5; --meh-bg: #262b29;
-  --bad: #f08a7e; --bad-bg: #3b1d19; --warn: #e8b85a; --warn-bg: #3a2c10;
+  --bg: #0e121a; --surface: #161b26; --sunken: #1e2431; --ink: #e8ebf2; --muted: #9aa2b4; --line: #2a3140;
+  --accent: #d9a956; --accent-ink: #1a1206; --accent-bg: #2e2412;
+  --lid: #0a0d14; --lid-ink: #f1e6cf; --lid-muted: #a9a294; --brass: #d9a956;
+  --good: #5fd08f; --good-bg: #142b20; --ok: #8db7f0; --ok-bg: #182640; --meh: #a3a9b6; --meh-bg: #1f2532;
+  --bad: #f08a7e; --bad-bg: #3a1c19; --warn: #e8b85a; --warn-bg: #362a12; --sheen: #e3fff0;
   --pip-w: #e6dfb8; --pip-u: #7fb0d8; --pip-b: #8d8481; --pip-r: #d98670; --pip-g: #79b48d; --pip-c: #a9a8a3;
   --rar-c: #dfe3e0; --rar-u: #a9bccb; --rar-r: #e0bf62; --rar-m: #f0844f; --rar-s: #b49ae0;
   --leave: #e3b582; --leave-bg: #3a2b1c; --leave-line: #5a4129;
+  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 26px -18px rgba(0,0,0,.8);
   color-scheme: dark;
 } }
 :root[data-theme="dark"] {
-  --bg: #121614; --surface: #1b201e; --sunken: #232927; --ink: #e7ebe8; --muted: #9aa49f; --line: #2f3633;
-  --accent: #6fb39f; --accent-ink: #0f1513;
-  --good: #6fcf97; --good-bg: #183424; --ok: #8bb8f0; --ok-bg: #1a2a40; --meh: #a3a8a5; --meh-bg: #262b29;
-  --bad: #f08a7e; --bad-bg: #3b1d19; --warn: #e8b85a; --warn-bg: #3a2c10;
+  --bg: #0e121a; --surface: #161b26; --sunken: #1e2431; --ink: #e8ebf2; --muted: #9aa2b4; --line: #2a3140;
+  --accent: #d9a956; --accent-ink: #1a1206; --accent-bg: #2e2412;
+  --lid: #0a0d14; --lid-ink: #f1e6cf; --lid-muted: #a9a294; --brass: #d9a956;
+  --good: #5fd08f; --good-bg: #142b20; --ok: #8db7f0; --ok-bg: #182640; --meh: #a3a9b6; --meh-bg: #1f2532;
+  --bad: #f08a7e; --bad-bg: #3a1c19; --warn: #e8b85a; --warn-bg: #362a12; --sheen: #e3fff0;
   --pip-w: #e6dfb8; --pip-u: #7fb0d8; --pip-b: #8d8481; --pip-r: #d98670; --pip-g: #79b48d; --pip-c: #a9a8a3;
   --rar-c: #dfe3e0; --rar-u: #a9bccb; --rar-r: #e0bf62; --rar-m: #f0844f; --rar-s: #b49ae0;
   --leave: #e3b582; --leave-bg: #3a2b1c; --leave-line: #5a4129;
+  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 26px -18px rgba(0,0,0,.8);
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
 body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.5; }
-body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
-.wrap { max-width: 760px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 48px; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--lid); }
+.wrap { max-width: 760px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 calc(var(--tabh) + 40px + env(safe-area-inset-bottom, 0px)); }
 h1, h2 { font-family: var(--display); font-weight: 700; letter-spacing: .02em; text-wrap: balance; margin: 0; }
 h1 { font-size: 1.45rem; }
 h2 { font-size: 1.05rem; }
@@ -75,7 +89,7 @@ button { cursor: pointer; }
 .updmsg code { font-family: var(--mono); font-size: .8rem; flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
 
 /* Sticky commander bar */
-.cmdbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; display: grid; gap: 8px; box-shadow: 0 6px 18px -14px rgba(0,0,0,.35); }
+.cmdbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; margin-top: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; display: grid; gap: 8px; box-shadow: var(--shadow); }
 .cmdrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
 .cmdname { font-family: var(--display); font-weight: 700; font-size: 1.05rem; min-width: 0; overflow-wrap: anywhere; }
 .cmdnote { font-size: .82rem; color: var(--muted); }
@@ -97,7 +111,8 @@ button { cursor: pointer; }
 /* Scan panel */
 .panel { margin-top: 16px; display: grid; gap: 12px; }
 .scanbtns { display: flex; gap: 10px; flex-wrap: wrap; }
-.btn { border: 1px solid var(--line); background: var(--surface); padding: 10px 14px; border-radius: 8px; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; }
+.btn { border: 1px solid var(--line); background: var(--surface); padding: 10px 14px; border-radius: 10px; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; transition: border-color .15s, background-color .15s; }
+.btn:hover:not(:disabled) { border-color: var(--accent); }
 .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .btn:disabled { opacity: .55; cursor: default; }
 .btn.small { padding: 5px 10px; font-size: .82rem; font-weight: 500; }
@@ -172,7 +187,7 @@ details.more[open] summary { margin-bottom: 6px; }
 .fcount { font-size: .8rem; color: var(--muted); }
 [hidden] { display: none !important; }   /* "hidden" always wins over a display rule (the Undo toast showed empty) */
 .toast { position: fixed; z-index: 30; left: 50%; transform: translateX(-50%);
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px)); max-width: calc(100% - 32px); display: flex; gap: 12px; align-items: center;
+  bottom: calc(var(--tabh) + 14px + env(safe-area-inset-bottom, 0px)); max-width: calc(100% - 32px); display: flex; gap: 12px; align-items: center;
   background: var(--ink); color: var(--bg); padding: 10px 12px 10px 16px; border-radius: 10px; box-shadow: 0 10px 30px -12px rgba(0,0,0,.5); font-size: .9rem; }
 .toast .btn { background: var(--bg); color: var(--ink); border-color: transparent; }
 .exportp { margin-top: 10px; display: grid; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; }
@@ -307,7 +322,7 @@ table.versions { border-collapse: collapse; width: 100%; font-size: .8rem; }
 .versions a { color: var(--accent); }
 .links { display: flex; gap: 12px; flex-wrap: wrap; font-size: .82rem; }
 .links a { color: var(--accent); font-weight: 600; }
-.deck { margin-top: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; display: grid; gap: 10px; min-width: 0; }
+.deck { margin-top: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; display: grid; gap: 10px; min-width: 0; box-shadow: var(--shadow); }
 .deckhead { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .deckform { display: grid; gap: 6px; }
 .deckform input, .deckform textarea { width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
@@ -329,17 +344,68 @@ select.btn { max-width: 100%; }
 .foot { margin-top: 26px; font-size: .78rem; color: var(--muted); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 @media (prefers-reduced-motion: no-preference) { .card { transition: opacity .15s; } }
+
+/* ---------- Deckbox look: the lid band, the tab bar, tabbed sections ---------- */
+.lid { background: var(--lid); color: var(--lid-ink); position: relative;
+  margin-top: calc(-1 * env(safe-area-inset-top, 0px)); padding-top: env(safe-area-inset-top, 0px); }
+.lid::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px;   /* the five colors of mana */
+  background: linear-gradient(90deg, var(--mana-w) 0 20%, var(--mana-u) 20% 40%, var(--mana-b) 40% 60%, var(--mana-r) 60% 80%, var(--mana-g) 80%); }
+.lidin { max-width: 760px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 14px 14px; row-gap: 6px; }
+.lid h1 { color: var(--brass); font-size: clamp(1.08rem, 4.6vw, 1.4rem); letter-spacing: .04em; }
+.lid .asof { color: var(--lid-muted); }
+.lid .btn { background: transparent; color: var(--lid-ink); border-color: color-mix(in srgb, var(--lid-ink) 30%, transparent); }
+.lid .btn:hover { border-color: var(--brass); color: var(--brass); }
+.lid :focus-visible { outline-color: var(--brass); }
+.card { border-radius: var(--r); box-shadow: var(--shadow); }
+.bar { flex-wrap: wrap; row-gap: 4px; }
+.bar .name { flex: 1 1 9.5rem; overflow-wrap: normal; word-break: normal; hyphens: manual; }
+.summary { border-radius: var(--r); box-shadow: var(--shadow); }
+.deck h2, .deckhead h2 { color: var(--ink); }
+.modes button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+#modeSwitch { display: none; }   /* the Scan and Store tabs pick the mode now */
+
+.tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; display: grid; grid-template-columns: repeat(5, 1fr);
+  background: color-mix(in srgb, var(--surface) 94%, transparent); border-top: 1px solid var(--line);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  padding-top: 6px; padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px), calc((100% - 760px) / 2));
+  padding-right: max(16px, env(safe-area-inset-right, 0px), calc((100% - 760px) / 2)); }
+.tab { position: relative; display: grid; justify-items: center; gap: 1px; padding: 6px 0 4px; min-height: calc(var(--tabh) - 12px);
+  color: var(--muted); text-decoration: none; font-size: .72rem; font-weight: 600; letter-spacing: .02em; border-radius: 10px; }
+.tab svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.tab:hover { color: var(--ink); }
+.tab[aria-current="page"] { color: var(--accent); }
+.tab[aria-current="page"]::before { content: ""; position: absolute; top: -7px; left: 26%; right: 26%; height: 3px; border-radius: 0 0 3px 3px; background: var(--accent); }
+.tab[aria-current="page"] svg { stroke-width: 2; }
+.tbadge { position: absolute; top: 1px; left: calc(50% + 7px); min-width: 17px; padding: 0 5px; border-radius: 99px; text-align: center;
+  font: 600 .62rem/1.55 var(--mono); background: var(--accent); color: var(--accent-ink); }
+body[data-tab="scan"] [data-tabs]:not([data-tabs~="scan"]),
+body[data-tab="store"] [data-tabs]:not([data-tabs~="store"]),
+body[data-tab="deck"] [data-tabs]:not([data-tabs~="deck"]),
+body[data-tab="shop"] [data-tabs]:not([data-tabs~="shop"]),
+body[data-tab="pile"] [data-tabs]:not([data-tabs~="pile"]) { display: none !important; }
+
+/* PULL: a slow foil sheen across the tag */
+.pullb { background-image: linear-gradient(110deg, transparent 38%, color-mix(in srgb, #ffffff 55%, transparent) 50%, transparent 62%);
+  background-size: 260% 100%; background-repeat: no-repeat; }
+@media (prefers-reduced-motion: no-preference) {
+  .pullb { animation: foil 3.2s linear infinite; }
+  @keyframes foil { from { background-position: 130% 0; } to { background-position: -130% 0; } }
+  .tab { transition: color .15s; }
+}
 </style>
 
-<div class="wrap">
-  <header class="top">
+<header class="lid">
+  <div class="lidin top">
     <h1>Commander Card Scanner</h1>
     <span class="fresh">
       <span class="asof" id="asof">Loading card data…</span>
       <span class="agechip" id="ageChip" hidden></span>
       <button type="button" class="btn small" id="updateBtn" aria-expanded="false">Update</button>
     </span>
-  </header>
+  </div>
+</header>
+<div class="wrap">
 
   <section class="updatep" id="updatePanel" hidden aria-label="Update prices">
     <p><b>How prices get here:</b> your computer refreshes them every day (the Project 18 update job). This page only picks them up when Claude republishes it, because the page itself can't reach Scryfall or your computer.</p>
@@ -350,7 +416,7 @@ select.btn { max-width: 100%; }
     <p class="hint">Your pile, decks and places aren't touched by an update: they live in your account, not in the page.</p>
   </section>
 
-  <section class="cmdbar" aria-label="Commander">
+  <section class="cmdbar" aria-label="Commander" data-tabs="scan store deck shop pile">
     <div class="cmdrow">
       <span class="label">Commander</span>
       <span class="cmdname" id="cmdName">—</span>
@@ -364,8 +430,8 @@ select.btn { max-width: 100%; }
     </div>
   </section>
 
-  <section class="panel" aria-label="Scan">
-    <div class="modes" role="group" aria-label="What you're scanning">
+  <section class="panel" aria-label="Scan" data-tabs="scan store">
+    <div class="modes" id="modeSwitch" role="group" aria-label="What you're scanning">
       <button type="button" data-mode="mine" aria-pressed="true">My cards</button>
       <button type="button" data-mode="store" aria-pressed="false">Store case</button>
     </div>
@@ -412,7 +478,7 @@ select.btn { max-width: 100%; }
     </div>
   </section>
 
-  <section class="deck" id="storeSec" aria-label="Store case results" hidden>
+  <section class="deck" id="storeSec" aria-label="Store case results" data-tabs="store" hidden>
     <div class="deckhead"><h2>Store case</h2><span class="deckstats" id="storeCount"></span></div>
     <div class="row-actions" id="storeActions" hidden>
       <div class="modes small" role="group" aria-label="Sort store cards">
@@ -428,7 +494,7 @@ select.btn { max-width: 100%; }
     <p class="hint">Each card shows its market price and 14-week trend (the line, and the change over 30 days). Tags: ON YOUR LIST, GOOD FIT, and buy timing (Near its low, Dropping, Spiked: wait, May climb). A good fit is a card played often with your commander (EDHREC). Prices are market for the cheapest regular printing; type the case's price in “Store $” to see if it's a deal. These results stay on this device only.</p>
   </section>
 
-  <section class="deck" id="dealSec" aria-label="Deal check">
+  <section class="deck" id="dealSec" aria-label="Deal check" data-tabs="store">
     <div class="deckhead"><h2>Deal check</h2><span class="hint">At a store or trade night: is the asking price fair?</span></div>
     <div class="scanbtns">
       <label class="btn" id="dealPhotoBtn"><input id="dealPhoto" type="file" accept="image/*" capture="environment" hidden>Photo of the card</label>
@@ -449,7 +515,7 @@ select.btn { max-width: 100%; }
     <div class="dealres" id="dealResult" hidden></div>
   </section>
 
-  <section class="deck" aria-label="Deck">
+  <section class="deck" aria-label="Deck" data-tabs="deck">
     <div class="deckhead">
       <h2>Deck</h2>
       <div class="row-actions">
@@ -473,7 +539,7 @@ select.btn { max-width: 100%; }
     <div id="deckView"><p class="hint">Load a decklist to see its value, any cards outside its colors, the popular cards that go with it but aren't in it, and which cards in your pile it's missing.</p></div>
   </section>
 
-  <section class="deck" aria-label="Shopping list">
+  <section class="deck" aria-label="Shopping list" data-tabs="shop">
     <div class="deckhead"><h2>Shopping list</h2><span class="deckstats" id="shopTotal"></span></div>
     <div class="suggest" id="wantSuggest">
       <label class="sr" for="wantInput">Add a card to the shopping list</label>
@@ -500,7 +566,7 @@ select.btn { max-width: 100%; }
     <div id="upgradeList"></div>
   </section>
 
-  <section class="summary" aria-label="Pile summary">
+  <section class="summary" aria-label="Pile summary" data-tabs="scan pile">
     <div><span class="label">Cards</span><span class="num" id="sumCards">0</span></div>
     <div><span class="label">Pile value</span><span class="num" id="sumValue">$0.00</span></div>
     <div id="tileFit"><span class="label">Playable here</span><span class="num" id="sumFit">0</span></div>
@@ -508,7 +574,7 @@ select.btn { max-width: 100%; }
     <div id="tilePull" class="pulltile" hidden><span class="label" id="pullLabel">To pull</span><span class="num" id="sumPull">0</span></div>
   </section>
 
-  <div class="pilehead">
+  <div class="pilehead" data-tabs="pile">
     <div><h2>Your pile</h2><span class="sync" id="syncNote" aria-live="polite">Saved in this browser.</span></div>
     <div class="row-actions">
       <div class="seg" role="group" aria-label="Sort">
@@ -525,7 +591,7 @@ select.btn { max-width: 100%; }
       <button type="button" class="btn small" id="clearBtn">Clear</button>
     </div>
   </div>
-  <div class="exportp" id="exportPanel" hidden>
+  <div class="exportp" id="exportPanel" data-tabs="pile" hidden>
     <div class="row-actions">
       <button type="button" class="btn small" data-export="tcg">TCGplayer Mass Entry (.txt)</button>
       <button type="button" class="btn small" data-export="moxfield">Moxfield / Archidekt (.csv)</button>
@@ -534,7 +600,7 @@ select.btn { max-width: 100%; }
     <label class="checks"><input id="exportPull" type="checkbox"> Only PULL cards</label>
     <p class="hint" id="exportNote">Exports exactly what the pile shows now, so a place, set or trade-binder filter applies.</p>
   </div>
-  <div class="filters" id="filters">
+  <div class="filters" id="filters" data-tabs="pile">
     <div class="suggest fsearch">
       <label class="sr" for="pileSearch">Search the pile</label>
       <input id="pileSearch" type="search" autocomplete="off" placeholder="Search your pile by name or type">
@@ -557,23 +623,30 @@ select.btn { max-width: 100%; }
     <button type="button" class="btn small" id="clearFilters" hidden>Clear filters</button>
     <span class="fcount" id="filterCount" aria-live="polite"></span>
   </div>
-  <div class="setstrip" id="setStrip" hidden aria-label="Sets in your pile"></div>
-  <div class="tradenote" id="tradeNote" hidden></div>
+  <div class="setstrip" id="setStrip" data-tabs="pile" hidden aria-label="Sets in your pile"></div>
+  <div class="tradenote" id="tradeNote" data-tabs="pile" hidden></div>
   <div class="toast" id="toast" role="status" hidden><span id="toastText"></span><button type="button" class="btn small" id="undoBtn">Undo</button></div>
-  <div class="example" id="exampleNote" hidden>
+  <div class="example" id="exampleNote" data-tabs="pile" hidden>
     <span>Example pile. Scan a photo or type a card and these examples go away.</span>
     <button type="button" class="btn small" id="clearExample">Clear examples</button>
   </div>
-  <div class="example" id="confirmClear" hidden>
+  <div class="example" id="confirmClear" data-tabs="pile" hidden>
     <span>Remove every card from the pile?</span>
     <span class="row-actions"><button type="button" class="btn small" id="clearYes">Remove all</button><button type="button" class="btn small" id="clearNo">Keep</button></span>
   </div>
-  <ul class="pile" id="pile"></ul>
-  <div class="empty" id="empty" hidden>No cards yet. Take a photo of a card or a binder page.</div>
+  <ul class="pile" id="pile" data-tabs="pile"></ul>
+  <div class="empty" id="empty" data-tabs="pile" hidden>No cards yet. Take a photo of a card or a binder page.</div>
 
-  <p class="foot" id="foot">Prices: Scryfall, USD. A card shows its cheapest regular printing until you pick yours under "Versions & prices" (or the photo shows its set code and number). Photos stay on this device and only for this visit. Fit: EDHREC inclusion and synergy where cached, otherwise color identity plus overall EDHREC rank. Trends: cheapest regular TCGplayer printing, weekly, via MTGJSON; buylist offers from Card Kingdom. Your pile and decks sync to your account when you own this page; for anyone else they stay in their browser.</p>
+  <p class="foot" id="foot" data-tabs="pile">Prices: Scryfall, USD. A card shows its cheapest regular printing until you pick yours under "Versions & prices" (or the photo shows its set code and number). Photos stay on this device and only for this visit. Fit: EDHREC inclusion and synergy where cached, otherwise color identity plus overall EDHREC rank. Trends: cheapest regular TCGplayer printing, weekly, via MTGJSON; buylist offers from Card Kingdom. Your pile and decks sync to your account when you own this page; for anyone else they stay in their browser.</p>
 </div>
 
+<nav class="tabbar" aria-label="Sections">
+  <a href="#scan" class="tab" data-tab="scan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6H8l1.5-2h5L16 6h1.5A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.5"/></svg><span>Scan</span><b class="tbadge" id="badge-scan" hidden></b></a>
+  <a href="#store" class="tab" data-tab="store"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5 5.5 5h13L20 9.5"/><path d="M4 9.5c0 1.4 1.1 2.5 2.7 2.5s2.6-1.1 2.6-2.5c0 1.4 1.1 2.5 2.7 2.5s2.7-1.1 2.7-2.5c0 1.4 1.1 2.5 2.6 2.5S20 10.9 20 9.5"/><path d="M5.5 12v7h13v-7"/><path d="M10 19v-4h4v4"/></svg><span>Store</span><b class="tbadge" id="badge-store" hidden></b></a>
+  <a href="#deck" class="tab" data-tab="deck"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="4" width="11" height="15" rx="1.8"/><path d="M5 7v12.2A1.8 1.8 0 0 0 6.8 21H15"/></svg><span>Deck</span><b class="tbadge" id="badge-deck" hidden></b></a>
+  <a href="#shop" class="tab" data-tab="shop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h2l2 10h10l2-7H7.2"/><circle cx="9.5" cy="19" r="1.3"/><circle cx="16.5" cy="19" r="1.3"/></svg><span>Shop</span><b class="tbadge" id="badge-shop" hidden></b></a>
+  <a href="#pile" class="tab" data-tab="pile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l8-4 8 4-8 4z"/><path d="M4 12l8 4 8-4"/><path d="M4 16l8 4 8-4"/></svg><span>Pile</span><b class="tbadge" id="badge-pile" hidden></b></a>
+</nav>
 <script>
 (() => {
   "use strict";
@@ -1380,6 +1453,7 @@ ${candidates.join("\n") || "(none)"}`;
     $("pile").replaceChildren(...rows.map(cardRow));
     renderShop();
     renderStore();
+    updateBadges();
   }
 
   function versionsTable(p, c, list) {
@@ -2522,7 +2596,7 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
     }
     S.storeUnknown = (S.storeUnknown || 0) + group.unknown.length;
     if (group.photo) URL.revokeObjectURL(group.photo);
-    saveStore(); renderStore();
+    saveStore(); renderStore(); updateBadges();
     $("storeSec").hidden = false;
     const n = group.items.length;
     setStatus(`${label}: ${n} card${n === 1 ? "" : "s"} read` + (on ? `, ${on} on your shopping list` : "") +
@@ -2599,6 +2673,32 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
     })));
   }
 
+  // ---------- tabs: each job on its own tab, routed on the link (#scan #store #deck #shop #pile) ----------
+  const TABS = ["scan", "store", "deck", "shop", "pile"], TAB_KEY = "ccs.tab.v1";
+  function setTab(t, fromHash) {
+    if (!TABS.includes(t)) t = "scan";
+    const changed = document.body.dataset.tab !== t;
+    document.body.dataset.tab = t;
+    document.querySelectorAll(".tab").forEach((a) => { if (a.dataset.tab === t) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+    store.set(TAB_KEY, t);
+    if (S.cards.length) {   // the Store tab scans a shop's case; the Scan tab scans your own cards
+      if (t === "store" && !S.storeMode) setStoreMode(true);
+      if (t === "scan" && S.storeMode) setStoreMode(false);
+    }
+    if (!fromHash && location.hash !== "#" + t) location.hash = t;
+    if (changed) window.scrollTo(0, 0);
+  }
+  function updateBadges() {
+    const set = (k, n) => { const b = $("badge-" + k); if (!b) return; b.hidden = !n; b.textContent = n > 999 ? "999+" : String(n); };
+    set("pile", S.pile.filter((p) => !p.example).reduce((a, p) => a + p.qty, 0));
+    set("shop", S.want.length);
+    set("store", S.storeSeen.length);
+    set("deck", S.decks.length);
+  }
+  window.addEventListener("hashchange", () => setTab(location.hash.slice(1), true));
+  document.querySelectorAll(".tab").forEach((a) => a.addEventListener("click", () => { if (location.hash === a.getAttribute("href")) window.scrollTo(0, 0); }));
+  setTab(TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : store.get(TAB_KEY, "scan"), true);   // before data loads, so the right tab shows at once
+
   // ---------- price age + update instructions ----------
   function daysOld(d) { return d && !isNaN(d) ? Math.floor((Date.now() - d.getTime()) / 86400000) : null; }
   function showAge(when) {
@@ -2662,6 +2762,7 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
     S.want = wantFrom(store.get(WANT_KEY, []));
     S.storeSeen = storeFrom(store.get(STORE_KEY, []));
     setStoreMode(!!store.get(OPTS_KEY, {})?.storeMode);
+    setTab(document.body.dataset.tab, true);   // the Store tab means Store mode, the Scan tab My cards
     const vb = store.get("ccs.valuebudget.v1", 2); S.valueBudget = [1, 2, 5, 10, 25].includes(vb) ? vb : 2;
     $("valueBudget").value = String(S.valueBudget);
     suggestBox("wantSuggest", "wantInput", (q) => searchIn(S.cards, q, (c) => c.name).map((c) => ({
@@ -2771,7 +2872,7 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
   $("dealCond").addEventListener("change", renderDeal);
   $("shopTcg").addEventListener("click", (e) => saveOrCopy(shopExport("tcg"), e.currentTarget, $("shopMsg")));
   $("shopCsv").addEventListener("click", (e) => saveOrCopy(shopExport("csv"), e.currentTarget, $("shopMsg")));
-  document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => setStoreMode(b.dataset.mode === "store")));
+  document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.mode === "store" ? "store" : "scan")));
   $("storeAllBtn").addEventListener("click", () => { S.storeOnly = !S.storeOnly; renderStore(); });
   document.querySelectorAll("[data-ssort]").forEach((b) => b.addEventListener("click", () => { S.storeSort = b.dataset.ssort; renderStore(); }));
   let storeArm = null;
@@ -2779,7 +2880,7 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
     const b = $("storeClear");
     if (!storeArm) { b.textContent = "Tap again to clear"; storeArm = setTimeout(() => { storeArm = null; b.textContent = "Clear results"; }, 3000); return; }
     clearTimeout(storeArm); storeArm = null; b.textContent = "Clear results";
-    S.storeSeen = []; S.storeUnknown = 0; saveStore(); renderStore();
+    S.storeSeen = []; S.storeUnknown = 0; saveStore(); renderStore(); updateBadges();
   });
   $("shopClearStore").addEventListener("click", () => {
     for (const w of S.want) w.sp = null;

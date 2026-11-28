@@ -50,6 +50,12 @@ python scanner_artifact/eval_scan.py --photos /mnt/c/Users/<you>/Downloads/magic
 
 ## What it does
 
+The page is split into tabs along the bottom (Scan, Store, Deck, Shop, Pile),
+each with its own link (`#scan`, `#store`, …), under a dark "deckbox lid" header
+with a five-color mana stripe. The Store tab switches scanning to Store case
+mode; the Scan tab switches back to your own cards. The look before this
+redesign is kept in `archive/index-classic-2026-11-28.html`.
+
 - **Scan:** one card, 4 to 9 loose cards, or a binder page. Photos queue up,
   and you can pick up to 30 at once. The screen stays awake while photos are
   read. Large photos also send four zoomed-in quarters, because the platform
