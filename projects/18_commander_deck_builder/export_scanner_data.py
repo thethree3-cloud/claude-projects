@@ -25,6 +25,9 @@ files), so the facts it needs ship beside it as compact JSON:
                     Universes Beyond cards printed with another name in the title bar ("Battle
                     Bus" is Smuggler's Copter, SLD #446), with the printings that carry that
                     name so the page can price the exact one; from the cached Scryfall bulk file
+    combos.json     Commander-legal 2-card combos from Commander Spellbook (only combos that
+                    need exactly those two cards and nothing else): [[card A, card B, what it
+                    produces, popularity, spellbook id], ...]; fetched about weekly, cached
     meta.json       when the prices were last updated, counts
 
 No API calls: it reads data/cache/cards.sqlite and data/cache/edhrec_*.json.
@@ -315,6 +318,57 @@ def export_rising(path=None, log=print):
 
 
 BULK = HERE / "data" / "cache" / "default-cards.jsonl.gz"
+COMBO_CACHE = HERE / "data" / "cache" / "spellbook_two_card.json"
+COMBO_MAX_AGE_DAYS = 7
+COMBO_MAX_PAGES = 400        # 100 combos a page; a safety cap, far above today's count
+
+
+def _get_json(url, timeout=60):
+    req = urllib.request.Request(url, headers={"User-Agent": "commander-deck-builder/0.1", "Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.load(r)
+
+
+def fetch_two_card_combos(get=_get_json, log=print, pause=1.0, max_pages=COMBO_MAX_PAGES):
+    """Every Commander-legal Spellbook combo using exactly 2 cards and no extra template piece."""
+    import urllib.parse
+    url = "https://backend.commanderspellbook.com/variants/?" + urllib.parse.urlencode(
+        {"q": "cards=2 legal:commander", "ordering": "-popularity", "limit": 100})
+    out, pages = [], 0
+    while url and pages < max_pages:
+        page = get(url)
+        if not isinstance(page, dict) or not isinstance(page.get("results"), list):
+            raise ValueError("Unexpected Commander Spellbook answer (the API may have changed).")
+        for v in page["results"]:
+            cards = [u.get("card", {}).get("name") for u in v.get("uses", [])]
+            if len(cards) != 2 or not all(cards) or v.get("requires"):
+                continue
+            produces = [p.get("feature", {}).get("name") for p in v.get("produces", [])][:3]
+            out.append([cards[0], cards[1], "; ".join(x for x in produces if x), v.get("popularity") or 0, v.get("id")])
+        url, pages = page.get("next"), pages + 1
+        if url:
+            time.sleep(pause)
+    if url:
+        log(f"combos: stopped at the {max_pages}-page cap")
+    return out
+
+
+def export_combos(known, cache=COMBO_CACHE, max_age_days=COMBO_MAX_AGE_DAYS, fetch=fetch_two_card_combos, log=print):
+    """combos.json rows for combos whose two cards the page knows; refetched when the cache is old.
+    If Spellbook can't be reached, the old cache is used (or nothing)."""
+    cache = Path(cache)
+    rows = None
+    if not cache.exists() or time.time() - cache.stat().st_mtime > max_age_days * 86400:
+        try:
+            rows = fetch(log=log)
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            cache.write_text(json.dumps(rows), encoding="utf-8")
+            log(f"combos: fetched {len(rows):,} two-card combos from Commander Spellbook")
+        except (OSError, ValueError) as e:
+            log(f"combos: Spellbook not reached ({e}); using the cached list")
+    if rows is None:
+        rows = json.loads(cache.read_text(encoding="utf-8")) if cache.exists() else []
+    return [r for r in rows if r[0] in known and r[1] in known]
 
 
 def export_flavor_names(known, bulk=BULK):
@@ -389,6 +443,9 @@ def export_all(out=DEFAULT_OUT, log=print):
     flavor = export_flavor_names({c[0] for c in cards})
     (args.out / "flavor.json").write_text(json.dumps(flavor, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     log(f"flavor names: {len(flavor)}")
+    two = export_combos({c[0] for c in cards}, log=log)
+    (args.out / "combos.json").write_text(json.dumps(two, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    log(f"combos: {len(two):,} two-card combos")
     rising = export_rising(log=log)
     (args.out / "rising.json").write_text(json.dumps(rising or {"cards": {}}, ensure_ascii=False, separators=(",", ":")),
                                           encoding="utf-8")

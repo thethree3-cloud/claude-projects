@@ -118,5 +118,38 @@ class FlavorTests(unittest.TestCase):
         self.assertEqual(export_scanner_data.export_flavor_names({"X"}, Path("/nonexistent.gz")), {})
 
 
+class ComboExportTests(unittest.TestCase):
+    def variant(self, cid, cards, produces, requires=()):
+        return {"id": cid, "uses": [{"card": {"name": n}} for n in cards], "requires": list(requires),
+                "produces": [{"feature": {"name": p}} for p in produces], "popularity": 10}
+
+    def test_fetch_keeps_complete_two_card_combos_and_follows_pages(self):
+        pages = {
+            "first": {"results": [self.variant("1-2", ["Thassa's Oracle", "Demonic Consultation"], ["Win the game"]),
+                                  self.variant("3-4", ["A", "B"], ["Infinite mana"], requires=[{"template": "x"}]),
+                                  self.variant("5", ["Solo"], ["Nothing"])], "next": "second"},
+            "second": {"results": [self.variant("6-7", ["C", "D"], ["Infinite damage", "Infinite ETB", "Infinite LTB", "More"])],
+                       "next": None},
+        }
+        seen = []
+        get = lambda url: (seen.append(url), pages["first" if "variants" in url else url])[1]
+        rows = export_scanner_data.fetch_two_card_combos(get=get, log=lambda *_: None, pause=0)
+        self.assertEqual(rows, [["Thassa's Oracle", "Demonic Consultation", "Win the game", 10, "1-2"],
+                                ["C", "D", "Infinite damage; Infinite ETB; Infinite LTB", 10, "6-7"]])
+        self.assertEqual(len(seen), 2)
+
+    def test_export_uses_cache_and_keeps_known_cards(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp) / "c.json"
+            rows = [["A", "B", "Win", 1, "x"], ["A", "Unknown", "Win", 1, "y"]]
+            got = export_scanner_data.export_combos({"A", "B"}, cache=cache, fetch=lambda log: rows, log=lambda *_: None)
+            self.assertEqual(got, [["A", "B", "Win", 1, "x"]])
+            # Fresh cache: no fetch. Spellbook down with an old cache: the cache is used.
+            fail = lambda log: (_ for _ in ()).throw(OSError("down"))
+            self.assertEqual(export_scanner_data.export_combos({"A", "B"}, cache=cache, fetch=fail, log=lambda *_: None), got)
+            self.assertEqual(export_scanner_data.export_combos({"A", "B"}, cache=cache, fetch=fail, max_age_days=-1,
+                                                               log=lambda *_: None), got)
+
+
 if __name__ == "__main__":
     unittest.main()

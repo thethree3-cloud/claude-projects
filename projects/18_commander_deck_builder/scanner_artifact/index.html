@@ -235,6 +235,7 @@ body.store-mode .mine-only { display: none; }
 .storerow { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: .82rem; }
 .storerow label { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-weight: 600; }
 .storerow .storein { width: 88px; padding: 4px 6px; font-family: var(--mono); }
+.condsel { padding: 3px 4px; font-size: .8rem; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
 .storesum { font-size: .86rem; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .storesum:empty { display: none; }
 .golist .gp .qty { vertical-align: middle; margin-left: 6px; }
@@ -442,7 +443,8 @@ select.btn { max-width: 100%; }
         <span class="money-in">$<input id="dealAsk" type="number" min="0" step="0.25" inputmode="decimal" placeholder="0.00"></span>
       </div>
     </div>
-    <label class="checks"><input id="dealFoil" type="checkbox"> Foil</label>
+    <div class="checks"><label><input id="dealFoil" type="checkbox"> Foil</label>
+      <label>Condition <select id="dealCond" class="condsel"><option>NM</option><option>LP</option><option>MP</option><option>HP</option><option>DMG</option></select></label></div>
     <p class="hint" id="dealStatus" aria-live="polite"></p>
     <div class="dealres" id="dealResult" hidden></div>
   </section>
@@ -488,7 +490,7 @@ select.btn { max-width: 100%; }
     <div class="storesum" id="shopStore" aria-live="polite"></div>
     <div class="storesum" id="shopTargets" aria-live="polite"></div>
     <p class="hint" id="shopMsg" aria-live="polite"></p>
-    <p class="hint">At a shop's inventory kiosk: type each card's store price in its “Store $” box. Each card is marked Good, Fair or Over against market (the cheapest regular printing, near mint), and the total says what to buy there and what's cheaper online. If the kiosk lists a pricier printing or a played copy, check it in Deal check.</p>
+    <p class="hint">At a shop's inventory kiosk: type each card's store price in its “Store $” box. Each card is marked Good, Fair or Over against market (the cheapest regular printing, near mint), and the total says what to buy there and what's cheaper online. For a played copy, set its condition (LP, MP…) next to the price; for a pricier printing, check it in Deal check.</p>
     <p class="hint">Buy-timing tags: <b>Near its low</b>, a good time to buy · <b>Dropping</b>, no rush · <b>Spiked: wait</b>, up sharply and often settles · <b>May climb</b>, more new decks are playing it. From 14 weeks of prices for the cheapest regular printing.</p>
     <div class="deckhead"><h2 id="valueTitle">Best value</h2>
       <span><label class="sr" for="valueBudget">Price limit</label>
@@ -1015,6 +1017,30 @@ select.btn { max-width: 100%; }
   // Official brackets (WotC 1-5) from what the page can see: Game Changers, mass land
   // denial, extra turns. Two-card combos need Commander Spellbook, so they're not checked.
   const BRACKET_NAMES = { 1: "Exhibition", 2: "Core", 3: "Upgraded", 4: "Optimized" };
+  // Two-card combos (combos.json, Commander Spellbook): [card A, card B, produces, popularity, id].
+  function comboIndex() {
+    if (S.comboIdx || !S.combos) return S.comboIdx || null;
+    const idx = new Map();
+    for (const r of S.combos) for (const n of [r[0], r[1]]) { if (!idx.has(n)) idx.set(n, []); idx.get(n).push(r); }
+    return (S.comboIdx = idx);
+  }
+  const strongCombo = (r) => /infinite|win the game/i.test(r[2] || "");
+  function deckCombos(d, ci) {
+    const idx = comboIndex();
+    if (!idx) return null;
+    const names = new Set(d.cards.map(([n]) => n).concat((d.commander || "").split(" // ").filter(Boolean)));
+    const have = new Map(), near = new Map();
+    for (const n of names) for (const r of idx.get(n) || []) {
+      const other = r[0] === n ? r[1] : r[0];
+      if (names.has(other)) { have.set(r[4], r); continue; }
+      const c = S.byKey.get(norm(other));
+      if (!c || !(c.flags & FLAG.LEGAL) || (ci != null && !subset(c.ci, ci))) continue;
+      if (!near.has(r[4])) near.set(r[4], { r, add: c, from: n });
+    }
+    return { have: [...have.values()].sort((a, b) => b[3] - a[3]),
+      near: [...near.values()].sort((a, b) => b.r[3] - a.r[3]) };
+  }
+  const comboUrl = (id) => `https://commanderspellbook.com/combo/${encodeURIComponent(id)}/`;
   function bracketCheck(d) {
     const gc = [], mld = [], et = [];
     let tutors = 0;
@@ -1029,9 +1055,15 @@ select.btn { max-width: 100%; }
     if (mld.length) { b = 4; why.push(`Mass land denial (only bracket 4): ${mld.join(", ")}.`); }
     if (gc.length > 3) { b = 4; why.push(`${gc.length} Game Changers; bracket 3 allows up to 3: ${gc.join(", ")}.`); }
     else if (gc.length) { b = b || 3; why.push(`${gc.length} Game Changer${gc.length === 1 ? "" : "s"} (brackets 1-2 allow none): ${gc.join(", ")}.`); }
-    if (!b) { b = 2; why.push("No Game Changers and no mass land denial. Brackets 1 and 2 differ by intent, so 2 is shown."); }
+    const cmb = deckCombos(d, null);
+    const strong = cmb ? cmb.have.filter(strongCombo) : [];
+    if (strong.length) {
+      b = Math.max(b || 0, 3);
+      why.push(`${strong.length} two-card combo${strong.length === 1 ? "" : "s"} (brackets 1-2 allow none; bracket 3 only late-game ones, early or cheap ones mean bracket 4): ${strong.slice(0, 4).map((r) => `${r[0]} + ${r[1]}`).join("; ")}${strong.length > 4 ? "…" : ""}.`);
+    }
+    if (!b) { b = 2; why.push("No Game Changers, no mass land denial" + (cmb ? ", and no two-card combos" : "") + ". Brackets 1 and 2 differ by intent, so 2 is shown."); }
     if (et.length) why.push(`Extra-turn cards: ${et.join(", ")}. Chaining extra turns makes a deck bracket 4.`);
-    return { b, why, gc, mld, et, tutors };
+    return { b, why, gc, mld, et, tutors, combos: cmb, strong };
   }
 
   function deckText(d, swaps) {
@@ -1145,7 +1177,29 @@ select.btn { max-width: 100%; }
     kids.push(el("div", { class: "deckstats" }, el("span", null, "Fits bracket ", el("b", { text: `${br.b} (${BRACKET_NAMES[br.b]})` }), " or higher"),
       el("span", null, el("b", { text: String(br.gc.length) }), " Game Changers"), el("span", null, el("b", { text: String(br.tutors) }), " tutors")));
     kids.push(el("ul", { class: "alsolist" }, br.why.map((w) => el("li", { text: w }))));
-    kids.push(el("p", { class: "hint", text: "Two-card combos aren't checked here (that needs Commander Spellbook). The bracket check in the Project 18 deck builder covers them." }));
+    kids.push(el("p", { class: "hint", text: br.combos
+      ? "Two-card combos come from Commander Spellbook's list (only combos that need exactly those two cards). Combos of three or more cards aren't checked here; the Project 18 deck builder checks those."
+      : "The combo list is still loading; the bracket will update when it arrives." }));
+
+    // Two-card combos in the deck, and the closest ones (one card away, in the deck's colors).
+    if (br.combos) {
+      const { have: inDeck2, near } = deckCombos(d, cmdr ? ci : null);
+      kids.push(el("h2", { text: "Combos" }));
+      kids.push(inDeck2.length ? el("ul", { class: "golist" }, inDeck2.map((r) => el("li", null,
+        el("span", { class: "gname" }, el("a", { href: comboUrl(r[4]), target: "_blank", rel: "noopener", text: `${r[0]} + ${r[1]}` })),
+        el("span", { class: "gp", text: strongCombo(r) ? "combo" : "" }),
+        el("span", { class: "gsub", text: r[2] || "See how it works on Commander Spellbook." }))))
+        : el("p", { class: "hint", text: "No two-card combos in this list." }));
+      const shownNear = near.filter((x) => budgetOk(x.add)).slice(0, 8);
+      if (shownNear.length) {
+        kids.push(el("p", { class: "hint", text: `One card away${S.budget != null ? ` (under ${money(S.budget)})` : ""}, most popular first. Adding one also counts toward the bracket.` }));
+        kids.push(el("ul", { class: "golist" }, shownNear.map(({ r, add, from }) => el("li", null,
+          el("span", { class: "gname" }, "Add ", el("a", { href: comboUrl(r[4]), target: "_blank", rel: "noopener", text: add.name }),
+            pileNames.has(add.name) ? el("span", { class: "have", text: " · in your pile" }) : null),
+          el("span", { class: "gp" }, money(add.usd), pileNames.has(add.name) ? null : [" ", wantBtn(add)]),
+          el("span", { class: "gsub", text: `With your ${from}: ${r[2] || "a combo"}.` })))));
+      }
+    }
 
     // Swap ideas
     if (edhData) {
@@ -1232,7 +1286,7 @@ Use only the card text and numbers given; don't invent card text or prices.
 COMMANDER (color identity ${ctx.ci || "colorless"}):
 ${cmdrText}
 
-NUMBERS: ${shapeTxt}. Bracket estimate ${ctx.br.b} (${ctx.br.gc.length} Game Changers; combos not checked).
+NUMBERS: ${shapeTxt}. Bracket estimate ${ctx.br.b} (${ctx.br.gc.length} Game Changers; ${ctx.br.combos ? `two-card combos: ${ctx.br.combos.have.map((r) => `${r[0]} + ${r[1]}`).join("; ") || "none"}` : "combos not checked"}).
 
 DECK (count name | type | roles | share of EDHREC decks for this commander):
 ${lines.join("\n")}
@@ -2037,7 +2091,7 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
   // ---------- buying: want list, buy signals, cheapest printing, best value, upgrades, deal check ----------
   const WANT_KEY = "ccs.want.v1";
   const wantOf = (name) => S.want.find((w) => w.n === name) || null;
-  const wantBody = () => ({ cards: S.want.map(({ n, q, at, sp, tp }) => ({ n, q, at, sp: sp ?? null, tp: tp ?? null })) });
+  const wantBody = () => ({ cards: S.want.map(({ n, q, at, sp, tp, cd }) => ({ n, q, at, sp: sp ?? null, tp: tp ?? null, cd: cd ?? null })) });
   function wantFrom(list) {
     if (!Array.isArray(list)) return [];
     const out = [], seen = new Set();
@@ -2049,7 +2103,7 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
       const sp = Number(w.sp), tp = Number(w.tp);   // store (kiosk) price, and the alert target price
       const money2 = (v, x) => v != null && v !== "" && isFinite(x) && x >= 0 && x < 100000 ? Math.round(x * 100) / 100 : null;
       out.push({ n: c.name, q: Math.max(1, Math.min(99, Number(w.q) || 1)), at: Number(w.at) || 0,
-        sp: money2(w.sp, sp), tp: money2(w.tp, tp) });
+        sp: money2(w.sp, sp), tp: money2(w.tp, tp), cd: COND[w.cd] && w.cd !== "NM" ? w.cd : null });
     }
     return out;
   }
@@ -2075,7 +2129,7 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
         if (!s.exists) return;
         const list = wantFrom(s.data()?.cards);
         // Our own save coming back: skip the redraw, or typing in a "Store $" box would lose focus.
-        if (stable({ cards: list.map(({ n, q, at, sp, tp }) => ({ n, q, at, sp: sp ?? null, tp: tp ?? null })) }) === wantSeen) return;
+        if (stable({ cards: list.map(({ n, q, at, sp, tp, cd }) => ({ n, q, at, sp: sp ?? null, tp: tp ?? null, cd: cd ?? null })) }) === wantSeen) return;
         S.want = list; wantSeen = stable(wantBody()); store.set(WANT_KEY, S.want); render();
       }, () => {});
     } catch { Sync.want = null; }
@@ -2143,8 +2197,20 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
   }
 
   // Store price vs market (the cheapest regular printing) and the Card Kingdom buylist.
-  function storeVerdict(sp, market, buy) {
+  // Card condition: market prices are near mint; played copies sell for less. Rule-of-thumb
+  // discounts (TCGplayer-style), not quotes: LP 85%, MP 70%, HP 55%, damaged 40% of NM.
+  const COND = { NM: 1, LP: 0.85, MP: 0.7, HP: 0.55, DMG: 0.4 };
+  const condMult = (cd) => COND[cd] ?? 1;
+  function condSelect(value, onChange, label) {
+    const sel = el("select", { class: "condsel", "aria-label": label || "Card condition" },
+      Object.keys(COND).map((k) => el("option", { value: k, text: k })));
+    sel.value = COND[value] ? value : "NM";
+    sel.addEventListener("change", () => onChange(sel.value));
+    return sel;
+  }
+  function storeVerdict(sp, market, buy, cd) {
     if (sp == null || market == null || market <= 0) return null;
+    market = market * condMult(cd);   // compare a played copy with a played market price
     const pct = Math.round(((sp - market) / market) * 100);
     if (buy != null && sp <= buy) return { cls: "low", label: "Great: under buylist", here: true, pct };
     if (pct <= -10) return { cls: "low", label: `Good: ${-pct}% under`, here: true, pct };
@@ -2161,7 +2227,7 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
     let st = 0, mt = 0, hereN = 0, hereT = 0, onN = 0, onOver = 0;
     for (const { w, c, each } of priced) {
       st += w.sp * w.q; mt += (each ?? 0) * w.q;
-      const v = storeVerdict(w.sp, each, buyOf(c.name));
+      const v = storeVerdict(w.sp, each, buyOf(c.name), w.cd);
       if (v?.here) { hereN += w.q; hereT += w.sp * w.q; }
       else if (v) { onN += w.q; onOver += (w.sp - each) * w.q; }
     }
@@ -2200,7 +2266,7 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
           (info.n > 1 && info.mid > info.price ? ` · saves ${money(info.mid - info.price)} on a typical printing (${money(info.mid)}); ${info.n} printings, up to ${money(info.max)}` : "")
         : "No price listed for a regular printing.";
       const vt = el("span");
-      const showV = () => { const v = storeVerdict(w.sp, each, buyOf(c.name)); vt.replaceChildren(...(v ? [el("span", { class: "sig " + v.cls, text: v.label })] : [])); };
+      const showV = () => { const v = storeVerdict(w.sp, each, buyOf(c.name), w.cd); vt.replaceChildren(...(v ? [el("span", { class: "sig " + v.cls, text: v.label })] : [])); };
       showV();
       const sp = el("input", { type: "number", min: "0", step: "0.01", inputmode: "decimal", class: "storein", placeholder: "price",
         "aria-label": `Store price for one ${c.name}`, value: w.sp != null ? String(w.sp) : null });
@@ -2224,7 +2290,8 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
         showT(); clearTimeout(spTimer); spTimer = setTimeout(() => { saveWant(); renderTargetsNote(); }, 600);
       });
       const storeRow = have ? null : el("span", { class: "storerow" },
-        el("label", null, "Store $", sp), vt, el("label", null, "Alert under $", tpIn), hitT);
+        el("label", null, "Store $", sp), condSelect(w.cd, (v) => { w.cd = v === "NM" ? null : v; showV(); renderStoreSummary(); saveWant(); }, `Condition of the store's ${c.name}`),
+        vt, el("label", null, "Alert under $", tpIn), hitT);
       return el("li", { class: have ? "owned" : null },
         el("span", { class: "gname" }, info ? setSymbol(info.set, info.rar) : null, " ", link(c), sigTag(s),
           have ? el("span", { class: "have", text: ` · you have ${have}` }) : null),
@@ -2246,7 +2313,7 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
   function shopExport(kind) {
     // "Leave out cards priced well at the store": after the kiosk, export only what's left to buy online.
     const skip = !$("shopSkipWrap").hidden && $("shopSkipStore").checked;
-    const rows = shopRows().filter((x) => !x.have && !(skip && storeVerdict(x.w.sp, x.each, buyOf(x.c.name))?.here));
+    const rows = shopRows().filter((x) => !x.have && !(skip && storeVerdict(x.w.sp, x.each, buyOf(x.c.name), x.w.cd)?.here));
     const stamp = new Date().toISOString().slice(0, 10);
     if (kind === "tcg") return { filename: `shopping-list-${stamp}-tcgplayer.txt`, n: rows.length,
       data: rows.map(({ w, c, info }) => `${w.q} ${c.name}${info ? ` [${info.set.toUpperCase()}]` : ""}`).join("\n") + "\n" };
@@ -2255,7 +2322,7 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
     for (const { w, c, info, each } of rows) {
       t += (each ?? 0) * w.q;
       out.push([w.q, c.name, info ? info.set.toUpperCase() : "", info?.number || "", each?.toFixed(2) ?? "", each != null ? (each * w.q).toFixed(2) : "",
-        buySignal(c.name)?.label || "", w.sp != null ? w.sp.toFixed(2) : "", storeVerdict(w.sp, each, buyOf(c.name))?.label || ""]);
+        buySignal(c.name)?.label || "", w.sp != null ? w.sp.toFixed(2) : "", storeVerdict(w.sp, each, buyOf(c.name), w.cd)?.label || ""]);
     }
     out.push([], ["", "Total", "", "", "", t.toFixed(2), "", "", ""]);
     return { filename: `shopping-list-${stamp}.csv`, data: csv(out), n: rows.length };
@@ -2349,7 +2416,9 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
     const box = $("dealResult"), c = Deal.card;
     if (!c) { box.hidden = true; return; }
     box.hidden = false;
-    const market = dealMarket(), ask = readNum("dealAsk"), t = trendOf(c.name), buy = t?.buy != null ? t.buy / 100 : null;
+    const cd = $("dealCond").value || "NM", nm = dealMarket();
+    const market = nm != null ? Math.round(nm * condMult(cd) * 100) / 100 : null;   // played copies: rule-of-thumb discount
+    const ask = readNum("dealAsk"), t = trendOf(c.name), buy = t?.buy != null ? t.buy / 100 : null;
     const s = buySignal(c.name), f = S.commander ? fit(c) : null, have = pileCounts().get(c.name) || 0;
     let verdict = null;
     if (ask != null && market != null && market > 0) {
@@ -2357,7 +2426,7 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
       const [cls, head] = buy != null && ask <= buy ? ["good", "Great deal: below what Card Kingdom pays"]
         : pct <= -10 ? ["good", "Good deal"] : pct <= 10 ? ["fair", "Fair price"] : ["over", "Over market"];
       verdict = el("div", { class: "verdict " + cls }, el("b", { text: head }), el("div", { text:
-        `Asking ${money(ask)}, market ${money(market)}: ${pct === 0 ? "the same" : `${Math.abs(pct)}% ${pct < 0 ? "under" : "over"}`}.` +
+        `Asking ${money(ask)}, ${cd === "NM" ? "market" : `${cd} market about`} ${money(market)}: ${pct === 0 ? "the same" : `${Math.abs(pct)}% ${pct < 0 ? "under" : "over"}`}.` +
         (buy != null ? ` Card Kingdom would pay ${money(buy)}.` : "") }));
     } else if (market == null) verdict = el("div", { class: "verdict fair", text: "No market price listed for this printing." });
     const sel = el("select", { class: "btn small", "aria-label": "Which printing" },
@@ -2372,7 +2441,8 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
       el("div", { class: "row-actions" }, sel),
       verdict,
       el("div", { class: "deckstats" },
-        el("span", null, "Market ", el("b", { text: money(market) }), Deal.foil ? " foil" : ""),
+        el("span", null, "Market ", el("b", { text: money(nm) }), Deal.foil ? " foil" : "", " NM"),
+        cd !== "NM" && nm != null ? el("span", null, `${cd} about `, el("b", { text: money(market) }), ` (${Math.round(condMult(cd) * 100)}%)`) : null,
         buy != null ? el("span", null, "Card Kingdom pays ", el("b", { text: money(buy) })) : null,
         t?.change != null ? el("span", null, "30 days ", el("b", { text: `${t.change > 0 ? "+" : ""}${t.change}%` })) : null),
       s ? el("p", { class: "hint", text: s.why }) : null,
@@ -2382,7 +2452,7 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
           const p = addToPile(c);
           if (Deal.print) { p.print = { set: Deal.print[0], number: Deal.print[1], foil: Deal.foil, price: priceOf(Deal.print, Deal.foil) ?? null, rar: Deal.print[3] }; savePile(); }
           e.target.textContent = "Added"; render(); } })),
-      el("p", { class: "hint", text: "Market = TCGplayer market via Scryfall from the last update; the trend follows the cheapest regular printing. Condition isn't priced: played cards usually sell for less." }),
+      el("p", { class: "hint", text: "Market = TCGplayer market (near mint) via Scryfall from the last update; the trend follows the cheapest regular printing. For played copies, pick the condition: LP is about 85% of near mint, MP 70%, HP 55%, damaged 40% (rules of thumb, not quotes)." }),
     ].filter(Boolean));   // replaceChildren would print a null as the text "null"
   }
   async function dealScan(file) {
@@ -2425,7 +2495,7 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
     return list.slice(0, 600).filter((e) => e && typeof e.n === "string" && S.byKey.has(norm(e.n))).map((e) => ({
       n: S.byKey.get(norm(e.n)).name, q: Math.max(1, Math.min(99, Number(e.q) || 1)), at: Number(e.at) || 0,
       set: typeof e.set === "string" ? e.set.slice(0, 8) : null, num: typeof e.num === "string" ? e.num.slice(0, 10) : null,
-      sp: typeof e.sp === "number" && e.sp >= 0 ? e.sp : null, raw: typeof e.raw === "string" ? e.raw.slice(0, 120) : null, fl: typeof e.fl === "string" ? e.fl.slice(0, 120) : null, pp: typeof e.pp === "number" ? e.pp : null }));
+      sp: typeof e.sp === "number" && e.sp >= 0 ? e.sp : null, raw: typeof e.raw === "string" ? e.raw.slice(0, 120) : null, fl: typeof e.fl === "string" ? e.fl.slice(0, 120) : null, pp: typeof e.pp === "number" ? e.pp : null, cd: COND[e.cd] && e.cd !== "NM" ? e.cd : null }));
   }
   const saveStore = () => store.set(STORE_KEY, S.storeSeen);
   const goodFit = (c) => !!S.commander && fit(c).score >= 4;
@@ -2495,7 +2565,8 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
       const market = e.pp ?? c.usd;   // the printing read (alternate name, or set + number) when known
       const vt = el("span");
       const spOf = () => (w ? w.sp : e.sp) ?? null;
-      const showV = () => { const v = storeVerdict(spOf(), market, buyOf(c.name)); vt.replaceChildren(...(v ? [el("span", { class: "sig " + v.cls, text: v.label })] : [])); };
+      const cdOf = () => (w ? w.cd : e.cd) || "NM";
+      const showV = () => { const v = storeVerdict(spOf(), market, buyOf(c.name), cdOf()); vt.replaceChildren(...(v ? [el("span", { class: "sig " + v.cls, text: v.label })] : [])); };
       showV();
       const sp = el("input", { type: "number", min: "0", step: "0.01", inputmode: "decimal", class: "storein", placeholder: "price",
         "aria-label": `Store price for ${c.name}`, value: spOf() != null ? String(spOf()) : null });
@@ -2517,7 +2588,8 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
           sigTag(buySignal(c.name)), risingTag(c)),
         el("span", { class: "gp" }, money(market), " ", add),
         el("span", { class: "storetrend" }, trendLine(c) || el("span", { class: "hint", text: "No price history for this card yet." })),
-        el("span", { class: "storerow" }, el("label", null, "Store $", sp), vt),
+        el("span", { class: "storerow" }, el("label", null, "Store $", sp),
+          condSelect(cdOf(), (v) => { const val = v === "NM" ? null : v; if (w) { w.cd = val; saveWant(); } else { e.cd = val; saveStore(); } showV(); }, `Condition of the store's ${c.name}`), vt),
         e.fl ? el("span", { class: "gsub fixnote", text: e.pp != null
           ? `Printed as “${e.fl}”: priced at that printing (${(e.set || "").toUpperCase()} #${e.num}), ${money(e.pp)}. The regular ${c.name} is ${money(c.usd)}; the trend line follows the regular one.`
           : `Printed as “${e.fl}”, an alternate name for ${c.name}. That printing has no listed price, so the regular one is shown; it usually costs more.` }) : null,
@@ -2611,6 +2683,7 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
     fetch("top_commanders.json").then((r) => r.ok ? r.json() : null).then((t) => { if (t) { S.topCmd = t; render(); } }).catch(() => {});
     Promise.all([fetch("set_icons.json").then((r) => r.ok ? r.json() : null), fetch("sets.json").then((r) => r.ok ? r.json() : null)])
       .then(([ic, names]) => { if (ic?.icons) S.icons = ic; if (names) { S.setNames = names; S.sets = Promise.resolve(names); } render(); renderReview(); }).catch(() => {});
+    fetch("combos.json").then((r) => r.ok ? r.json() : null).then((t) => { if (Array.isArray(t)) { S.combos = t.filter((r) => Array.isArray(r) && typeof r[0] === "string" && typeof r[1] === "string"); S.comboIdx = null; render(); } }).catch(() => {});
     fetch("rising.json").then((r) => r.ok ? r.json() : null).then((t) => { if (t?.cards && Object.keys(t.cards).length) { S.rising = t; render(); renderReview(); } }).catch(() => {});
     fetch("trends.json").then((r) => r.ok ? r.json() : null).then((t) => { if (t?.cards) { S.trends = t; render(); } }).catch(() => {});
     initSync().catch(() => setSyncNote("Saved in this browser only."));
@@ -2695,6 +2768,7 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
   $("dealPhoto").addEventListener("change", (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) dealScan(f); });
   $("dealAsk").addEventListener("input", renderDeal);
   $("dealFoil").addEventListener("change", () => { Deal.foil = $("dealFoil").checked; renderDeal(); });
+  $("dealCond").addEventListener("change", renderDeal);
   $("shopTcg").addEventListener("click", (e) => saveOrCopy(shopExport("tcg"), e.currentTarget, $("shopMsg")));
   $("shopCsv").addEventListener("click", (e) => saveOrCopy(shopExport("csv"), e.currentTarget, $("shopMsg")));
   document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => setStoreMode(b.dataset.mode === "store")));

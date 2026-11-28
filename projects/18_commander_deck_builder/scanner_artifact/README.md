@@ -72,8 +72,10 @@ python scanner_artifact/eval_scan.py --photos /mnt/c/Users/<you>/Downloads/magic
   page shows:
   - off-color and banned cards;
   - deck shape (lands, ramp, draw, removal, wipes) from Scryfall Tagger roles;
-  - the lowest bracket it fits (Game Changers, mass land denial, extra turns;
-    combos are not checked here);
+  - the lowest bracket it fits (Game Changers, mass land denial, extra turns,
+    and two-card combos from Commander Spellbook; 3+ card combos aren't checked);
+  - the two-card combos in the list, and the most popular ones it's one card
+    away from (in its colors, with price and + Want);
   - swap ideas and popular missing cards, with a budget filter;
   - copy buttons, and a review from Claude.
 - **Buy:** a shopping list (synced like the pile) that shows each card's
@@ -88,7 +90,10 @@ python scanner_artifact/eval_scan.py --photos /mnt/c/Users/<you>/Downloads/magic
   Kingdom buylist, for buying at a store. At a shop's inventory kiosk, type
   each card's **store price** on the shopping list: every card is marked Good,
   Fair or Over against market, the total splits "buy here" from "cheaper
-  online", and exports can leave out what you're buying at the store.
+  online", and exports can leave out what you're buying at the store. Each
+  store price has a condition (NM, LP, MP, HP, DMG): played copies are compared
+  with a discounted market (LP 85%, MP 70%, HP 55%, damaged 40% of near mint,
+  rules of thumb), here, in Store mode and in Deal check.
   **Price alerts:** an "Alert under $" target per card. The page tags cards at
   or under target; when Claude updates the scanner it saves the list as
   `data/scanner_artifact/want.json`, and the daily update's "shopping targets"
@@ -126,6 +131,7 @@ export_scanner_data.py      ──► data/scanner_artifact/  (gitignored)
    set_icons.json    Scryfall set symbols (downloaded once, cached)
    oracle.json       rules text, loaded only for "Ask Claude"
    rising.json       cards rising in new Archidekt decks (data/archidekt.sqlite)
+   combos.json       ~4,000 Commander-legal 2-card combos (Commander Spellbook, weekly)
    flavor.json       alternate printed names ("Battle Bus" = Smuggler's Copter) + their printings, 610 of them
 index.html                  the page; Claude is reached through the artifact runtime
 eval_scan.py                the accuracy test above
