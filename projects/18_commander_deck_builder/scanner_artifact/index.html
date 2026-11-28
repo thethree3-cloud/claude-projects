@@ -356,6 +356,8 @@ select.btn { max-width: 100%; }
 .lid .btn { background: transparent; color: var(--lid-ink); border-color: color-mix(in srgb, var(--lid-ink) 30%, transparent); }
 .lid .btn:hover { border-color: var(--brass); color: var(--brass); }
 .lid :focus-visible { outline-color: var(--brass); }
+.themebtn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.themebtn svg .fill { fill: currentColor; stroke: none; }
 .card { border-radius: var(--r); box-shadow: var(--shadow); }
 .bar { flex-wrap: wrap; row-gap: 4px; }
 .bar .name { flex: 1 1 9.5rem; overflow-wrap: normal; word-break: normal; hyphens: manual; }
@@ -402,6 +404,8 @@ body[data-tab="pile"] [data-tabs]:not([data-tabs~="pile"]) { display: none !impo
       <span class="asof" id="asof">Loading card data…</span>
       <span class="agechip" id="ageChip" hidden></span>
       <button type="button" class="btn small" id="updateBtn" aria-expanded="false">Update</button>
+      <button type="button" class="btn small themebtn" id="themeBtn" aria-label="Theme: automatic. Switch to dark" title="Theme: automatic">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><path d="M12 4.5v15a7.5 7.5 0 0 0 0-15z" class="fill"/></svg><span id="themeText">Auto</span></button>
     </span>
   </div>
 </header>
@@ -2672,6 +2676,33 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
           have ? `You already have ${have}.` : null].filter(Boolean).join(" ") }));
     })));
   }
+
+  // ---------- light / dark button: Auto (follows Claude and the device) -> Dark -> Light ----------
+  // The choice is kept on this device; Auto gives the theme back to whatever the viewer set.
+  const THEME_KEY = "ccs.theme.v1", hostTheme = document.documentElement.getAttribute("data-theme");
+  const THEME_ICONS = {
+    auto: '<circle cx="12" cy="12" r="7.5"/><path d="M12 4.5v15a7.5 7.5 0 0 0 0-15z" class="fill"/>',
+    dark: '<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>',
+    light: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/>',
+  };
+  const THEME_NEXT = { auto: "dark", dark: "light", light: "auto" };
+  const THEME_NAME = { auto: "Auto", dark: "Dark", light: "Light" };
+  function applyTheme(mode) {
+    if (!THEME_NEXT[mode]) mode = "auto";
+    const root = document.documentElement;
+    if (mode === "auto") { if (hostTheme) root.setAttribute("data-theme", hostTheme); else root.removeAttribute("data-theme"); }
+    else root.setAttribute("data-theme", mode);
+    const b = $("themeBtn");
+    if (b) {
+      b.querySelector("svg").innerHTML = THEME_ICONS[mode];   // fixed markup from this page, never data
+      $("themeText").textContent = THEME_NAME[mode];
+      b.title = `Theme: ${THEME_NAME[mode].toLowerCase()}`;
+      b.setAttribute("aria-label", `Theme: ${mode === "auto" ? "automatic" : THEME_NAME[mode].toLowerCase()}. Switch to ${THEME_NAME[THEME_NEXT[mode]].toLowerCase()}`);
+    }
+    return mode;
+  }
+  let themeMode = applyTheme(store.get(THEME_KEY, "auto"));
+  $("themeBtn").addEventListener("click", () => { themeMode = applyTheme(THEME_NEXT[themeMode]); store.set(THEME_KEY, themeMode); });
 
   // ---------- tabs: each job on its own tab, routed on the link (#scan #store #deck #shop #pile) ----------
   const TABS = ["scan", "store", "deck", "shop", "pile"], TAB_KEY = "ccs.tab.v1";
