@@ -66,6 +66,7 @@ class RunTests(unittest.TestCase):
             mock.patch("scryfall_tags.is_stale", return_value=False),
             mock.patch("alerts.daily_digest", return_value=(self.dir / "2026-11-20.md", "# d")),
             mock.patch("export_scanner_data.export_all", return_value="1 cards, 0 commanders"),
+            mock.patch("shopping_targets.WANT", self.dir / "want.json"),   # no saved shopping list
         ]
         for p in patches:
             p.start()

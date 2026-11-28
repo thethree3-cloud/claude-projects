@@ -122,7 +122,7 @@ class Matcher:
     def __init__(self, names, flavor=None):
         self.by_key, self.by_first, self.names = {}, {}, names
         # Alternate printed names (flavor.json): "Battle Bus" -> Smuggler's Copter, as the page does.
-        self.flavor = {norm(k): v for k, v in (flavor or {}).items()}
+        self.flavor = {norm(k): (v if isinstance(v, str) else v[0]) for k, v in (flavor or {}).items()}
         for n in names:
             k, front = norm(n), norm(n.split(" // ")[0])
             self.by_key.setdefault(k, n)

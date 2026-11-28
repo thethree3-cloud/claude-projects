@@ -9,8 +9,9 @@ Steps (each one's result is kept in ``data/update_status.json``):
   6. casual decks   Archidekt sample, up to 150 new decks (once per day)
   7. tournaments    import up to 2 new big EDHTop16 events (once per day)
   8. card tags      Scryfall Tagger jobs (weekly)
-  9. digest         the daily digest (once per price date)
- 10. scanner export files for the Card Scanner artifact (once per price date)
+  9. shopping targets  price alerts from the scanner's shopping list -> watch-list alerts
+ 10. digest         the daily digest (once per price date)
+ 11. scanner export files for the Card Scanner artifact (once per price date)
 ``force`` re-runs the once-a-day steps even if they already ran today (sources
 still only change when they publish); card tags stay weekly either way. A step that fails is recorded and the
 others still run.
@@ -40,7 +41,7 @@ STATUS_PATH = DATA / "update_status.json"
 LOCK_PATH = DATA / "update.lock"
 LOG_PATH = DATA / "update_log.txt"
 STEPS = ("card data", "prices", "popularity", "owned cards", "buylist", "casual decks", "tournaments",
-         "card tags", "digest", "scanner export")
+         "card tags", "shopping targets", "digest", "scanner export")
 
 
 # ---------------------------------------------------------------------------
@@ -208,6 +209,15 @@ def run_update(force=False, log=print, status_path=STATUS_PATH, lock=LOCK_PATH):
                 card_db.ensure_db(log=log, rebuild=True)
                 return f"{len(data['roles']):,} cards"
             step("card tags", tags, daily=False)
+
+            def targets():
+                # Price alerts from the scanner's shopping list (saved here by Claude on each
+                # scanner update) become watch-list "below" alerts, which the digest reports.
+                import shopping_targets
+                n, removed, _ = shopping_targets.sync(wl, db, shopping_targets.load_targets(shopping_targets.WANT), log=log)
+                hits = sum(1 for h in wl.target_hits(db) if h["direction"] == "below")
+                return f"{n} alert{'s' if n != 1 else ''}" + (f", {removed} removed" if removed else "") + (f", {hits} at or under target" if hits else "")
+            step("shopping targets", targets, daily=False)
 
             def digest():
                 import alerts

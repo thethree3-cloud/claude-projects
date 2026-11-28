@@ -89,6 +89,11 @@ python scanner_artifact/eval_scan.py --photos /mnt/c/Users/<you>/Downloads/magic
   each card's **store price** on the shopping list: every card is marked Good,
   Fair or Over against market, the total splits "buy here" from "cheaper
   online", and exports can leave out what you're buying at the store.
+  **Price alerts:** an "Alert under $" target per card. The page tags cards at
+  or under target; when Claude updates the scanner it saves the list as
+  `data/scanner_artifact/want.json`, and the daily update's "shopping targets"
+  step (`shopping_targets.py`) turns the targets into watch-list alerts that the
+  digest reports under "Target prices reached".
 - **Store mode:** a "My cards / Store case" switch on the scan section. In
   Store case, photos of a shop's display case are read the same way, but
   nothing goes into your pile: each card shows its market price, 14-week trend
@@ -97,7 +102,8 @@ python scanner_artifact/eval_scan.py --photos /mnt/c/Users/<you>/Downloads/magic
   down, or wanted first; type the case price in "Store $"; tap + Want to add it
   to the shopping list. Results stay on the device. Secret Lair / Universes
   Beyond cards printed under another name (Balin's Tomb, Battle Bus) are
-  matched to the real card through `flavor.json`. `eval_store_case.py`
+  matched to the real card through `flavor.json`, and priced at the printing
+  that carries that name (Battle Bus: $14.96, not the regular Copter's $0.64). `eval_store_case.py`
   measures how many names are read from a whole case photo vs closer shots.
 - **Organize:** places (binder or box, page, slot), a set-symbol filter, and a
   trade binder (cards in none of your decks).
@@ -120,7 +126,7 @@ export_scanner_data.py      ──► data/scanner_artifact/  (gitignored)
    set_icons.json    Scryfall set symbols (downloaded once, cached)
    oracle.json       rules text, loaded only for "Ask Claude"
    rising.json       cards rising in new Archidekt decks (data/archidekt.sqlite)
-   flavor.json       alternate printed names ("Battle Bus" = Smuggler's Copter), 610 of them
+   flavor.json       alternate printed names ("Battle Bus" = Smuggler's Copter) + their printings, 610 of them
 index.html                  the page; Claude is reached through the artifact runtime
 eval_scan.py                the accuracy test above
 eval_store_case.py          store display case: whole photo vs 4 closer cuts

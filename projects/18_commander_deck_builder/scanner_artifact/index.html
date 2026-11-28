@@ -486,6 +486,7 @@ select.btn { max-width: 100%; }
     </div>
     <label class="checks" id="shopSkipWrap" hidden><input id="shopSkipStore" type="checkbox" checked> Exports leave out cards priced well at the store (buy those there)</label>
     <div class="storesum" id="shopStore" aria-live="polite"></div>
+    <div class="storesum" id="shopTargets" aria-live="polite"></div>
     <p class="hint" id="shopMsg" aria-live="polite"></p>
     <p class="hint">At a shop's inventory kiosk: type each card's store price in its “Store $” box. Each card is marked Good, Fair or Over against market (the cheapest regular printing, near mint), and the total says what to buy there and what's cheaper online. If the kiosk lists a pricier printing or a played copy, check it in Deal check.</p>
     <p class="hint">Buy-timing tags: <b>Near its low</b>, a good time to buy · <b>Dropping</b>, no rush · <b>Spiked: wait</b>, up sharply and often settles · <b>May climb</b>, more new decks are playing it. From 14 weeks of prices for the cheapest regular printing.</p>
@@ -643,7 +644,12 @@ select.btn { max-width: 100%; }
     }
     // Alternate printed names (Secret Lair / Universes Beyond): "Battle Bus" is Smuggler's Copter.
     S.flavor = new Map();
-    for (const [fn, name] of Object.entries(flavor || {})) { const c = S.byKey.get(norm(name)); if (c && !S.byKey.has(norm(fn))) S.flavor.set(norm(fn), c); }
+    // flavor.json: {printed name: [card name, [[set, number], ...]]} (older files: {printed name: card name}).
+    for (const [fn, v] of Object.entries(flavor || {})) {
+      const [name, prints] = typeof v === "string" ? [v, []] : Array.isArray(v) ? [v[0], Array.isArray(v[1]) ? v[1] : []] : [null, []];
+      const c = typeof name === "string" && S.byKey.get(norm(name));
+      if (c && !S.byKey.has(norm(fn))) S.flavor.set(norm(fn), { card: c, fn, prints: prints.filter((x) => Array.isArray(x) && x.length === 2).map((x) => [String(x[0]), String(x[1])]) });
+    }
     // Commanders: every card that can lead a deck, plus cached EDHREC pair pages.
     const seen = new Set();
     for (const c of S.cards) if (c.flags & FLAG.CMD) { S.commanders.push({ name: c.name, ci: c.ci, rank: c.rank }); seen.add(c.name); }
@@ -678,7 +684,7 @@ select.btn { max-width: 100%; }
     const exact = S.byKey.get(k) || S.byKey.get(norm(k.split(" // ")[0]));
     if (exact) return { card: exact, how: "exact" };
     const fl = S.flavor?.get(k);
-    if (fl) return { card: fl, how: "flavor" };
+    if (fl) return { card: fl.card, how: "flavor", prints: fl.prints };
     const max = Math.max(2, Math.floor(k.length * 0.2));
     let best = null, bestD = max + 1;
     const pools = [S.byFirst.get(k[0]) || []];
@@ -748,6 +754,15 @@ select.btn { max-width: 100%; }
   const scryfallPrint = (v) => `https://scryfall.com/card/${encodeURIComponent(v[0])}/${encodeURIComponent(v[1])}`;
   const scryfallCard = (name) => `https://scryfall.com/search?q=${encodeURIComponent(`!"${name}"`)}`;
   function priceOf(v, foil) { return foil ? (v[8] ?? v[9] ?? v[7]) : (v[7] ?? v[8] ?? v[9]); }
+  // The printing that carries an alternate name (cheapest of them, in the finish asked for).
+  async function flavorPrint(card, prints, foil) {
+    if (!prints?.length) return null;
+    const list = await printingsOf(card.name);
+    const vs = prints.map(([s, n]) => findPrint(list, s, n)).filter(Boolean)
+      .sort((a, b) => (priceOf(a, foil) ?? Infinity) - (priceOf(b, foil) ?? Infinity));
+    const v = vs[0];
+    return v ? { set: v[0], number: v[1], foil: !!foil, price: priceOf(v, foil) ?? null, auto: true, rar: v[3] } : null;
+  }
   function findPrint(list, set, number) {
     const s = norm(set), n = String(number || "").replace(/^0+/, "").toLowerCase();
     return list.find((v) => v[0] === s && String(v[1]).replace(/^0+/, "").toLowerCase() === n) || null;
@@ -1798,6 +1813,8 @@ Reply with only JSON: {"layout": "single" | "loose" | "grid", "cards": [{"name":
           const v = findPrint(await printingsOf(m.card.name), set, num);
           if (v) it.print = { set: v[0], number: v[1], foil: it.foil, price: priceOf(v, it.foil) ?? null, auto: true, rar: v[3] };
         }
+        // An alternate printed name ("Balin's Tomb") is its own printing: price that one, not the regular card.
+        if (!it.print && m.how === "flavor") it.print = await flavorPrint(m.card, m.prints, it.foil);
         group.items.push(it);
       }
       if (S.storeMode) { storeAdd(group, label); return true; }   // a shop's case: nothing goes into your pile
@@ -1880,7 +1897,7 @@ Reply with only JSON: {"layout": "single" | "loose" | "grid", "cards": [{"name":
         cb.addEventListener("change", () => { it.keep = cb.checked; renderReview(); });
         const sub = [
           it.raw ? `read as “${it.raw}”, corrected` : null,
-          it.fl ? `printed as “${it.fl}”` : null,
+          it.fl ? `printed as “${it.fl}”${it.print ? `, priced at that printing (${it.print.set.toUpperCase()} #${it.print.number})` : ""}` : null,
           it.print ? `${it.print.set.toUpperCase()} #${it.print.number}${it.print.foil ? " foil" : ""}` : "cheapest printing",
           S.commander ? fit(it.card).label : null,
         ].filter(Boolean).join(" · ");
@@ -2020,7 +2037,7 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
   // ---------- buying: want list, buy signals, cheapest printing, best value, upgrades, deal check ----------
   const WANT_KEY = "ccs.want.v1";
   const wantOf = (name) => S.want.find((w) => w.n === name) || null;
-  const wantBody = () => ({ cards: S.want.map(({ n, q, at, sp }) => ({ n, q, at, sp: sp ?? null })) });
+  const wantBody = () => ({ cards: S.want.map(({ n, q, at, sp, tp }) => ({ n, q, at, sp: sp ?? null, tp: tp ?? null })) });
   function wantFrom(list) {
     if (!Array.isArray(list)) return [];
     const out = [], seen = new Set();
@@ -2029,9 +2046,10 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
       const c = S.byKey.get(norm(w.n));
       if (!c || seen.has(c.name)) continue;
       seen.add(c.name);
-      const sp = Number(w.sp);   // store (kiosk) price for one copy, typed at the shop
+      const sp = Number(w.sp), tp = Number(w.tp);   // store (kiosk) price, and the alert target price
+      const money2 = (v, x) => v != null && v !== "" && isFinite(x) && x >= 0 && x < 100000 ? Math.round(x * 100) / 100 : null;
       out.push({ n: c.name, q: Math.max(1, Math.min(99, Number(w.q) || 1)), at: Number(w.at) || 0,
-        sp: w.sp != null && w.sp !== "" && isFinite(sp) && sp >= 0 && sp < 100000 ? Math.round(sp * 100) / 100 : null });
+        sp: money2(w.sp, sp), tp: money2(w.tp, tp) });
     }
     return out;
   }
@@ -2057,7 +2075,7 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
         if (!s.exists) return;
         const list = wantFrom(s.data()?.cards);
         // Our own save coming back: skip the redraw, or typing in a "Store $" box would lose focus.
-        if (stable({ cards: list.map(({ n, q, at, sp }) => ({ n, q, at, sp: sp ?? null })) }) === wantSeen) return;
+        if (stable({ cards: list.map(({ n, q, at, sp, tp }) => ({ n, q, at, sp: sp ?? null, tp: tp ?? null })) }) === wantSeen) return;
         S.want = list; wantSeen = stable(wantBody()); store.set(WANT_KEY, S.want); render();
       }, () => {});
     } catch { Sync.want = null; }
@@ -2154,6 +2172,14 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
       onN ? el("span", { class: "sig spike", text: `Cheaper online: ${onN} (${money(onOver)} over)` }) : null,
       left ? ` ${left} not priced yet.` : "");
   }
+  function renderTargetsNote(rows) {
+    rows = rows || shopRows();
+    const set = rows.filter((x) => !x.have && x.w.tp != null), hit = set.filter((x) => x.each != null && x.each <= x.w.tp);
+    $("shopTargets").replaceChildren(...(set.length ? [
+      hit.length ? el("span", { class: "tagon", text: `${hit.length} at or under target` }) : null,
+      ` ${set.length} price alert${set.length === 1 ? "" : "s"} set` + (hit.length ? `: ${hit.map((x) => `${x.c.name} ${money(x.each)} (target ${money(x.w.tp)})`).join(", ")}.` : ", none reached yet.") +
+      " Your computer's 6 AM update checks them daily and lists hits in the digest; ask Claude to “update the Commander Card Scanner” after changing alerts so it gets the new targets."].filter(Boolean) : []));
+  }
   let spTimer = null;
   function renderShop() {
     const rows = shopRows();
@@ -2184,8 +2210,21 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
         showV(); renderStoreSummary();
         clearTimeout(spTimer); spTimer = setTimeout(saveWant, 600);   // save after typing stops, without redrawing the list
       });
+      // Price alert: the page flags it when today's price is at or under the target; the daily
+      // update on your computer checks it too once Claude has synced the targets there.
+      const hitT = el("span");
+      const showT = () => hitT.replaceChildren(...(w.tp != null && each != null && each <= w.tp
+        ? [el("span", { class: "tagon", text: `TARGET HIT: ${money(each)}` })] : []));
+      showT();
+      const tpIn = el("input", { type: "number", min: "0", step: "0.01", inputmode: "decimal", class: "storein", placeholder: "target",
+        "aria-label": `Alert when ${c.name} is at or under this price`, value: w.tp != null ? String(w.tp) : null });
+      tpIn.addEventListener("input", () => {
+        const v = tpIn.value.trim(), num = Number(v);
+        w.tp = v !== "" && isFinite(num) && num >= 0 ? Math.round(num * 100) / 100 : null;
+        showT(); clearTimeout(spTimer); spTimer = setTimeout(() => { saveWant(); renderTargetsNote(); }, 600);
+      });
       const storeRow = have ? null : el("span", { class: "storerow" },
-        el("label", null, "Store $", sp), vt);
+        el("label", null, "Store $", sp), vt, el("label", null, "Alert under $", tpIn), hitT);
       return el("li", { class: have ? "owned" : null },
         el("span", { class: "gname" }, info ? setSymbol(info.set, info.rar) : null, " ", link(c), sigTag(s),
           have ? el("span", { class: "have", text: ` · you have ${have}` }) : null),
@@ -2199,6 +2238,7 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
       (saved >= 0.5 ? `, ${money(saved)} less than typical printings` : "") + (owned ? `. ${owned} already in your pile, left out.` : ".")) : "");
     $("shopActions").hidden = !items.length;
     renderStoreSummary(rows);
+    renderTargetsNote(rows);
     renderValue();
     renderUpgrades();
   }
@@ -2359,13 +2399,19 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
       const found = [];
       for (const it of (Array.isArray(res?.cards) ? res.cards : []).slice(0, 12)) {
         const m = match(String(it?.name ?? "").slice(0, 120));
-        if (m.card && !found.some((x) => x.card === m.card)) found.push({ card: m.card, it, how: m.how });
+        if (m.card && !found.some((x) => x.card === m.card)) found.push({ card: m.card, it, how: m.how });   // how: exact | flavor | corrected
       }
       if (!found.length) { st.textContent = "No card title found. Try closer, with less glare, or type the name."; return; }
       const [first, ...rest] = found;
       Deal.others = rest.map((x) => x.card);
       st.textContent = first.how === "corrected" ? `Read “${first.it.name}”, matched to the closest real card. Check it's right.` : "";
-      const set = typeof first.it.set === "string" ? first.it.set.trim().slice(0, 8) : "", num = first.it.number != null ? String(first.it.number).trim().slice(0, 10) : "";
+      let set = typeof first.it.set === "string" ? first.it.set.trim().slice(0, 8) : "", num = first.it.number != null ? String(first.it.number).trim().slice(0, 10) : "";
+      if (first.how === "flavor" && !(set && num)) {
+        const fl = S.flavor.get(norm(first.it.name));
+        const pr = fl ? await flavorPrint(first.card, fl.prints, first.it.foil === true) : null;
+        if (pr) { set = pr.set; num = pr.number; }
+        st.textContent = `“${first.it.name}” is an alternate name for ${first.card.name}${pr ? `, the ${pr.set.toUpperCase()} #${pr.number} printing` : ""}.`;
+      }
       await dealPick(first.card, set, num, first.it.foil === true);
       $("dealAsk").focus();
     } catch (e) { st.textContent = errText(e); }
@@ -2379,7 +2425,7 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
     return list.slice(0, 600).filter((e) => e && typeof e.n === "string" && S.byKey.has(norm(e.n))).map((e) => ({
       n: S.byKey.get(norm(e.n)).name, q: Math.max(1, Math.min(99, Number(e.q) || 1)), at: Number(e.at) || 0,
       set: typeof e.set === "string" ? e.set.slice(0, 8) : null, num: typeof e.num === "string" ? e.num.slice(0, 10) : null,
-      sp: typeof e.sp === "number" && e.sp >= 0 ? e.sp : null, raw: typeof e.raw === "string" ? e.raw.slice(0, 120) : null, fl: typeof e.fl === "string" ? e.fl.slice(0, 120) : null }));
+      sp: typeof e.sp === "number" && e.sp >= 0 ? e.sp : null, raw: typeof e.raw === "string" ? e.raw.slice(0, 120) : null, fl: typeof e.fl === "string" ? e.fl.slice(0, 120) : null, pp: typeof e.pp === "number" ? e.pp : null }));
   }
   const saveStore = () => store.set(STORE_KEY, S.storeSeen);
   const goodFit = (c) => !!S.commander && fit(c).score >= 4;
@@ -2397,7 +2443,7 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
       const c = it.card;
       let e = S.storeSeen.find((x) => x.n === c.name);
       if (e) e.q += 1;
-      else { e = { n: c.name, q: 1, at: Date.now() + S.storeSeen.length, set: it.print?.set || null, num: it.print?.number || null, sp: null, raw: it.raw || null, fl: it.fl || null }; S.storeSeen.push(e); }
+      else { e = { n: c.name, q: 1, at: Date.now() + S.storeSeen.length, set: it.print?.set || null, num: it.print?.number || null, sp: null, raw: it.raw || null, fl: it.fl || null, pp: it.print?.price ?? null }; S.storeSeen.push(e); }
       if (!it.raw) e.raw = null;   // read exactly at least once: no need to flag it
       if (seen.has(c.name)) continue;
       seen.add(c.name);
@@ -2423,7 +2469,7 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
     const shown = S.storeOnly ? rows.filter((x) => x.w || x.good) : rows.slice();
     const chg = (x) => trendOf(x.c.name)?.change ?? null;
     const sorters = {
-      price: (a, b) => (b.c.usd ?? -1) - (a.c.usd ?? -1),
+      price: (a, b) => ((b.e.pp ?? b.c.usd) ?? -1) - ((a.e.pp ?? a.c.usd) ?? -1),
       up: (a, b) => (chg(b) ?? -1e9) - (chg(a) ?? -1e9),       // biggest risers first
       down: (a, b) => (chg(a) ?? 1e9) - (chg(b) ?? 1e9),       // biggest fallers first
       want: (a, b) => (b.w ? 1 : 0) - (a.w ? 1 : 0) || (b.good ? 1 : 0) - (a.good ? 1 : 0) || (b.c.usd ?? 0) - (a.c.usd ?? 0),
@@ -2446,7 +2492,7 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
       return;
     }
     box.replaceChildren(el("ul", { class: "golist" }, shown.map(({ e, c, w, good, f, have }) => {
-      const market = c.usd;
+      const market = e.pp ?? c.usd;   // the printing read (alternate name, or set + number) when known
       const vt = el("span");
       const spOf = () => (w ? w.sp : e.sp) ?? null;
       const showV = () => { const v = storeVerdict(spOf(), market, buyOf(c.name)); vt.replaceChildren(...(v ? [el("span", { class: "sig " + v.cls, text: v.label })] : [])); };
@@ -2472,7 +2518,9 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
         el("span", { class: "gp" }, money(market), " ", add),
         el("span", { class: "storetrend" }, trendLine(c) || el("span", { class: "hint", text: "No price history for this card yet." })),
         el("span", { class: "storerow" }, el("label", null, "Store $", sp), vt),
-        e.fl ? el("span", { class: "gsub", text: `Printed as “${e.fl}”, an alternate name for this card. Price shown is the cheapest regular printing; the alternate-name printing usually costs more, so check it in Deal check.` }) : null,
+        e.fl ? el("span", { class: "gsub fixnote", text: e.pp != null
+          ? `Printed as “${e.fl}”: priced at that printing (${(e.set || "").toUpperCase()} #${e.num}), ${money(e.pp)}. The regular ${c.name} is ${money(c.usd)}; the trend line follows the regular one.`
+          : `Printed as “${e.fl}”, an alternate name for ${c.name}. That printing has no listed price, so the regular one is shown; it usually costs more.` }) : null,
         e.raw ? el("span", { class: "gsub fixnote", text: `Read as “${e.raw}”, matched to the closest real card. Check the case before you rely on it.` }) : null,
         el("span", { class: "gsub", text: [f && !f.none ? `${f.label}. ${f.why}` : null, e.q > 1 ? `Seen ${e.q} times.` : null,
           have ? `You already have ${have}.` : null].filter(Boolean).join(" ") }));
@@ -2547,7 +2595,16 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
     suggestBox("wantSuggest", "wantInput", (q) => searchIn(S.cards, q, (c) => c.name).map((c) => ({
       label: c.name, value: c.name, note: money(c.usd) })), (name) => { const c = S.byKey.get(norm(name)); if (c && !wantOf(c.name)) toggleWant(c.name); });
     suggestBox("dealSuggest", "dealName", (q) => searchIn(S.cards, q, (c) => c.name).map((c) => ({
-      label: c.name, value: c.name, note: money(c.usd) })), (name) => { const c = S.byKey.get(norm(name)); if (c) { Deal.others = []; $("dealStatus").textContent = ""; dealPick(c, null, null, $("dealFoil").checked); } });
+      label: c.name, value: c.name, note: money(c.usd) })).concat([...S.flavor.entries()].filter(([k]) => k.includes(q)).slice(0, 4)
+      .map(([k, f]) => ({ label: f.fn, value: "flavor:" + k, note: "= " + f.card.name }))), async (name) => {
+      Deal.others = []; $("dealStatus").textContent = "";
+      if (name.startsWith("flavor:")) {
+        const f = S.flavor.get(name.slice(7)); if (!f) return;
+        const pr = await flavorPrint(f.card, f.prints, $("dealFoil").checked);
+        $("dealStatus").textContent = `“${f.fn}” is ${f.card.name}${pr ? `, the ${pr.set.toUpperCase()} #${pr.number} printing` : ""}.`;
+        return dealPick(f.card, pr?.set, pr?.number, $("dealFoil").checked);
+      }
+      const c = S.byKey.get(norm(name)); if (c) dealPick(c, null, null, $("dealFoil").checked); });
     $("wantInput").disabled = false; $("dealName").disabled = false;
     render();
 

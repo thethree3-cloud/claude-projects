@@ -21,9 +21,10 @@ files), so the facts it needs ship beside it as compact JSON:
     rising.json     cards showing up in clearly more new Archidekt decks this week than
                     in the 4 weeks before (data/archidekt.sqlite, sampled daily); only
                     rises that pass a two-proportion z test are kept
-    flavor.json     {printed flavor name: card name}: Secret Lair / Universes Beyond cards
-                    printed with another name in the title bar ("Battle Bus" is Smuggler's
-                    Copter), from the cached Scryfall bulk file
+    flavor.json     {printed flavor name: [card name, [[set, number], ...]]}: Secret Lair /
+                    Universes Beyond cards printed with another name in the title bar ("Battle
+                    Bus" is Smuggler's Copter, SLD #446), with the printings that carry that
+                    name so the page can price the exact one; from the cached Scryfall bulk file
     meta.json       when the prices were last updated, counts
 
 No API calls: it reads data/cache/cards.sqlite and data/cache/edhrec_*.json.
@@ -317,8 +318,9 @@ BULK = HERE / "data" / "cache" / "default-cards.jsonl.gz"
 
 
 def export_flavor_names(known, bulk=BULK):
-    """``{flavor name: card name}`` for printings whose title bar shows a different name.
-    ``known`` limits it to cards the page knows. Empty if the bulk file isn't there."""
+    """``{flavor name: [card name, [[set, number], ...]]}`` for printings whose title bar
+    shows a different name. ``known`` limits it to cards the page knows. Empty if the
+    bulk file isn't there."""
     import gzip
     out = {}
     if not Path(bulk).exists():
@@ -331,9 +333,11 @@ def export_flavor_names(known, bulk=BULK):
             name = d.get("name")
             if name not in known:
                 continue
-            for fn in [d.get("flavor_name")] + [x.get("flavor_name") for x in d.get("card_faces") or []]:
+            for fn in {d.get("flavor_name")} | {x.get("flavor_name") for x in d.get("card_faces") or []}:
                 if fn and fn != name and fn not in known:
-                    out[fn] = name
+                    entry = out.setdefault(fn, [name, []])
+                    if entry[0] == name and d.get("set") and d.get("collector_number"):
+                        entry[1].append([d["set"], d["collector_number"]])
     return out
 
 
