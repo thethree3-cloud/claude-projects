@@ -92,11 +92,22 @@ class ImportTests(unittest.TestCase):
         self.assertEqual(self.event["failed"], ["BAD"])
         self.assertEqual(tournaments.saved_events(self.dir / "t")[0]["decks"], 3)
         self.assertEqual(tournaments.load_event(SLUG, self.dir / "t")["name"], "MagicCon Test Open")
-        n = len(self.calls)
-        tournaments.import_event(SLUG, data_dir=self.dir / "t", cache_dir=self.dir / "c",
+        self.assertGreaterEqual(len(self.calls), 5)
+        # Once the event is saved, its raw pages are deleted (they grew the cache ~50 MB a day).
+        self.assertFalse((self.dir / "c" / SLUG).exists())
+
+    def test_interrupted_import_keeps_pages_to_resume(self):
+        def fetch(url):
+            if "decklist/C3" in url:
+                raise KeyboardInterrupt
+            return self.pages[url]
+        with self.assertRaises(KeyboardInterrupt):
+            tournaments.import_event(SLUG, data_dir=self.dir / "t2", cache_dir=self.dir / "c2", fetch=fetch, log=lambda *_: None)
+        self.assertTrue((self.dir / "c2" / SLUG / "A1.html").exists())
+        tournaments.import_event(SLUG, data_dir=self.dir / "t2", cache_dir=self.dir / "c2",
                                  fetch=lambda url: self.fail(f"refetched {url}") if "decklist/A1" in url
                                  else self.pages[url], log=lambda *_: None)
-        self.assertGreaterEqual(n, 5)  # decklists cached forever; event page within a day too
+        self.assertFalse((self.dir / "c2" / SLUG).exists())
 
     def test_commander_and_card_tables(self):
         cmds = tournaments.commander_table(self.event)

@@ -21,6 +21,7 @@ CLI:
 import argparse
 import json
 import re
+import shutil
 import sys
 import time
 import urllib.error
@@ -170,6 +171,9 @@ def import_event(url_or_slug, data_dir=DATA_DIR, cache_dir=CACHE_DIR, fetch=None
         "entries": entries, "failed": failed, "imported_at": time.strftime("%Y-%m-%d %H:%M")}
     Path(data_dir).mkdir(parents=True, exist_ok=True)
     (Path(data_dir) / f"{slug}.json").write_text(json.dumps(event, indent=1))
+    # The raw pages (~300 KB per decklist) are only needed until the event is saved;
+    # keeping them grew the cache by ~50 MB a day. An interrupted import keeps them to resume.
+    shutil.rmtree(cache_dir, ignore_errors=True)
     return event
 
 

@@ -34,6 +34,7 @@ MIN_INTERVAL_S = 1.0
 RETRIES = 2
 PAGE_SIZE = 50
 MIN_DECK_SIZE = 99
+KEEP_DAYS = 90             # decks older than this are pruned after each daily sample
 BASICS = {"Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes"}
 
 SCHEMA = """
@@ -141,6 +142,16 @@ class Archidekt:
                                   [(deck["id"], oid, n, q) for oid, (n, q) in deck["cards"].items()])
             self.conn.executemany("INSERT OR REPLACE INTO salt VALUES (?, ?, ?)",
                                   [(oid, n, s) for oid, (n, s) in deck["salt"].items()])
+
+    def prune(self, keep_days=KEEP_DAYS, today=None):
+        """Delete decks created more than ``keep_days`` ago (and their cards); trends only
+        look back 5 weeks. Salt scores are kept. Returns how many decks were removed.
+        SQLite reuses the freed pages, so the file stops growing instead of shrinking."""
+        today = dt.date.fromisoformat(today) if today else dt.date.today()
+        cutoff = (today - dt.timedelta(days=keep_days)).isoformat()
+        with self.conn:
+            self.conn.execute("DELETE FROM deck_cards WHERE deck_id IN (SELECT id FROM decks WHERE created < ?)", (cutoff,))
+            return self.conn.execute("DELETE FROM decks WHERE created < ?", (cutoff,)).rowcount
 
     def sample(self, max_new=150, max_pages=12, get=None, log=print):
         """Fetch up to ``max_new`` new complete decks from the newest public Commander decks."""

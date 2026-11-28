@@ -148,6 +148,18 @@ class ArchidektTests(unittest.TestCase):
         with mock.patch.object(archidekt, "DB_PATH", self.a.path):
             self.assertEqual(archidekt.card_trend(today="2026-11-20")["Rising Card"][:2], (0.75, 50.0))
 
+    def test_prune_drops_old_decks_keeps_salt(self):
+        self.a.save(archidekt.parse_deck(deck_json(1, "2026-08-01", "Old Hero", [("Old Card", 1)])))
+        self.a.save(archidekt.parse_deck(deck_json(2, "2026-11-20", "New Hero", [("New Card", 1)])))
+        self.assertEqual(self.a.prune(keep_days=90, today="2026-11-28"), 1)
+        self.assertEqual(self.a.count(), 1)
+        self.assertFalse(self.a.known(1))
+        left = {r[0] for r in self.a.conn.execute("SELECT name FROM deck_cards")}
+        self.assertIn("New Card", left)
+        self.assertNotIn("Old Card", left)
+        self.assertEqual(self.a.salt("oid-Old Hero"), 1.2)
+        self.assertEqual(self.a.prune(keep_days=90, today="2026-11-28"), 0)
+
     def test_casual_label_thresholds(self):
         self.assertIsNone(watchlist.casual_label(None))
         self.assertIsNone(watchlist.casual_label((0.3, 5.0, 10)))      # too few decks

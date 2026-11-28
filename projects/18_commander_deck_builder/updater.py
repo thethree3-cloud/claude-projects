@@ -188,7 +188,8 @@ def run_update(force=False, log=print, status_path=STATUS_PATH, lock=LOCK_PATH):
                 try:
                     added = a.sample(max_new=150, log=log)
                     a.set_meta("sampled_on", today)
-                    return f"{added} new decks ({a.count():,} saved)"
+                    pruned = a.prune()
+                    return f"{added} new decks ({a.count():,} saved" + (f", {pruned} over 90 days old removed)" if pruned else ")")
                 finally:
                     a.close()
             step("casual decks", casual)
