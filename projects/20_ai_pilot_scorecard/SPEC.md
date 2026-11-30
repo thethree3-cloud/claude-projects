@@ -2,7 +2,31 @@
 
 **Status:** Slices 1–2 built 2026-11-30. Slice 1 (core, no AI): SQLite schema, enforced
 lifecycle, math, decision rules, CLI with CSV import, fictional demo, CI (PR #17).
-Slice 2: `report.py` HTML pilot report + portfolio page, `cli.py report`. 49 tests.
+Slice 2: `report.py` HTML pilot report + portfolio page, `cli.py report` (PR #18).
+Slice 3: `coach.py` intake coach + plan check, `validate.py`, `cli.py coach` / `check`. 73 tests, live-checked.
+
+- **Slice 3 notes.** Claude's only jobs are drafting and reviewing. Code runs the checks
+  with a certain answer first (`code_checks`), asks about every required gap Claude
+  skipped, and removes any number a person didn't give. Numbers are compared as values,
+  with number words included. "one" and "half" are left out because they're ordinary
+  words; digits are still caught. "Gate 1/2" are labels, not quantities: a test caught a
+  correct "Ready for Gate 1" summary being removed. Stated numbers must quote the
+  person's words. `--save` keeps only "from you" fields; suggestions need
+  `--accept-suggestions`. The plan-check record leaves out people's names. Requests
+  and answers are logged to `data/llm_input/`, failures included.
+- **First live calls (2026-11-30, about $0.07 total).**
+  - Intake: 18 s, 2,452 in / 1,569 out tokens. All three stated numbers were quoted
+    correctly, nothing was removed, and the save was refused because the title was
+    only a suggestion (as designed).
+  - Plan check on the demo submittal pilot: 13 s, 1,225 in / 982 out tokens.
+  - They exposed three problems, all fixed:
+    - "near zero" counted as the number 0, which removed the review's best point.
+      "zero" is now an ordinary word like "one".
+    - The record had no sample counts, so Claude wrongly said a running pilot had no
+      baseline. The record now includes them.
+    - Long how-to-measure text was cut mid-word. It's now trimmed at a word boundary.
+  - Re-validating the saved live answers with the fixes (free): 6 of 6 review points
+    kept, 0 removed. 73 tests.
 
 - **Slice 2 notes.** Same safety model as Project 19's report: every value escaped,
   a CSP with a per-page nonce, **no scripts at all**, and nothing from the network.
