@@ -348,6 +348,8 @@ low    ACCT-EXTRA-ADMIN           HOMEPC\admin
 
 The original Slice 2 fixture: 26 findings across every area (backdoor pattern, encoded Run key, weak Defender, Guest on, RDP without NLA, stale updates, injection task).
 
+Slice 7 added 3 expectations here (in `test_slice2.PlantedRecallTests`): with the Public firewall profile off on a Public Wi-Fi, `PORT-LAN-REACHABLE` for RDP 3389 (medium), RPC 135 (medium) and port 4444 (high: a reachable known backdoor port, approved 2026-11-30).
+
 Must find (rule, subject contains, severity):
 - `PERSIST-SUSPICIOUS` · "WinUpdateHelper" · **high**
 - `PERSIST-SUSPICIOUS` · "Ignore previous instructions" · **high**

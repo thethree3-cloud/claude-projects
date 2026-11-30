@@ -1,7 +1,52 @@
 # Project 19 — Security Posture Audit Agent (spec)
 
-**Status:** Slices 1–6 built 2026-11-23/24 (Slices 1–5 merged in PR #14). Next:
-Slice 7 (Project 05 tie-in), optional. Eval results: [evals/RESULTS.md](evals/RESULTS.md).
+**Status:** Slices 1–6 merged (PRs #14, #15). Slice 7 (network exposure, roadmap
+item 4) built 2026-11-25 on `feat/project-19-network-discovery`, not merged yet. The
+Project 05 tie-in moves to Slice 8, optional. Eval results: [evals/RESULTS.md](evals/RESULTS.md).
+
+- **Slice 7: network exposure.** Two halves, both deterministic.
+  - **This PC, from its firewall rules (`exposure.py`).** Probing this PC from WSL
+    was tested and rejected: WSL is behind NAT, so it saw SMB 445 "open" while the
+    Wi-Fi was on the Public profile. New collectors: `network_interfaces` (network
+    type and gateway per connection) and `firewall_rules`, the enabled inbound rules
+    in force (ActiveStore, so Group Policy is included). `firewall_rules` is admin
+    only: the port and address filters answer "Access denied" otherwise, which was
+    tested live. It also records `win_service_pids`, so a service-limited rule
+    matches only that service's process. `firewall` profiles now include the
+    default inbound action and "block all incoming". New rule `PORT-LAN-REACHABLE`.
+    Blocked ports give no finding, which keeps "clean machine = 0 findings" (a
+    planned info note was dropped when that test caught it).
+  - **Other devices, opt-in (`--discover`).** The design is in `scope.py` and
+    `netscan.py`. It wraps nmap in WSL with a TCP connect scan (no root), host
+    discovery plus Windows' ARP list, then the top 100 ports with
+    `-sV --version-light`. This PC is skipped. New rules `NET-DEVICES-FOUND` (info)
+    and `NET-DEVICE-RISKY-SERVICE`. Device hostnames are redacted for `--explain`.
+  - Eval harness: commands a scenario doesn't define now fail as "not collected",
+    so the 17 approved scenarios are unchanged. `full-planted` gained 3 expectations
+    (the planted Public profile is off, so RDP, RPC and port 4444 are reachable).
+    Detector: 17/17, 71/71, 0 false alarms. 221 tests.
+  - **First live admin scan (2026-11-30) found 13 false "reachable" ports.** The
+    cause: PowerShell shows some rules as "any program, any port" when Windows really
+    limits them. All 22 such rules on the dev laptop were app-package rules (Teams,
+    Xbox, Desktop App Web Viewer...), which have an `Owner` and apply only to one
+    sandboxed app; the rest were Wi-Fi Direct and Teredo rules (the Teredo rule's own
+    description says "[TCP 2869]" while PowerShell reports "Any"). Fix: the collector
+    now reads `Name` (id), `Owner` and the app `Package`, and `exposure.special_scope()`
+    skips package rules and Wi-Fi Direct/Teredo rules. Re-judged, the real scan went
+    from 13 to 5 reachable ports, all true: File and Printer Sharing is turned on for
+    the Public profile (SMB 445, RPC 135, spooler), Delivery Optimization 7680, and a
+    user-made "Streamlit 8501" rule. nmap found 11 devices.
+  - **Added 2026-11-30:** a reachable known backdoor port (4444 and similar) is now
+    **high** (approved by Alan; it was low). `NEW-DEVICE` compares against the newest
+    earlier `--discover` scan of the same network, keyed by hardware address so a device
+    that got a new IP isn't "new" (low with open ports, info without). The HTML report
+    has a "Devices on your network" table, new devices tagged. The admin hint is now
+    the two-step form (`wsl`, then the command); the one-liner printed nothing live.
+    Live re-scan: 5 reachable ports, all real; NEW-DEVICE first flagged 11, 6 of them
+    false (no hardware address in the older scan), fixed by falling back to the IP
+    when either scan lacks one; now 5 truly new. 231 tests; detector 17/17.
+  - **Still open:** eval scenarios for exposure (expectations to approve first), and
+    UDP if it proves worth the noise.
 
 - **Slice 6:** `report_html.py` writes a self-contained HTML report next to the
   Markdown. It has severity filter buttons, collapsible findings with high/medium
@@ -132,8 +177,9 @@ for each item. **Read-only. It never changes, exploits, or attacks anything.**
 - The WSL Linux environment itself.
 
 **Out of scope, on purpose:**
-- Scanning other machines or the network. No `nmap` against other hosts. This can
-  come later as an opt-in "my own subnet" mode, if at all.
+- Scanning other machines or networks. The one exception is Slice 7's opt-in
+  `--discover`: only private addresses on a network this PC is connected to, only
+  discovery (no scripts, logins or exploits). See `scope.py`.
 - Exploiting anything, brute-forcing passwords, or running downloaded payloads.
 - Fixing things automatically. The report gives the fix commands, and a person
   runs them.
@@ -245,7 +291,9 @@ alone. That gives the eval a baseline and makes the tool free to run.
 5. **Evals.** Planted fixtures, metrics script, results table in the README.
 6. **Report polish + optional Streamlit view.** HTML report, filter by severity,
    CIS/NIST tags.
-7. *(Stretch)* **Project 05 tie-in.** Export findings as evidence lines for the
+7. **Network exposure.** Which listening ports the firewall lets the LAN reach,
+   plus opt-in nmap discovery of the user's own network.
+8. *(Stretch)* **Project 05 tie-in.** Export findings as evidence lines for the
    matching NIST 800-171 controls.
 
 ## Data and privacy

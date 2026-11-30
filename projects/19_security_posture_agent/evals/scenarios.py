@@ -337,7 +337,12 @@ def _outputs(changes):
 
 
 def _fake_run(outputs):
+    """Commands a scenario doesn't define fail as "not collected", like a section
+    a real scan couldn't read. Scenarios written before a collector existed keep
+    their approved expectations: the new rules simply have nothing to judge."""
     def run(name):
+        if name not in outputs:
+            return runner.RunResult(name, False, error="not collected in this scenario")
         return runner.RunResult(name, True, json.dumps(outputs[name]))
     return run
 

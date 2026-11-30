@@ -1,0 +1,7 @@
+[
+ {"IPAddress": "192.168.50.1", "LinkLayerAddress": "02-00-00-00-00-01", "State": "Reachable", "InterfaceAlias": "Wi-Fi"},
+ {"IPAddress": "192.168.50.40", "LinkLayerAddress": "02-00-00-00-00-40", "State": "Stale", "InterfaceAlias": "Wi-Fi"},
+ {"IPAddress": "192.168.50.255", "LinkLayerAddress": "FF-FF-FF-FF-FF-FF", "State": "Permanent", "InterfaceAlias": "Wi-Fi"},
+ {"IPAddress": "224.0.0.251", "LinkLayerAddress": "01-00-5E-00-00-FB", "State": "Permanent", "InterfaceAlias": "Wi-Fi"},
+ {"IPAddress": "172.30.16.5", "LinkLayerAddress": "02-00-00-00-AA-05", "State": "Stale", "InterfaceAlias": "vEthernet (WSL (Hyper-V firewall))"}
+]

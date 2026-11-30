@@ -7,6 +7,8 @@ for each one. Optionally, Claude groups and explains the findings, and code
 checks Claude's answer before you see it.
 
 It never changes, exploits or attacks anything. Run it only on machines you own.
+One opt-in option, `--discover`, also lists the devices on **your own** network
+with nmap; it refuses any target that isn't a private network this PC is on.
 
 ## Why this exists
 
@@ -43,13 +45,18 @@ in [RESULTS.md](evals/RESULTS.md).
 ```
 runner.py      16 fixed PowerShell scripts, run by name only (no shell, timeout, 5 MB cap)
    │
-collectors.py  14 sections: ports, Run keys, Startup (incl. .lnk targets), scheduled tasks,
-   │           services, WMI subscriptions, Defender, firewall, updates, admins, users, RDP,
-   │           BitLocker (admin only)
+collectors.py  16 sections: ports, Run keys, Startup (incl. .lnk targets), scheduled tasks,
+   │           services, WMI subscriptions, Defender, firewall, network type, inbound firewall
+   │           rules (admin only), updates, admins, users, RDP, BitLocker (admin only)
    ▼
 snapshot.json  saved under data/ (gitignored: it holds real machine details)
    │
-checks.py      29 deterministic rules → findings with evidence, fixed fix text, NIST 800-171 refs
+checks.py      32 deterministic rules → findings with evidence, fixed fix text, NIST 800-171 refs
+exposure.py    which listening ports the firewall lets other devices reach (from the rules)
+   │
+   ├── --discover NETWORK (opt-in)
+   │   scope.py     private + a network this PC is on + at most a /22, or refused
+   │   netscan.py   nmap: host discovery, then top-100 TCP ports with light service names
 baseline.py    compare with the previous scan → 7 "changed since last scan" findings
    │
    ├── report_html.py → one self-contained HTML page: severity filters, linked groups
@@ -86,6 +93,13 @@ baseline.py    compare with the previous scan → 7 "changed since last scan" fi
    It sends findings, never the snapshot, and redacts them first. The exact
    request and Claude's raw answer are saved locally, and `--explain-dry-run`
    shows what would be sent without sending it.
+7. **Scanning is fenced in.** `--discover` is the only option that sends packets
+   to other machines. `scope.py` accepts only IPv4 addresses (no names), only
+   private ranges, only networks this PC is connected to right now (not the WSL
+   virtual network), and at most 1,024 addresses. There's no default target.
+   nmap gets a fixed argument list plus targets re-parsed as IP addresses. There
+   are no scripts, no OS fingerprinting, no root, no logins and no exploits, and
+   a test fails if a forbidden flag ever appears.
 
 ### Finding backdoors
 
@@ -101,6 +115,42 @@ looks for patterns:
 
 WMI subscriptions are judged by what they run, never by their name, because
 anyone can name one "HP Dock Firmware".
+
+## Your network: what other devices can reach
+
+From WSL, probing this PC doesn't show what the Wi-Fi side sees. WSL sits
+behind a virtual adapter and NAT: on the dev laptop it showed SMB (445) "open"
+while the Wi-Fi was on the Public profile. So the tool judges this PC from the
+inside, the way Windows Firewall does (`exposure.py`). It takes each listening
+port, the network type of each connection, that profile's settings, and the
+enabled inbound rules in force (Group Policy included). Then it applies
+Windows' order: firewall off means reachable, a block rule beats an allow rule,
+and otherwise the profile's default applies. A rule limited to one service
+only counts for the process that service runs in.
+
+- `PORT-LAN-REACHABLE`: reachable from other devices. Medium for file sharing,
+  remote login, databases and Intel AMT; low for the rest; one level lower when
+  only listed addresses may connect. The evidence names the rule that lets it
+  through.
+- Ports the firewall blocks produce no finding, so a healthy machine still
+  scans clean.
+- It's an estimate, not a probe. It can't see a router in the way, and a rule
+  keyword it doesn't understand never counts as an allow. Only TCP is judged.
+  It needs admin, because Windows hides the rules' port and address filters
+  otherwise.
+
+`--discover 192.168.1.0/24` adds the other devices. It reads Windows' neighbor
+(ARP) list and runs an nmap host discovery, then a connect scan of the top 100
+TCP ports on what's up. This PC is skipped, because the firewall rules already
+cover it.
+
+- `NET-DEVICES-FOUND` (info): the inventory, to check every device is yours.
+- `NET-DEVICE-RISKY-SERVICE`: Telnet, VNC, databases, Docker's API and similar.
+  SSH and file sharing are low here, because a NAS or Raspberry Pi normally
+  offers them.
+
+Device names are redacted (`<device-1>`) before `--explain`, and a test feeds
+the HTML report a device named `<script>…` to prove it stays text.
 
 ## Example
 
@@ -127,7 +177,11 @@ python scan.py --explain            # also ask Claude (needs ANTHROPIC_API_KEY i
 python scan.py --explain-dry-run    # save what --explain would send, send nothing
 python scan.py --baseline FILE      # compare against a scan you trust
 python scan.py --from-snapshot FILE # re-check a saved snapshot
+python scan.py --discover 192.168.1.0/24   # also list devices on your own network (needs nmap)
 ```
+
+`--discover` needs nmap in WSL, installed once with `sudo apt install nmap`. The
+scan prints the network to use, read from Windows.
 
 Scanning, the rules and the report need only the Python standard library.
 `--explain` needs `pip install -r requirements.txt`.
@@ -160,7 +214,7 @@ Measured on the dev laptop, admin mode added:
 ## Tests and evals
 
 ```bash
-python -m unittest discover -p "test_slice*.py"   # 169 tests, no Windows or API key needed
+python -m unittest discover -p "test_slice*.py"   # 221 tests, no Windows, nmap or API key needed
 python evals/run_eval.py --detector               # free detector eval
 python evals/run_eval.py --reps 3                 # paid Claude eval (~$1.50), after --approve-harness
 ```

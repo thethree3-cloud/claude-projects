@@ -231,9 +231,80 @@ def collect_firewall(run=runner.run):
     rows, err = _load(run, "win_firewall_profiles")
     if err:
         return _section(error=err)
+    # "NotConfigured" means Windows' default: firewall on, inbound blocked unless a rule allows it.
     return _section([
-        {"profile": r.get("Name"), "enabled": str(r.get("Enabled")).lower() == "true"}
+        {
+            "profile": r.get("Name"),
+            "enabled": str(r.get("Enabled")).lower() in ("true", "notconfigured"),
+            "default_inbound": "allow" if str(r.get("DefaultInboundAction")).lower() == "allow" else "block",
+            "inbound_rules_apply": str(r.get("AllowInboundRules")).lower() != "false",
+        }
         for r in rows
+    ])
+
+
+def _list(value):
+    """PowerShell writes one-item arrays as a bare value and empty ones as null."""
+    if value is None:
+        return []
+    return [str(v) for v in value] if isinstance(value, list) else [str(value)]
+
+
+def collect_network_interfaces(run=runner.run):
+    rows, err = _load(run, "win_network_interfaces")
+    if err:
+        return _section(error=err)
+    return _section([
+        {
+            "interface": r.get("InterfaceAlias"),
+            "address": r.get("IPAddress"),
+            "prefix": r.get("PrefixLength"),
+            "category": r.get("Category"),  # None for adapters with no network profile
+            "gateway": r.get("Gateway"),
+        }
+        for r in rows if r.get("IPAddress") and not str(r.get("IPAddress")).startswith("127.")
+    ])
+
+
+def collect_firewall_rules(run=runner.run):
+    """Enabled inbound firewall rules in force (admin only: see runner.py)."""
+    rows, err = _load(run, "win_firewall_rules")
+    if err:
+        return _section(error=err)
+    pids, pid_err = _load(run, "win_service_pids")
+    section = _section([
+        {
+            "name": r.get("DisplayName") or r.get("Name"),
+            "id": r.get("Name"),
+            "owner": r.get("Owner") or None,
+            "package": r.get("Package") or None,
+            "action": str(r.get("Action") or "").lower(),
+            "profiles": [p.strip().lower() for p in str(r.get("Profile") or "Any").split(",")],
+            "protocol": str(r.get("Protocol") or "Any"),
+            "local_ports": _list(r.get("LocalPort")) or ["Any"],
+            "program": r.get("Program") or "Any",
+            "service": r.get("Service") or "Any",
+            "remote_addresses": _list(r.get("RemoteAddress")) or ["Any"],
+        }
+        for r in rows
+    ])
+    # Service name -> process ID, so a rule limited to one service only matches
+    # the port that service opened. Without it such rules are judged by program alone.
+    section["service_pids"] = {p.get("Name"): p.get("ProcessId") for p in pids or [] if p.get("Name")}
+    if pid_err:
+        section["warning"] = f"service process IDs missing: {pid_err}"
+    return section
+
+
+def collect_net_neighbors(run=runner.run):
+    """Windows' neighbor (ARP) cache. Not in COLLECTORS: only --discover uses it."""
+    rows, err = _load(run, "win_net_neighbors")
+    if err:
+        return _section(error=err)
+    return _section([
+        {"address": r.get("IPAddress"), "mac": r.get("LinkLayerAddress"),
+         "state": r.get("State"), "interface": r.get("InterfaceAlias")}
+        for r in rows if r.get("IPAddress")
     ])
 
 
@@ -309,6 +380,8 @@ COLLECTORS = {
     "wmi_subscriptions": collect_wmi_subscriptions,
     "defender": collect_defender,
     "firewall": collect_firewall,
+    "network_interfaces": collect_network_interfaces,
+    "firewall_rules": collect_firewall_rules,
     "hotfixes": collect_hotfixes,
     "local_admins": collect_local_admins,
     "local_users": collect_local_users,

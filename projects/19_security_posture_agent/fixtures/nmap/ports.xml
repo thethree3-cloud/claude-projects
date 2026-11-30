@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE nmaprun>
+<!-- Fictional output shaped like nmap 7.94 -sT -sV -oX -. Every name is made up. -->
+<nmaprun scanner="nmap" args="nmap -sT -sV ..." start="1764072040" version="7.94" xmloutputversion="1.05">
+<host><status state="up" reason="user-set" reason_ttl="0"/>
+<address addr="192.168.50.1" addrtype="ipv4"/>
+<hostnames><hostname name="router.home.example" type="PTR"/></hostnames>
+<ports><extraports state="closed" count="97"/>
+<port protocol="tcp" portid="53"><state state="open" reason="syn-ack"/><service name="domain" product="dnsmasq" version="2.89" method="probed" conf="10"/></port>
+<port protocol="tcp" portid="80"><state state="open" reason="syn-ack"/><service name="http" product="lighttpd" method="probed" conf="10"/></port>
+<port protocol="tcp" portid="443"><state state="filtered" reason="no-response"/><service name="https" method="table" conf="3"/></port>
+</ports></host>
+<host><status state="up" reason="user-set" reason_ttl="0"/>
+<address addr="192.168.50.31" addrtype="ipv4"/>
+<hostnames><hostname name="Sams-NAS.home.example" type="PTR"/></hostnames>
+<ports>
+<port protocol="tcp" portid="22"><state state="open" reason="syn-ack"/><service name="ssh" product="OpenSSH" version="9.2p1" method="probed" conf="10"/></port>
+<port protocol="tcp" portid="445"><state state="open" reason="syn-ack"/><service name="microsoft-ds" method="table" conf="3"/></port>
+</ports></host>
+<host><status state="up" reason="user-set" reason_ttl="0"/>
+<address addr="192.168.50.40" addrtype="ipv4"/>
+<hostnames></hostnames>
+<ports><extraports state="filtered" count="100"/></ports></host>
+<host><status state="up" reason="user-set" reason_ttl="0"/>
+<address addr="192.168.50.77" addrtype="ipv4"/>
+<hostnames><hostname name="&lt;script&gt;alert(1)&lt;/script&gt;" type="PTR"/></hostnames>
+<ports>
+<port protocol="tcp" portid="23"><state state="open" reason="syn-ack"/><service name="telnet" product="BusyBox telnetd" method="probed" conf="10"/></port>
+<port protocol="tcp" portid="554"><state state="open" reason="syn-ack"/><service name="rtsp" method="table" conf="3"/></port>
+</ports></host>
+<runstats><finished time="1764072160" elapsed="120.0" exit="success"/><hosts up="4" down="0" total="4"/></runstats>
+</nmaprun>

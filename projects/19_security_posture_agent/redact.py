@@ -2,7 +2,8 @@
 
 Only findings go to the LLM, never the raw snapshot. Before that, the Windows
 username, computer name, other local account names and account SIDs are
-swapped for placeholders like <user> and <account-2>. The mapping stays local,
+swapped for placeholders like <user> and <account-2>, and device names found
+by --discover for <device-1>, <device-2>... The mapping stays local,
 so the report can put the real names back.
 """
 
@@ -30,6 +31,13 @@ class Redactor:
             if name and name.lower() not in {k.lower() for k in self.mapping} and not _builtin(name):
                 n += 1
                 self._add(name, f"<account-{n}>")
+        # Device names from --discover often carry a person's name ("Sams-iPhone").
+        devices = (snapshot["sections"].get("lan_devices") or {}).get("items") or []
+        for i, d in enumerate([d for d in devices if d.get("hostname")], start=1):
+            self._add(d["hostname"], f"<device-{i}>")
+            short = d["hostname"].split(".", 1)[0]
+            if short != d["hostname"]:
+                self._add(short, f"<device-{i}>")
 
     def _add(self, real, placeholder):
         if len(real) >= 2:  # never redact single characters

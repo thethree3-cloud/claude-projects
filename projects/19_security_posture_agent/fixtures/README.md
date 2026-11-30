@@ -28,3 +28,17 @@ Added in Slice 2:
 - RDP turned on with Network Level Authentication off
 - an auto-start service with an unquoted path containing spaces (`Acme Backup`)
 - BitLocker off on the system drive C: (and on data drive D:, which is not flagged)
+
+Added in Slice 7:
+
+- Wi-Fi `192.168.50.23/24` on the **Public** profile (and a WSL virtual adapter,
+  which must be ignored). The Public firewall profile is off, so RDP 3389, RPC 135
+  and `updater.exe`'s port 4444 are all reachable from the network.
+- Inbound rules: an RDP allow for any profile, an SMB allow for Private only, an
+  allow-everything rule for `updater.exe`, and DHCP over UDP.
+  A real non-admin scan can't read these (Access denied); the fixture has them anyway.
+- Windows' neighbor list: a router, a device that only shows up there (`.40`),
+  plus broadcast, multicast and WSL-side entries that must be ignored.
+- `nmap/discovery.xml` and `nmap/ports.xml`: fictional nmap output. They include a
+  router, a NAS with SSH and SMB, and a camera offering Telnet whose hostname is
+  an HTML injection attempt.

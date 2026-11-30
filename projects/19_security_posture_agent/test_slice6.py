@@ -265,14 +265,14 @@ class AdminModeTests(unittest.TestCase):
                 code = scan.main(["--require-admin", "--out", d])
                 self.assertEqual(code, 2)
                 self.assertFalse((Path(d) / "snapshots").exists())
-            self.assertIn("wsl -e bash -lc", err.getvalue())
+            self.assertIn("wsl\n  cd ", err.getvalue())
             self.assertIn("scan.py --require-admin", err.getvalue())
         finally:
             scan.windows_admin = orig
 
     def test_admin_command_drops_the_saved_snapshot_option(self):
         cmd = scan.admin_command(["--from-snapshot", "data/snapshots/x.json", "--explain"])
-        self.assertTrue(cmd.startswith('wsl -e bash -lc "cd '))
+        self.assertTrue(cmd.startswith("wsl\n  cd "))
         self.assertIn("scan.py --explain", cmd)
         self.assertNotIn("x.json", cmd)
 
