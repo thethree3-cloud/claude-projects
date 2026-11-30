@@ -28,7 +28,7 @@ def pct(x):
         return "n/a"
     if x == float("inf"):
         return "from zero"
-    return f"{x * 100:.0f}%"
+    return f"{x * 100:,.0f}%"
 
 
 def num(x):

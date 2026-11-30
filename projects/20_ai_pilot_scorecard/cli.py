@@ -167,6 +167,10 @@ def build_parser():
     for f in ("user-guide", "security-brief", "training-done"):
         sp.add_argument(f"--{f}", action="store_true")
 
+    sp = sub.add_parser("report", help="write HTML pages: every pilot plus the portfolio, or just the pilots given")
+    sp.add_argument("pilots", type=int, nargs="*")
+    sp.add_argument("--out", default=None, help="folder (default: data/reports)")
+
     sp = sub.add_parser("settings", help="show settings, or change one with --set key=value")
     sp.add_argument("--set", dest="assign")
 
@@ -256,6 +260,11 @@ def run(argv, out=sys.stdout):
     elif c == "handoff-done":
         lc.hand_off(conn, args.pilot, by)
         print("Handed off.", file=out)
+    elif c == "report":
+        import report
+        paths = report.save_all(conn, args.out or report.DEFAULT_DIR, args.pilots or None)
+        for path in paths:
+            print(path, file=out)
     elif c == "settings":
         if args.assign:
             key, _, value = args.assign.partition("=")

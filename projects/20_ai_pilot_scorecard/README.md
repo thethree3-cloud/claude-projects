@@ -9,7 +9,7 @@ handed off with a checklist.
 to help people write up ideas and summarize results. Claude will never supply a
 number or make a decision.
 
-Status: **Slice 1 of 7** (the core, with no AI). See [SPEC.md](SPEC.md) for the
+Status: **Slices 1–2 of 7** (the core and the HTML reports, with no AI yet). See [SPEC.md](SPEC.md) for the
 whole plan.
 
 ## Try it
@@ -23,7 +23,18 @@ python cli.py --db data/demo.db list
 python cli.py --db data/demo.db show 2
 python cli.py --db data/demo.db portfolio
 python cli.py --db data/demo.db history 2
+python cli.py --db data/demo.db report             # HTML pages in data/reports/
 ```
+
+`report` writes a one-page report per pilot for Gate 1 and Gate 2 meetings, plus a
+portfolio page for leaders. Each one is a single HTML file that opens in any
+browser, prints cleanly, and follows the system's light or dark mode. Every value
+is escaped, and the page's Content-Security-Policy allows no scripts and nothing
+from the network.
+
+| Pilot report | Portfolio |
+|---|---|
+| ![One-page pilot report for the fictional safety pilot](docs/pilot_report.png) | ![Portfolio page with all seven demo pilots](docs/portfolio.png) |
 
 The demo is a **fictional** construction company with one pilot for each outcome:
 
@@ -81,9 +92,15 @@ used.
 python -m unittest discover -p "test_slice*.py"
 ```
 
-38 tests: hand-worked math, every rule boundary (including a floating-point bug
-they caught at the exact 10% limit), the enforced order, CSV import, the demo
-outcomes and a full command-line run. CI runs them on every change.
+49 tests:
+- **Slice 1:** hand-worked math, every rule boundary (including a floating-point bug
+  they caught at the exact 10% limit), the enforced order, CSV import, the demo
+  outcomes and a full command-line run.
+- **Slice 2:** page safety (hostile text escaped, no scripts, no inline styles, no
+  outside links, valid nesting), numbers matching the scorecard, and each section
+  appearing only when it should.
+
+CI runs them on every change.
 
 ## Files
 
@@ -94,5 +111,6 @@ outcomes and a full command-line run. CI runs them on every change.
 | `metrics.py` | The math, as pure functions |
 | `rules.py` | Scale / change / stop / measure more |
 | `scorecard.py` | One pilot's numbers and recommendation; portfolio totals |
+| `report.py` | HTML pilot report and portfolio page |
 | `cli.py` | Command line |
 | `demo.py` | The fictional demo company |
