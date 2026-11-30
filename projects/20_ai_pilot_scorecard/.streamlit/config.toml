@@ -1,0 +1,3 @@
+# Project 20 runs on its own port: 8501 is the Project 18 deck builder.
+[server]
+port = 8510

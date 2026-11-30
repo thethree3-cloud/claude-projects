@@ -9,12 +9,45 @@ handed off with a checklist.
 to help people write up ideas and summarize results. Claude will never supply a
 number or make a decision.
 
-Status: **Slices 1–3 of 7**: the core, the HTML reports, and the first AI help (intake coach and plan check). See [SPEC.md](SPEC.md) for the
+Status: **Slices 1–4 of 7**: the core, the HTML reports, Claude's intake coach and plan check, and a Streamlit app. See [SPEC.md](SPEC.md) for the
 whole plan.
+
+## The app (Slice 4)
+
+```bash
+cd projects/20_ai_pilot_scorecard
+pip install -r requirements.txt
+streamlit run streamlit_app.py        # http://localhost:8510, on the fictional demo (data/demo.db)
+```
+
+| Portfolio | One pilot |
+|---|---|
+| ![Portfolio page of the Streamlit app with the fictional demo](docs/app_portfolio.png) | ![Pilot page showing the scorecard and the next step](docs/app_pilot.png) |
+
+- **Portfolio:** totals from scaled pilots, pilots by stage, every pilot with its
+  change and hours, and lessons from stopped pilots.
+- **Pilot:** the scorecard, then **only the step this pilot's stage allows**:
+  - intake and submit
+  - Gate 1
+  - set up metrics, volume, baseline numbers (or a CSV) and costs, then lock the baseline
+  - add pilot numbers and close the round
+  - Gate 2, with the rules' recommendation preselected
+  - the handoff checklist
+
+  Every button calls the same `lifecycle.py` step as the command line, so a refused
+  step shows why and changes nothing. Each step records who did it.
+- **New idea:** describe it and let Claude draft it, or fill in the form. Claude's
+  suggestions are saved only if you tick the box.
+- **Plan check:** code checks are free and always shown. Claude's review runs only
+  when you click.
+- **Settings:** hourly rate and thresholds, plus a button to reset the demo.
+
+Set `PILOT_SCORECARD_DB` to use a database other than the demo. The app uses port 8510
+(`.streamlit/config.toml`) so it doesn't collide with other Streamlit apps on 8501.
 
 ## Try it
 
-Slices 1–2 use only the standard library. Slice 3 needs the `anthropic` SDK and `python-dotenv`.
+Slices 1–2 use only the standard library. Slice 3 needs the `anthropic` SDK and `python-dotenv`; the app needs `streamlit` (`requirements.txt`).
 
 ```bash
 cd projects/20_ai_pilot_scorecard
@@ -122,7 +155,7 @@ used.
 python -m unittest discover -p "test_slice*.py"
 ```
 
-73 tests:
+81 tests:
 - **Slice 1:** hand-worked math, every rule boundary (including a floating-point bug
   they caught at the exact 10% limit), the enforced order, CSV import, the demo
   outcomes and a full command-line run.
@@ -133,6 +166,11 @@ python -m unittest discover -p "test_slice*.py"
   every field, two primary metrics, bad values, an injection that worked) to prove
   the validator and the save rules contain them. Also refusals, truncation, bad JSON,
   dry runs, and logs. Nothing is sent or billed.
+- **Slice 4:** the app in-process with Streamlit's `AppTest`: one new idea is
+  walked from the form through Gate 1, the baseline, the pilot, Gate 2 (an overrule
+  without a reason is refused) and handoff. Also the Claude draft (fake client) with
+  consent, a free plan check vs. a paid one on click, refused steps, and settings
+  changing a recommendation.
 
 CI runs them on every change.
 
@@ -148,5 +186,6 @@ CI runs them on every change.
 | `report.py` | HTML pilot report and portfolio page |
 | `coach.py` | Intake coach and plan check (Claude), code checks |
 | `validate.py` | Removes anything Claude brought in that a person didn't give |
+| `streamlit_app.py`, `app_pages/`, `app_state.py` | The Streamlit app (a thin layer over the modules above) |
 | `cli.py` | Command line |
 | `demo.py` | The fictional demo company |

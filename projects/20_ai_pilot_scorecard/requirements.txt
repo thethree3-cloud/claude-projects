@@ -1,0 +1,6 @@
+# Project 20. Slices 1-2 need only the standard library.
+# Slice 3 (Claude) needs anthropic + python-dotenv; Slice 4 (app) needs streamlit (brings pandas).
+# Pinned to the versions the tests and live checks ran on.
+anthropic==0.117.1
+python-dotenv==1.2.2
+streamlit==1.67.0
