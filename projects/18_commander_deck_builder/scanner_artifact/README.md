@@ -116,8 +116,22 @@ redesign is kept in `archive/index-classic-2026-11-28.html`.
   matched to the real card through `flavor.json`, and priced at the printing
   that carries that name (Battle Bus: $14.96, not the regular Copter's $0.64). `eval_store_case.py`
   measures how many names are read from a whole case photo vs closer shots.
+- **What you're missing:** each saved deck compares its list with your pile
+  (basic lands left out). It shows a progress bar, how many cards you own and
+  still need, and the cost to finish at the cheapest printings. The cards you
+  still need are listed cheapest first. One button adds them all to the shopping
+  list, with Undo, and "Under $2 only" narrows the list.
+- **Fits your commanders:** if you have more than one commander (the one picked
+  now plus each saved deck's), every open card lists its fit with each of them.
+  Tap a name to switch to that commander. The card's title bar and the photo
+  review show a "Fits 2" or "Fits Krenko" tag.
+- **Partner commanders:** type "tymna + kraum" in the commander box, or paste a
+  deck that marks two commanders. Fit uses both partners' colors. When the pair
+  has no EDHREC page of its own, fit blends the two partners' pages (each card
+  gets the higher of its two numbers), and the commander note says so.
 - **Organize:** places (binder or box, page, slot), a set-symbol filter, and a
-  trade binder (cards in none of your decks).
+  trade binder (cards in none of your decks). Trade binder, Export, Copy list and
+  Clear are in the ⋯ menu next to the sort buttons.
 - **Export:** TCGplayer Mass Entry, Moxfield/Archidekt collection CSV, or a
   sell list with Card Kingdom offers. Exports follow the current filters, with
   an option for PULL cards only.

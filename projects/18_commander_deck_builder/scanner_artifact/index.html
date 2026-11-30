@@ -454,6 +454,55 @@ body[data-tab="pile"] [data-tabs]:not([data-tabs~="pile"]) { display: none !impo
 .golist.rows li.owned { opacity: .6; }
 .golist.rows a { color: var(--ink); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--fe, var(--accent)) 75%, transparent); text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
 .scanbtns:has(#uploadBtn[hidden]) #typeBtn { grid-column: 1 / -1; }
+
+/* ---------- v37 polish: totals strip, ⋯ menu, review rows, deck progress, fits ---------- */
+.summary { gap: 6px; background: none; border: 0; box-shadow: none; overflow: visible; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.summary .pulltile { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+@media (min-width: 620px) { .summary { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.summary > div { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 9px 12px; }
+.summary .num { font: 600 1.25rem/1.15 var(--mono); font-variant-numeric: tabular-nums; }
+.summary .pulltile { background: var(--good-bg); border-color: var(--good); box-shadow: var(--shadow); }
+.summary .label { font-size: .64rem; }
+.moremenu { position: relative; }
+.moremenu > summary { list-style: none; cursor: pointer; position: relative; padding-inline: 10px; }
+.moremenu > summary::-webkit-details-marker { display: none; }
+.moremenu > summary svg { width: 18px; height: 18px; fill: currentColor; }
+.moremenu[open] > summary { background: var(--sunken); }
+.mdot { position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.mpanel { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; display: grid; gap: 6px; min-width: 11rem; padding: 8px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 28px -12px rgba(0,0,0,.35); }
+.mpanel .btn { justify-content: flex-start; width: 100%; }
+.mpanel #tradeBtn[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); font-weight: 600; }
+.rhead { align-items: center; }
+.rphoto { flex: none; width: 50px; aspect-ratio: 5 / 7; border-radius: 5px; overflow: hidden; border: 2px solid var(--brass, var(--accent)); transform: rotate(-4deg); box-shadow: var(--shadow); margin: 4px 4px 4px 2px; }
+.rphoto img, .rhead .rphoto img { width: 100%; height: 100%; object-fit: cover; border: 0; border-radius: 0; display: block; }
+.rlist { gap: 5px; padding: 8px 10px; }
+.rlist li { background: var(--f, var(--sunken)); border: 1px solid color-mix(in srgb, var(--fe, var(--line)) 35%, transparent); border-radius: 10px;
+  box-shadow: inset 5px 0 0 var(--fe, var(--line)); padding: 6px 8px 6px 13px; margin: 0; }
+.rlist li:last-child { border-bottom-width: 1px; }
+.rlist li.pull { background: var(--f, var(--good-bg)); border-color: var(--good); box-shadow: inset 5px 0 0 var(--good), 0 0 0 1px var(--good); padding-left: 13px; margin: 0; border-radius: 10px; }
+.fitsb { font-size: .64rem; font-weight: 700; letter-spacing: .03em; padding: 1px 7px; border-radius: 99px; color: var(--good); background: var(--good-bg); border: 1px solid color-mix(in srgb, var(--good) 45%, transparent); white-space: nowrap; margin-left: 4px; }
+.fitall { display: grid; gap: 4px; }
+.falist { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.falist li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .84rem; }
+.falist .linkbtn { background: none; border: 0; padding: 0; font: inherit; color: var(--ink); text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; text-align: left; }
+.falist li.me .linkbtn { font-weight: 700; text-decoration: none; cursor: default; }
+.falist .badge { font-size: .7rem; padding: 2px 8px; }
+.falist .pin { font: .74rem var(--mono); color: var(--muted); }
+.ownbar { height: 10px; border-radius: 99px; background: var(--sunken); border: 1px solid var(--line); overflow: hidden; }
+.ownbar i { display: block; height: 100%; background: var(--good); border-radius: 99px; }
+.misstiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 8px 0; }
+.misstiles > div { background: var(--sunken); border-radius: 10px; padding: 8px 10px; display: grid; }
+.misstiles b { font: 600 1.15rem/1.2 var(--mono); }
+.misstiles span { font-size: .74rem; color: var(--muted); }
+@media (prefers-reduced-motion: no-preference) {
+  .card.newin { animation: slideIn .35s ease-out 1; }
+  @keyframes slideIn { from { transform: translateY(-8px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .card.opening > .body { animation: openIn .18s ease-out 1; }
+  @keyframes openIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+  .mpanel { animation: openIn .14s ease-out 1; }
+  .ownbar i { transition: width .4s ease-out; }
+}
 </style>
 
 <header class="lid">
@@ -651,12 +700,17 @@ body[data-tab="pile"] [data-tabs]:not([data-tabs~="pile"]) { display: none !impo
         <button type="button" data-sort="trend" aria-pressed="false">Movers</button>
         <button type="button" data-sort="recent" aria-pressed="false">Newest</button>
       </div>
-      <button type="button" class="btn small" id="tradeBtn" aria-pressed="false">Trade binder</button>
       <label class="sr" for="placeFilter">Show cards from</label>
       <select id="placeFilter" class="btn small" hidden></select>
-      <button type="button" class="btn small" id="exportBtn" aria-expanded="false">Export</button>
-      <button type="button" class="btn small" id="copyBtn">Copy list</button>
-      <button type="button" class="btn small" id="clearBtn">Clear</button>
+      <details class="moremenu" id="pileMenu">
+        <summary class="btn small" aria-label="More pile actions"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg><span class="mdot" id="tradeDot" hidden></span></summary>
+        <div class="mpanel">
+          <button type="button" class="btn small" id="tradeBtn" aria-pressed="false">Trade binder</button>
+          <button type="button" class="btn small" id="exportBtn" aria-expanded="false">Export</button>
+          <button type="button" class="btn small" id="copyBtn">Copy list</button>
+          <button type="button" class="btn small" id="clearBtn">Clear</button>
+        </div>
+      </details>
     </div>
   </div>
   <div class="exportp" id="exportPanel" data-tabs="pile" hidden>
@@ -804,7 +858,35 @@ body[data-tab="pile"] [data-tabs]:not([data-tabs~="pile"]) { display: none !impo
     S.commanders.sort((a, b) => (S.edh[b.name] ? 1 : 0) - (S.edh[a.name] ? 1 : 0) || (a.rank ?? 1e9) - (b.rank ?? 1e9));
   }
 
-  function commanderByName(name) { return S.commanders.find((c) => c.name === name) || null; }
+  function commanderByName(name) {
+    if (typeof name !== "string") return null;
+    const hit = S.commanders.find((c) => c.name === name);
+    if (hit || !name.includes(" // ") || S.byKey.has(norm(name))) return hit || null;
+    // A partner pair without its own EDHREC page: both cards must be able to lead a deck.
+    const parts = name.split(" // ").map((n) => S.byKey.get(norm(n)));
+    if (parts.length !== 2 || !parts.every((c) => c && (c.flags & FLAG.CMD)) || parts[0] === parts[1]) return null;
+    const pair = { name: parts.map((c) => c.name).join(" // "), ci: unionCI(parts[0].ci, parts[1].ci), rank: null, pair: true };
+    if (pair.name !== name) return commanderByName(pair.name);
+    S.commanders.push(pair);
+    return pair;
+  }
+  // EDHREC data for a commander. A partner pair without its own page blends each partner's
+  // page: a card's number is the higher of the two, and the note says where it came from.
+  function edhOf(name) {
+    if (!name) return null;
+    if (S.edh[name]) return S.edh[name];
+    S.edhBlend ||= new Map();
+    if (S.edhBlend.has(name)) return S.edhBlend.get(name);
+    const parts = name.split(" // ").filter((n) => S.edh[n]);
+    let out = null;
+    if (name.includes(" // ") && parts.length) {
+      const cards = {};
+      for (const n of parts) for (const [card, v] of Object.entries(S.edh[n].cards)) if (!cards[card] || v[0] > cards[card][0]) cards[card] = v;
+      out = { decks: Math.max(...parts.map((n) => S.edh[n].decks || 0)), cards, blend: parts };
+    }
+    S.edhBlend.set(name, out);
+    return out;
+  }
 
   // ---------- name matching (exact -> corrected -> unknown) ----------
   function lev(a, b, max) {
@@ -856,20 +938,19 @@ body[data-tab="pile"] [data-tabs]:not([data-tabs~="pile"]) { display: none !impo
     for (const list of idx.values()) list.sort((a, b) => b[1] - a[1]);
     return (S.playedWith = idx);
   }
-  function fit(card) {
-    const cm = S.commander;
+  function fit(card, cm = S.commander) {
     if (!cm) return { cls: "meh", label: "", why: "", score: 0, none: true };
     if (!(card.flags & FLAG.LEGAL)) return { cls: "bad", label: "Banned in Commander", why: "Not legal in the format.", score: -2 };
     if (!subset(card.ci, cm.ci)) {
       const off = [...card.ci].filter((c) => !cm.ci.includes(c)).join("");
       return { cls: "bad", label: "Outside colors", why: `Needs ${off}, which ${cm.short} can't use.`, score: -1 };
     }
-    const data = S.edh[cm.name];
+    const data = edhOf(cm.name);
     if (data) {
       const e = data.cards[card.name] || data.cards[card.name.split(" // ")[0]];
       if (!e) return { cls: "meh", label: "Fits colors, rarely played", why: `Not among the cards EDHREC lists for ${cm.short}.`, score: 1 };
       const [inc, syn] = e;
-      const decks = data.decks ? ` of ${data.decks.toLocaleString()} decks` : " of decks";
+      const decks = data.blend ? ` of ${data.blend.map((n) => n.split(",")[0]).join(" or ")} decks` : data.decks ? ` of ${data.decks.toLocaleString()} decks` : " of decks";
       const synTxt = syn >= 20 ? ` · high synergy +${syn}%` : syn > 0 ? ` · synergy +${syn}%` : syn < 0 ? ` · synergy ${syn}% (a general staple)` : "";
       const why = `In ${inc}%${decks}${synTxt}.`;
       if (inc >= 40) return { cls: "good", label: "Staple here", why, inc, score: 5 + inc / 100 };
@@ -882,6 +963,40 @@ body[data-tab="pile"] [data-tabs]:not([data-tabs~="pile"]) { display: none !impo
     if (r && r <= 500) return { cls: "good", label: "Fits colors · popular staple", why, score: 4 };
     if (r && r <= 3000) return { cls: "ok", label: "Fits colors · common pick", why, score: 3 };
     return { cls: "meh", label: "Fits colors", why, score: 2 };
+  }
+
+  // Your commanders: the one picked now, then each saved deck's commander.
+  function myCommanders() {
+    const names = [...new Set([S.commander?.name, ...S.decks.map((d) => d.commander)].filter(Boolean))];
+    const key = names.join("|");
+    if (S.myCmdKey === key) return S.myCmd;
+    S.myCmdKey = key;
+    return (S.myCmd = names.map(commanderByName).filter(Boolean)
+      .map((c) => ({ ...c, short: c.name.split(" // ").map((n) => n.split(",")[0]).join(" + ") })));
+  }
+  const fitsWell = (f) => !f.none && f.score >= 3;
+  // {list: [{cm, f}], good: [cm]} across your commanders; null with fewer than two.
+  function fitsAll(c) {
+    const cms = myCommanders();
+    if (cms.length < 2) return null;
+    const list = cms.map((cm) => ({ cm, f: fit(c, cm) }));
+    return { list, good: list.filter((x) => fitsWell(x.f)).map((x) => x.cm) };
+  }
+  function fitsTag(c) {
+    const a = fitsAll(c);
+    if (!a || !a.good.length) return null;
+    return el("span", { class: "fitsb", title: "Fits " + a.good.map((x) => x.name).join(", "),
+      text: a.good.length === 1 ? "Fits " + a.good[0].short.replace(/^The /, "") : `Fits ${a.good.length}` });
+  }
+  function fitsBlock(c) {
+    const a = fitsAll(c);
+    if (!a) return null;
+    return el("div", { class: "fitall" }, el("span", { class: "label", text: "Fits your commanders" }),
+      el("ul", { class: "falist" }, a.list.map(({ cm, f }) => el("li", { class: cm.name === S.commander?.name ? "me" : null },
+        el("button", { type: "button", class: "linkbtn", title: cm.name === S.commander?.name ? "Your commander now" : "Switch to " + cm.name,
+          text: cm.short, onclick: () => { if (cm.name !== S.commander?.name) setCommander(cm.name); } }),
+        el("span", { class: "badge " + f.cls, text: f.cls === "bad" && /outside/i.test(f.label) ? "Off-color" : f.label.replace(/^Fits colors · /, "") }),
+        f.inc != null ? el("span", { class: "pin", text: f.inc + "%" }) : null))));
   }
 
   // ---------- printings (loaded per first letter, on demand) ----------
@@ -1096,7 +1211,9 @@ body[data-tab="pile"] [data-tabs]:not([data-tabs~="pile"]) { display: none !impo
 
   function deckCommander(names) {
     if (names.length >= 2) {
-      for (const n of [`${names[0]} // ${names[1]}`, `${names[1]} // ${names[0]}`]) if (commanderByName(n)) return n;
+      for (const n of [`${names[0]} // ${names[1]}`, `${names[1]} // ${names[0]}`]) if (S.commanders.some((c) => c.name === n)) return n;
+      const pair = commanderByName(`${names[0]} // ${names[1]}`);   // partners without a pair page
+      if (pair) return pair.name;
     }
     return names.find((n) => commanderByName(n)) || null;
   }
@@ -1265,7 +1382,7 @@ body[data-tab="pile"] [data-tabs]:not([data-tabs~="pile"]) { display: none !impo
     }
     const pileNames = new Set(S.pile.filter((p) => !p.example).map((p) => p.name));
     const owned = d.cards.filter(([n]) => pileNames.has(n)).length;
-    const edhData = d.commander ? S.edh[d.commander] : null;
+    const edhData = d.commander ? edhOf(d.commander) : null;
     const swaps = edhData ? swapIdeas(d, edhData, ci, inDeck, pileNames) : [];
 
     const copyBtn = el("button", { type: "button", class: "btn small", text: "Copy deck list" });
@@ -1293,6 +1410,8 @@ body[data-tab="pile"] [data-tabs]:not([data-tabs~="pile"]) { display: none !impo
     if (d.unknown.length) warns.push(`Not matched to a card: ${d.unknown.slice(0, 8).join(", ")}${d.unknown.length > 8 ? "…" : ""}.`);
     if (d.corrected.length) warns.push(`Corrected spelling: ${d.corrected.slice(0, 5).map(([a, b]) => `“${a}” → ${b}`).join(", ")}.`);
     for (const w of warns) kids.push(el("div", { class: "warnbox", text: w }));
+
+    kids.push(...missingBlock(d, edhData));
 
     // Shape
     const shape = deckShape(d);
@@ -1327,7 +1446,7 @@ body[data-tab="pile"] [data-tabs]:not([data-tabs~="pile"]) { display: none !impo
     if (br.combos) {
       const { have: inDeck2, near } = deckCombos(d, cmdr ? ci : null);
       kids.push(el("h2", { text: "Combos" }));
-      kids.push(inDeck2.length ? el("ul", { class: "golist" }, inDeck2.map((r) => el("li", null,
+      kids.push(inDeck2.length ? el("ul", { class: "golist rows" }, inDeck2.map((r) => el("li", { class: "fr-" + frameOf(S.byKey.get(norm(r[0])) || {}) },
         el("span", { class: "gname" }, el("a", { href: comboUrl(r[4]), target: "_blank", rel: "noopener", text: `${r[0]} + ${r[1]}` })),
         el("span", { class: "gp", text: strongCombo(r) ? "combo" : "" }),
         el("span", { class: "gsub", text: r[2] || "See how it works on Commander Spellbook." }))))
@@ -1335,7 +1454,7 @@ body[data-tab="pile"] [data-tabs]:not([data-tabs~="pile"]) { display: none !impo
       const shownNear = near.filter((x) => budgetOk(x.add)).slice(0, 8);
       if (shownNear.length) {
         kids.push(el("p", { class: "hint", text: `One card away${S.budget != null ? ` (under ${money(S.budget)})` : ""}, most popular first. Adding one also counts toward the bracket.` }));
-        kids.push(el("ul", { class: "golist" }, shownNear.map(({ r, add, from }) => el("li", null,
+        kids.push(el("ul", { class: "golist rows" }, shownNear.map(({ r, add, from }) => el("li", { class: "fr-" + frameOf(add) },
           el("span", { class: "gname" }, "Add ", el("a", { href: comboUrl(r[4]), target: "_blank", rel: "noopener", text: add.name }),
             pileNames.has(add.name) ? el("span", { class: "have", text: " · in your pile" }) : null),
           el("span", { class: "gp" }, money(add.usd), pileNames.has(add.name) ? null : [" ", wantBtn(add)]),
@@ -1347,7 +1466,7 @@ body[data-tab="pile"] [data-tabs]:not([data-tabs~="pile"]) { display: none !impo
     if (edhData) {
       kids.push(el("h2", { text: "Swap ideas" }));
       kids.push(el("p", { class: "hint", text: `The ${swaps.length} least-played nonland cards in this list for ${d.commander}, each with a more-played replacement${S.budget != null ? ` under ${money(S.budget)}` : ""}. Cards from your pile come first. A low number can still be a deliberate pet card.` }));
-      kids.push(el("ul", { class: "golist" }, swaps.map(({ w, r }) => el("li", null,
+      kids.push(el("ul", { class: "golist rows" }, swaps.map(({ w, r }) => el("li", { class: "fr-" + frameOf((r || w).c) },
         el("span", { class: "gname" }, "Cut ", el("a", { href: scryfallCard(w.c.name), target: "_blank", rel: "noopener", text: w.c.name }),
           r ? [" → add ", el("a", { href: scryfallCard(r.c.name), target: "_blank", rel: "noopener", text: r.c.name }), r.mine ? el("span", { class: "have", text: " · in your pile" }) : null] : null),
         el("span", { class: "gp" }, r ? money(r.c.usd) : "", r && !r.mine ? [" ", wantBtn(r.c)] : null),
@@ -1360,7 +1479,7 @@ body[data-tab="pile"] [data-tabs]:not([data-tabs~="pile"]) { display: none !impo
       const adds = S.pile.filter((p) => !p.example && !inDeck.has(p.name)).map((p) => ({ p, c: S.byKey.get(norm(p.name)) }))
         .filter((x) => x.c).map((x) => ({ ...x, f: fit(x.c) })).filter((x) => x.f.score > 0).sort((a, b) => b.f.score - a.f.score);
       kids.push(el("h2", { text: "From your pile, could add" }));
-      kids.push(adds.length ? el("ul", { class: "golist" }, adds.slice(0, 15).map(({ c, f }) => el("li", null,
+      kids.push(adds.length ? el("ul", { class: "golist rows" }, adds.slice(0, 15).map(({ c, f }) => el("li", { class: "fr-" + frameOf(c) },
         el("span", { class: "gname" }, el("a", { href: scryfallCard(c.name), target: "_blank", rel: "noopener", text: c.name })),
         el("span", { class: "gp", text: money(c.usd) }),
         el("span", { class: "gsub", text: `${f.label}. ${f.why}` }))))
@@ -1372,7 +1491,7 @@ body[data-tab="pile"] [data-tabs]:not([data-tabs~="pile"]) { display: none !impo
     if (edhData) {
       const missing = popularMissing(d, edhData, ci, inDeck);
       kids.push(el("p", { class: "hint", text: `The most-played cards in ${edhData.decks.toLocaleString()} ${d.commander} decks on EDHREC that this list doesn't have${S.budget != null ? `, under ${money(S.budget)}` : ""}.` }));
-      kids.push(missing.length ? el("ul", { class: "golist" }, missing.map(({ c, inc, syn }) => el("li", null,
+      kids.push(missing.length ? el("ul", { class: "golist rows" }, missing.map(({ c, inc, syn }) => el("li", { class: "fr-" + frameOf(c) },
         el("span", { class: "gname" }, el("a", { href: scryfallCard(c.name), target: "_blank", rel: "noopener", text: c.name }),
           pileNames.has(c.name) ? el("span", { class: "have", text: " · in your pile" }) : null),
         el("span", { class: "gp" }, money(c.usd), pileNames.has(c.name) ? null : [" ", wantBtn(c)]),
@@ -1393,6 +1512,58 @@ body[data-tab="pile"] [data-tabs]:not([data-tabs~="pile"]) { display: none !impo
     kids.push(el("div", { class: "row-actions" }, aiBtn), aiBox);
     if (S.deckReview?.id === d.id) { aiBox.hidden = false; aiBox.textContent = S.deckReview.text; }
     view.replaceChildren(...kids);
+  }
+
+  // What you still need for a deck: its cards minus your pile (basic lands left out).
+  function missingBlock(d, edhData) {
+    const have = pileCounts(), need = [], got = [];
+    for (const [name, qty] of d.cards) {
+      const c = S.byKey.get(norm(name));
+      if (!c || /basic land/i.test(c.type)) continue;
+      const h = Math.min(qty, have.get(c.name) || 0);
+      if (h) got.push(c);
+      if (h < qty) need.push({ c, n: qty - h });
+    }
+    const total = got.length + need.length;
+    if (!total) return [];
+    need.sort((a, b) => (a.c.usd ?? 1e9) - (b.c.usd ?? 1e9) || a.c.name.localeCompare(b.c.name));
+    const cap = S.missCap, shown = cap ? need.filter((x) => x.c.usd != null && x.c.usd <= cap) : need;
+    const cost = (list) => list.reduce((a, x) => a + (x.c.usd ?? 0) * x.n, 0);
+    const toAdd = shown.filter((x) => !wantOf(x.c.name));
+    const out = [el("h2", { text: "What you're missing" }),
+      el("div", { class: "ownbar", role: "img", "aria-label": `You own ${got.length} of ${total} nonbasic cards` },
+        el("i", { style: `width:${Math.round((got.length / total) * 100)}%` })),
+      el("div", { class: "misstiles" },
+        el("div", null, el("b", { text: String(got.length) }), el("span", { text: "you own" })),
+        el("div", null, el("b", { text: String(need.length) }), el("span", { text: "to get" })),
+        el("div", null, el("b", { text: money(cost(need)) }), el("span", { text: "to finish" })))];
+    if (!need.length) { out.push(el("p", { class: "hint", text: "You own every nonbasic card in this list." })); return out; }
+    const undoBtn = S.missUndo?.id === d.id ? el("button", { type: "button", class: "btn small", text: "Undo",
+      onclick: () => { S.want = S.missUndo.want; S.missUndo = null; saveWant(); render(); } }) : null;
+    out.push(el("div", { class: "row-actions" },
+      toAdd.length ? el("button", { type: "button", class: "btn primary small", text: `Add ${toAdd.length === shown.length ? "all " : ""}${toAdd.length} to shopping list`,
+        onclick: () => {
+          S.missUndo = { id: d.id, want: S.want.map((w) => ({ ...w })) };
+          const now = Date.now();
+          for (const x of toAdd) S.want.push({ n: x.c.name, q: x.n, at: now });
+          saveWant(); render();
+        } }) : el("span", { class: "hint", text: "All of these are on your shopping list." }),
+      undoBtn,
+      el("button", { type: "button", class: "btn small", "aria-pressed": String(!!cap), text: "Under $2 only",
+        onclick: () => { S.missCap = cap ? null : 2; S.missAll = false; renderDeck(); } })));
+    out.push(el("p", { class: "hint", text: `${cap ? `${shown.length} cards under $2 (${money(cost(shown))})` : "Still need"}, cheapest first. Prices are the cheapest printing.` }));
+    const list = S.missAll ? shown : shown.slice(0, 15);
+    out.push(el("ul", { class: "golist rows" }, list.map(({ c, n }) => {
+      const e = edhData?.cards[c.name];
+      return el("li", { class: "fr-" + frameOf(c) + (wantOf(c.name) ? " onlist" : "") },
+        el("span", { class: "gname" }, el("a", { href: scryfallCard(c.name), target: "_blank", rel: "noopener", text: c.name }), n > 1 ? ` ×${n}` : ""),
+        el("span", { class: "gp" }, money(c.usd), " ", wantBtn(c)),
+        el("span", { class: "gsub", text: (e ? `In ${e[0]}% of decks · ` : "") + c.type }));
+    })));
+    if (shown.length > list.length) out.push(el("button", { type: "button", class: "btn small", text: `Show all ${shown.length}`, onclick: () => { S.missAll = true; renderDeck(); } }));
+    out.push(el("details", { class: "more" }, el("summary", { text: `You own ${got.length}` }),
+      el("p", { class: "hint", text: got.map((c) => c.name).sort().join(", ") || "None yet." })));
+    return out;
   }
 
   async function reviewDeck(d, ctx, box, btn) {
@@ -1445,7 +1616,7 @@ ${candidates.join("\n") || "(none)"}`;
 
   function render() {
     const cm = S.commander;
-    $("cmdName").textContent = cm ? cm.name : "Prices only";
+    $("cmdName").textContent = cm ? (cm.pair ? cm.name.replace(" // ", " + ") : cm.name) : "Prices only";
     $("cmdPips").replaceChildren(...(cm ? [pips(cm.ci)] : []));
     $("noCmdBtn").hidden = !cm;
     for (const id of ["tileFit", "tileFitValue"]) $(id).hidden = !cm;
@@ -1453,9 +1624,10 @@ ${candidates.join("\n") || "(none)"}`;
     document.body.classList.toggle("prices-only", !cm);
     if (!cm) $("cmdNote").textContent = "No commander: every card is priced, nothing is judged for fit. Pick a commander to see fit again.";
     if (cm) {
-      const d = S.edh[cm.name];
-      $("cmdNote").textContent = d
-        ? `EDHREC data: ${d.decks.toLocaleString()} decks, ${Object.keys(d.cards).length} cards rated.`
+      const d = edhOf(cm.name);
+      $("cmdNote").textContent = d?.blend
+        ? `No EDHREC page for this pair, so fit blends ${d.blend.join(" and ")}'s page${d.blend.length > 1 ? "s" : ""}. Colors are both partners'.`
+        : d ? `EDHREC data: ${d.decks.toLocaleString()} decks, ${Object.keys(d.cards).length} cards rated.`
         : "No cached EDHREC data: fit uses color identity and overall popularity.";
     }
 
@@ -1488,6 +1660,7 @@ ${candidates.join("\n") || "(none)"}`;
     rows.sort(S.trade ? sorters.price : sorters[S.sort]);
     S.shown = rows;
     $("tradeBtn").setAttribute("aria-pressed", String(S.trade));
+    $("tradeDot").hidden = !S.trade;
     $("tradeNote").hidden = !S.trade;
     if (S.trade) {
       let tv = 0, buy = 0, nb = 0, n = 0;
@@ -1715,6 +1888,7 @@ ${candidates.join("\n") || "(none)"}`;
     return el("span", { class: "tarrow " + (ch > 0 ? "up" : "down"), title: `${ch > 0 ? "+" : ""}${ch}% in 30 days`, text: `${ch > 0 ? "▲" : "▼"}${Math.abs(ch)}%` });
   }
   S.openCards = new Set();   // pile cards opened by a tap (this visit)
+  S.shownIn = new Set();     // new cards that already slid in once
   const ICON = {   // fixed outline icons (the same drawings as the tab bar)
     store: '<path d="M4 9.5 5.5 5h13L20 9.5"/><path d="M4 9.5c0 1.4 1.1 2.5 2.7 2.5s2.6-1.1 2.6-2.5c0 1.4 1.1 2.5 2.7 2.5s2.7-1.1 2.7-2.5c0 1.4 1.1 2.5 2.6 2.5S20 10.9 20 9.5"/><path d="M5.5 12v7h13v-7"/><path d="M10 19v-4h4v4"/>',
     deck: '<rect x="7" y="4" width="11" height="15" rx="1.8"/><path d="M5 7v12.2A1.8 1.8 0 0 0 6.8 21H15"/>',
@@ -1783,21 +1957,22 @@ ${candidates.join("\n") || "(none)"}`;
     const fresh = isPull && Date.now() - p.at < 4000;
     const offColor = f.cls === "bad" && /outside colors/i.test(f.label);
     const open = S.openCards.has(p.id);
-    const li = el("li", { class: "card fr-" + frameOf(c) + (open ? " open" : "") + (f.score < 0 ? " isbad" : "") + (pullMode ? (isPull ? " pull" : " leave") : "") });
-    const toggle = () => { const o = li.classList.toggle("open"); if (o) S.openCards.add(p.id); else S.openCards.delete(p.id); barEl.setAttribute("aria-expanded", String(o)); };
+    const li = el("li", { class: "card fr-" + frameOf(c) + (open ? " open" : "") + (!p.example && Date.now() - p.at < 4000 && !S.shownIn.has(p.id) ? " newin" : "") + (f.score < 0 ? " isbad" : "") + (pullMode ? (isPull ? " pull" : " leave") : "") });
+    if (li.classList.contains("newin")) S.shownIn.add(p.id);
+    const toggle = () => { const o = li.classList.toggle("open"); li.classList.toggle("opening", o); if (o) S.openCards.add(p.id); else S.openCards.delete(p.id); barEl.setAttribute("aria-expanded", String(o)); };
     const barEl = el("div", { class: "bar", role: "button", tabindex: "0", "aria-expanded": String(open), title: "Tap for details",
       onclick: (e) => { if (!e.target.closest("a, button, input, select, summary")) toggle(); },
       onkeydown: (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === barEl) { e.preventDefault(); toggle(); } } },
       setSymbol(...entrySet(p, c)), el("span", { class: "name", text: c.name }), p.qty > 1 ? el("span", { class: "qtyx", text: "×" + p.qty }) : null,
         pullMode ? el("span", { class: isPull ? "pullb" + (fresh ? " fresh" : "") : "leaveb", text: isPull ? "PULL" : "LEAVE" }) : null,
         offColor ? el("span", { class: "offb", title: f.why, text: "OFF-COLOR" }) : null,
-        risingTag(c), trendArrow(c), pips(c.ci), price);
+        risingTag(c), p.example ? null : fitsTag(c), trendArrow(c), pips(c.ci), price);
     li.append(barEl,
       el("div", { class: "body" },
         el("div", { class: "cardgrid" },
           el("div", { class: "body", style: "padding:0;min-width:0" },
             el("div", { class: "meta" }, el("span", { text: `${c.type} · MV ${c.mv}` }), ...tags),
-            fitLine, bar, trendLine(c), risingLine(c), playedIn, yourPrint,
+            fitLine, bar, p.example ? null : fitsBlock(c), trendLine(c), risingLine(c), playedIn, yourPrint,
             p.locs?.length ? el("div", { class: "place", text: "Where: " + [...new Set(p.locs.map(placeText))].slice(-4).join("; ") }) : null,
             p.read ? el("div", { class: "read", text: `Read from the photo as “${p.read}”, corrected to the closest real card.` }) : null),
           photo ? el("div", { class: "thumb", title: "Your photo (this visit only)" }, el("img", { src: photo, alt: "Your photo of " + c.name })) : null),
@@ -2129,11 +2304,12 @@ Reply with only JSON: {"layout": "single" | "loose" | "grid", "cards": [{"name":
           it.fl ? `printed as “${it.fl}”${it.print ? `, priced at that printing (${it.print.set.toUpperCase()} #${it.print.number})` : ""}` : null,
           it.print ? `${it.print.set.toUpperCase()} #${it.print.number}${it.print.foil ? " foil" : ""}` : "cheapest printing",
           S.commander ? fit(it.card).label : null,
+          (() => { const a = fitsAll(it.card); return a ? (a.good.length ? "fits " + a.good.map((x) => x.short).join(", ") : "fits none of your commanders") : null; })(),
         ].filter(Boolean).join(" · ");
         const isPull = (price ?? 0) >= at;
-        return el("li", { class: (isPull ? "pull" : "leave") + (it.keep ? "" : " off") },
+        return el("li", { class: "fr-" + frameOf(it.card) + " " + (isPull ? "pull" : "leave") + (it.keep ? "" : " off") },
           cb,
-          el("span", { class: "rname" }, setSymbol(...(it.print ? [it.print.set, it.print.rar] : [it.card.set, it.card.rar])), " ", it.card.name, isPull ? el("span", { class: "pullb fresh", text: "PULL" }) : el("span", { class: "leaveb", text: "LEAVE" }), risingTag(it.card)),
+          el("span", { class: "rname" }, setSymbol(...(it.print ? [it.print.set, it.print.rar] : [it.card.set, it.card.rar])), " ", it.card.name, isPull ? el("span", { class: "pullb fresh", text: "PULL" }) : el("span", { class: "leaveb", text: "LEAVE" }), risingTag(it.card), fitsTag(it.card)),
           el("span", { class: "rprice", text: money(price) }),
           el("button", { type: "button", class: "rdel", title: "Remove from this list", "aria-label": "Remove " + it.card.name + " from this list",
             text: "✕", onclick: () => { g.items.splice(g.items.indexOf(it), 1); if (!g.items.length && !g.unknown.length) { S.review.splice(S.review.indexOf(g), 1); forgetPhoto(g); } renderReview(); } }),
@@ -2143,7 +2319,7 @@ Reply with only JSON: {"layout": "single" | "loose" | "grid", "cards": [{"name":
         el("span", { class: "rname", text: `Couldn't match “${raw || "an unreadable title"}”` }),
         el("button", { type: "button", class: "btn small", text: "Type it", onclick: () => { const i = $("addInput"); i.value = raw; i.focus(); i.dispatchEvent(new Event("input")); } })));
       return el("div", { class: "rgroup" },
-        el("div", { class: "rhead" }, g.photo ? el("img", { src: g.photo, alt: "Scanned photo" }) : null,
+        el("div", { class: "rhead" }, g.photo ? el("span", { class: "rphoto" }, el("img", { src: g.photo, alt: "Scanned photo" })) : null,
           el("span", { class: "rtitle" }, el("b", { text: `${kept.length} of ${g.items.length} checked · ${money(value)}` }),
             where ? el("div", { class: "place", text: where }) : null)),
         el("ul", { class: "rlist" }, rows),
@@ -2524,7 +2700,7 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
     const box = $("valueList"), cm = S.commander;
     $("valueTitle").textContent = cm ? `Best value for ${cm.short}` : "Best value";
     if (!cm) { box.replaceChildren(el("p", { class: "hint", text: "Pick a commander to see the most-played cards you don't own, cheapest first." })); return; }
-    const have = pileCounts(), cap = S.valueBudget, data = S.edh[cm.name];
+    const have = pileCounts(), cap = S.valueBudget, data = edhOf(cm.name);
     const ok = (c) => c && (c.flags & FLAG.LEGAL) && subset(c.ci, cm.ci) && !have.has(c.name) && !/basic land/i.test(c.type) &&
       c.usd != null && c.usd <= cap && !cm.name.split(" // ").includes(c.name);
     let list, hint;
@@ -2549,7 +2725,7 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
     const box = $("upgradeList"), have = pileCounts(), tally = new Map();
     let used = 0;
     for (const d of S.decks) {
-      const data = d.commander && S.edh[d.commander], cm = d.commander && commanderByName(d.commander);
+      const data = d.commander && edhOf(d.commander), cm = d.commander && commanderByName(d.commander);
       if (!data || !cm) continue;
       used++;
       const inDeck = new Set(d.cards.map(([n]) => n)), parts = d.commander.split(" // ");
@@ -2872,12 +3048,21 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
     suggestBox("cmdSuggest", "cmdInput", (q) => {
       const hits = searchIn(S.commanders, q, (c) => c.name).map((c) => ({
         label: c.name, value: c.name, note: (S.edh[c.name] ? "EDHREC ✓ · " : "") + (c.ci || "C") }));
-      return ("no commander prices only".includes(q) ? [{ label: "No commander (prices only)", value: NO_CMDR, note: "" }] : []).concat(hits);
+      const raw = $("cmdInput").value.split(/\s*(?:\+|\/\/)\s*/).map((x) => norm(x)).filter(Boolean);
+      const pairs = [];
+      if (raw.length === 2 && raw[1].length >= 2) {   // "tymna + kraum": a partner pair
+        const a = searchIn(S.commanders.filter((c) => !c.pair), raw[0], (c) => c.name)[0];
+        for (const b of searchIn(S.commanders.filter((c) => !c.pair && c !== a), raw[1], (c) => c.name).slice(0, 3)) {
+          const pc = a && commanderByName(`${a.name} // ${b.name}`);
+          if (pc) pairs.push({ label: `${a.name} + ${b.name}`, value: pc.name, note: (edhOf(pc.name)?.blend ? "blended EDHREC · " : S.edh[pc.name] ? "EDHREC ✓ · " : "") + (pc.ci || "C") });
+        }
+      }
+      return pairs.concat("no commander prices only".includes(q) ? [{ label: "No commander (prices only)", value: NO_CMDR, note: "" }] : [], hits);
     }, setCommander);
     suggestBox("addSuggest", "addInput", (q) => searchIn(S.cards, q, (c) => c.name).map((c) => ({
       label: c.name, value: c.name, note: money(c.usd) })), (name) => { addToPile(S.byKey.get(norm(name))); render(); $("report").hidden = true; });
     $("cmdInput").disabled = false; $("addInput").disabled = false;
-    $("cmdInput").placeholder = `Change commander (${Object.keys(S.edh).length} have EDHREC data), or type “no commander”`;
+    $("cmdInput").placeholder = `Change commander (${Object.keys(S.edh).length} have EDHREC data), “A + B” for partners, or “no commander”`;
 
     const saved = store.get(PILE_KEY, []);
     S.pile = Array.isArray(saved) ? saved.filter((p) => p && typeof p.name === "string" && S.byKey.has(norm(p.name))) : [];
@@ -2944,7 +3129,7 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
   $("deckCancelBtn").addEventListener("click", () => { $("deckForm").hidden = true; });
   $("deckSaveBtn").addEventListener("click", loadDeckFromForm);
   $("deckSelect").addEventListener("change", (e) => {
-    S.deckId = e.target.value || null; saveDecks();
+    S.deckId = e.target.value || null; S.missAll = false; saveDecks();
     const d = activeDeck();
     if (d?.commander && d.commander !== S.commander?.name) setCommander(d.commander); else render();
   });
@@ -2989,6 +3174,10 @@ Data: ${f.label}. ${f.why} Price $${card.usd ?? "unknown"}.`;
   });
   document.querySelectorAll("[data-export]").forEach((b) => b.addEventListener("click", () => runExport(b.dataset.export, b)));
   $("tradeBtn").addEventListener("click", () => { S.trade = !S.trade; render(); });
+  // The ⋯ menu closes after a pick, on a tap elsewhere, and on Escape.
+  $("pileMenu").addEventListener("click", (e) => { if (e.target.closest(".mpanel button") && e.target.id !== "copyBtn") $("pileMenu").open = false; });
+  document.addEventListener("click", (e) => { if (!e.target.closest("#pileMenu")) $("pileMenu").open = false; });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("pileMenu").open) { $("pileMenu").open = false; $("pileMenu").querySelector("summary").focus(); } });
   $("placeFilter").addEventListener("change", (e) => { S.place = e.target.value; render(); });
   $("noCmdBtn").addEventListener("click", () => { setCommander(NO_CMDR); cmdEdit(false); });
   function cmdEdit(on) {
