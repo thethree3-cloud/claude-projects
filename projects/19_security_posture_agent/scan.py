@@ -6,11 +6,14 @@
     python scan.py --from-snapshot FILE    # re-check a saved snapshot
     python scan.py --explain               # also ask Claude for a plain-English summary
     python scan.py --explain-dry-run       # save what --explain would send, send nothing
+    python scan.py --discover 192.168.1.0/24   # also list devices on YOUR network (opt-in, needs nmap)
 
 Snapshots and reports go under data/ (gitignored): they hold real machine details.
 --explain is the only option that sends anything off this computer: the
 findings (not the snapshot), with username, computer name and account IDs
 replaced. A copy of exactly what was sent is saved under data/llm_input/.
+--discover is the only option that sends packets to other machines, and only to
+private addresses on a network this PC is connected to (see scope.py).
 """
 
 import argparse
@@ -25,6 +28,7 @@ import explain
 import redact
 import report
 import report_html
+import scope
 import snapshot
 import validate
 
@@ -39,6 +43,9 @@ def main(argv=None):
                         help="save the redacted data --explain would send, without sending it")
     parser.add_argument("--require-admin", action="store_true",
                         help="stop instead of running a partial scan without admin rights")
+    parser.add_argument("--discover", nargs="+", metavar="NETWORK",
+                        help="also scan these networks of yours for devices and open ports with nmap, "
+                             "e.g. 192.168.1.0/24 (private addresses on a connected network only)")
     parser.add_argument("--out", default=None, help="folder for the snapshot and report (default: data/)")
     args = parser.parse_args(argv)
     argv_used = list(sys.argv[1:] if argv is None else argv)
@@ -46,6 +53,8 @@ def main(argv=None):
         parser.error("--baseline and --no-baseline can't be used together")
     if args.explain and args.explain_dry_run:
         parser.error("--explain and --explain-dry-run can't be used together")
+    if args.discover and args.from_snapshot:
+        parser.error("--discover scans the network now; it can't be used with --from-snapshot")
 
     data_dir = Path(args.out) if args.out else snapshot.DEFAULT_DIR.parent
     snap_dir = data_dir / "snapshots"
@@ -59,10 +68,24 @@ def main(argv=None):
     else:
         if args.require_admin and not windows_admin():
             print("Not running as admin, so nothing was scanned (--require-admin).\n"
-                  "Open PowerShell as Administrator and run:\n\n  " + admin_command(argv_used), file=sys.stderr)
+                  "Open PowerShell as Administrator and run these two lines:\n\n  " + admin_command(argv_used), file=sys.stderr)
             return 2
+        networks = None
+        if args.discover:
+            import collectors
+            try:  # refuse a bad target before collecting anything
+                networks = scope.validate(args.discover, collectors.collect_network_interfaces()["items"])
+            except scope.ScopeError as e:
+                print(f"Network discovery refused: {e}", file=sys.stderr)
+                return 2
         print("Collecting (read-only)...")
         snap = snapshot.build_snapshot()
+        if networks:
+            import netscan
+            print("Network discovery (opt-in, nmap connect scan, no scripts or logins); "
+                  "this PC is judged by its firewall rules instead:")
+            snap["sections"]["lan_devices"] = netscan.discover(
+                networks, snap["sections"]["network_interfaces"]["items"])
         snap_path = snapshot.save_snapshot(snap, snap_dir)
         print(f"Snapshot: {snap_path}")
     print(snapshot.summarize(snap))
@@ -80,6 +103,16 @@ def main(argv=None):
         else:
             changes = {"diff": None}
             print("\nNo earlier scan to compare with yet; the next scan will show what changed.")
+        disc = (snap["sections"].get("lan_devices") or {})
+        if disc.get("ok"):
+            dev_path = baseline.previous_discovery_path(snap_dir, snap_path, disc.get("scope"))
+            if dev_path:
+                old = snapshot.load_snapshot(dev_path)
+                new_devices = baseline.new_device_findings(snap, old, f"{Path(dev_path).name} ({old['collected_at']})")
+                findings = checks.sort_findings(findings + new_devices)
+                print(f"Devices compared with {Path(dev_path).name}: {len(new_devices)} new")
+            else:
+                print("First discovery of this network: the next --discover scan will flag new devices.")
 
     ai = None
     if args.explain or args.explain_dry_run:
@@ -94,9 +127,12 @@ def main(argv=None):
         if f["severity"] in ("high", "medium"):
             print(f"  [{f['severity'].upper()}] {report.clean(f['title'], 100)}")
     if snapshot.is_admin(snap) is False:
-        print("\nPartial scan: not running as admin, so Defender exclusions, BitLocker and most\n"
-              "listening programs couldn't be checked. For a full scan, open PowerShell as\n"
-              "Administrator and run:\n\n  " + admin_command(argv_used))
+        print("\nPartial scan: not running as admin, so Defender exclusions, BitLocker, the firewall\n"
+              "rules (which ports other devices can reach) and most listening programs couldn't be\n"
+              "checked. For a full scan, open PowerShell as Administrator and run these two lines:\n\n  " + admin_command(argv_used))
+    lan = scope.suggestion((snap["sections"].get("network_interfaces") or {}).get("items") or [])
+    if lan and "lan_devices" not in snap["sections"]:
+        print(f"\nTo also list the devices on your network (opt-in, needs nmap): python3 scan.py --discover {lan}")
     print(f"\nReport: {html_path}  (open in a browser)")
     print(f"        {path}")
     print("Snapshot and report hold real machine details. They stay local; don't commit or share them.")
@@ -114,7 +150,10 @@ def windows_admin():
 
 
 def admin_command(args):
-    """The exact line to paste into an Administrator PowerShell to repeat this scan with admin rights."""
+    """The two lines to paste into an Administrator PowerShell to repeat this scan with admin rights.
+
+    Two steps on purpose: the one-line `wsl -e bash -lc "..."` form printed nothing when tested
+    live, while typing `wsl` first and then the command works."""
     import shlex
     here = Path(__file__).resolve().parent
     keep, skip_next = [], False
@@ -127,7 +166,7 @@ def admin_command(args):
             continue
         keep.append(a)
     inner = f"cd {shlex.quote(str(here))} && {shlex.quote(sys.executable)} scan.py {' '.join(map(shlex.quote, keep))}"
-    return f'wsl -e bash -lc "{inner.strip()}"'
+    return f"wsl\n  {inner.strip()}"
 
 
 def prepare_explain(snap, findings, changes_label=None):

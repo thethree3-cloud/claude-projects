@@ -12,6 +12,8 @@ import hashlib
 import re
 from datetime import datetime
 
+import exposure
+
 SEVERITY_ORDER = {"high": 0, "medium": 1, "low": 2, "info": 3}
 
 # NIST SP 800-171 Rev. 2 requirement IDs. CIS Benchmark IDs are left out until
@@ -286,10 +288,50 @@ CATALOG = {
                "Encryption) > turn it on. Save the recovery key somewhere other than this computer.",
         "refs": ["NIST 800-171 3.13.16", "NIST 800-171 3.8.6"],
     },
+    "PORT-LAN-REACHABLE": {
+        "title": "Reachable from other devices on your network: {subject}",
+        "why": "This program accepts connections, and Windows Firewall lets other devices on the "
+               "same network reach it (the evidence names the rule or setting that allows it). At "
+               "home that means every phone, laptop, smart device and guest on your Wi-Fi; on "
+               "public Wi-Fi it means strangers. Worked out from the firewall rules, not by probing.",
+        "fix": "If no other device needs to connect to it, turn that feature or program off, or "
+               "disable the allow rule named in the evidence (Windows Defender Firewall > Advanced "
+               "settings > Inbound Rules). Never leave file sharing or remote login open on public Wi-Fi.",
+        "refs": ["NIST 800-171 3.13.1", "NIST 800-171 3.4.7"],
+    },
+    "NET-DEVICES-FOUND": {
+        "title": "Devices found on your network: {subject}",
+        "why": "Opt-in network discovery listed the devices that answered and the services they "
+               "offer. An unknown device could be a neighbor on your Wi-Fi or a forgotten gadget.",
+        "fix": "Match each address to a device you own (your router's app or admin page lists "
+               "connected devices by name). If one can't be explained, change the Wi-Fi password.",
+        "refs": ["NIST 800-171 3.4.1", "NIST 800-171 3.1.20"],
+    },
+    "NEW-DEVICE": {
+        "title": "New device on your network since the last discovery scan: {subject}",
+        "why": "This device didn't answer the last time the same network was scanned. New phones, "
+               "TVs and guests are the usual reason, but so is a gadget someone plugged in without "
+               "telling you. Phones change their hardware address now and then, which can make a "
+               "known phone look new.",
+        "fix": "Find the address in your router's app or admin page to see the device's name. If you "
+               "can't explain it, change the Wi-Fi password.",
+        "refs": ["NIST 800-171 3.4.1", "NIST 800-171 3.1.20"],
+    },
+    "NET-DEVICE-RISKY-SERVICE": {
+        "title": "A device on your network offers {subject}",
+        "why": "Another device on your network accepts connections on a service that is often weakly "
+               "protected. Old routers, cameras, printers and storage boxes are frequent targets, and "
+               "someone who gets onto your Wi-Fi tries these first.",
+        "fix": "Open that device's settings: turn the service off if you don't use it, change any "
+               "default password, and install firmware updates. Use SSH/SFTP or the vendor's app "
+               "instead of Telnet or FTP.",
+        "refs": ["NIST 800-171 3.4.7", "NIST 800-171 3.13.1"],
+    },
     "SCAN-NOT-ADMIN": {
         "title": "Partial scan: ran without admin rights",
         "why": "Windows only shows some things to administrators: Defender's exclusion list (a common "
-               "hiding place), BitLocker status, and the program behind most listening ports. Those "
+               "hiding place), BitLocker status, the program behind most listening ports, and the firewall "
+               "rules that say which ports other devices can reach. Those "
                "checks were skipped or limited, so a clean result here is incomplete.",
         "fix": "Open PowerShell as Administrator and run the scan from there (see the report's top note).",
         "refs": [],
@@ -749,6 +791,81 @@ def check_scan_context(snapshot):
     return []
 
 
+# --- Exposure to the local network (Slice 7) ----------------------------------------
+
+# Services worth more than a low note when other devices can reach them.
+LAN_RISKY_PORTS = {
+    21: ("FTP", "medium"), 22: ("SSH", "low"), 23: ("Telnet", "high"),
+    135: ("Windows RPC", "medium"), 139: ("NetBIOS file sharing", "medium"),
+    445: ("SMB file sharing", "medium"), 1433: ("SQL Server", "medium"), 2375: ("Docker API", "high"),
+    3306: ("MySQL", "medium"), 3389: ("Remote Desktop", "medium"), 5432: ("PostgreSQL", "medium"),
+    5900: ("VNC", "high"), 5901: ("VNC", "high"), 5985: ("WinRM", "medium"), 5986: ("WinRM", "medium"),
+    6379: ("Redis", "medium"), 9200: ("Elasticsearch", "medium"), 11211: ("Memcached", "medium"),
+    16992: ("Intel AMT remote management", "medium"), 16993: ("Intel AMT remote management", "medium"),
+    27017: ("MongoDB", "medium"),
+}
+# On other devices, file sharing and SSH are normal (NAS, Raspberry Pi, other PCs).
+_DEVICE_SEVERITY = {22: "low", 135: "low", 139: "low", 445: "low", 5900: "medium", 5901: "medium"}
+
+
+def _lower(severity):
+    return {"high": "medium", "medium": "low"}.get(severity, severity)
+
+
+def check_lan_exposure(snapshot):
+    """This PC's listening TCP ports that the firewall lets the local network reach."""
+    sec = snapshot["sections"].get("firewall_rules")
+    if not sec or not sec["ok"] or not _items(snapshot, "firewall") or not _items(snapshot, "network_interfaces"):
+        return []
+    rules, profiles = sec["items"], _items(snapshot, "firewall")
+    interfaces, pids = _items(snapshot, "network_interfaces"), sec.get("service_pids") or {}
+    out, seen = [], set()
+    for p in _items(snapshot, "listening_ports"):
+        if p["proto"] != "tcp" or _is_loopback(p["address"]) or (p["port"], p["pid"]) in seen:
+            continue
+        seen.add((p["port"], p["pid"]))  # 0.0.0.0 and :: are the same listener for this question
+        v = exposure.assess(p, rules, profiles, interfaces, pids)
+        label = f"tcp/{p['port']} ({p.get('process') or 'unknown process'})"
+        # Blocked ports aren't reported: a healthy machine should produce no findings.
+        if v["verdict"] == "reachable":
+            name, sev = LAN_RISKY_PORTS.get(p["port"], (None, "low"))
+            if p["port"] in ATTACK_TOOL_PORTS:
+                # A known backdoor port that other devices can reach is worse than one
+                # that only listens (PORT-ATTACK-TOOL, medium), never milder.
+                name, sev = "known backdoor port", "high"
+            if v["from"] == "some":
+                sev = _lower(sev)  # only listed addresses can connect
+            subject = f"{name}, {label}" if name else label
+            out.append(_finding("PORT-LAN-REACHABLE", "listening_ports", subject,
+                                {**p, "firewall": v}, sev))
+    return out
+
+
+def check_lan_devices(snapshot):
+    """Opt-in --discover results: an inventory, plus risky services on other devices."""
+    sec = snapshot["sections"].get("lan_devices")
+    if not sec or not sec["ok"]:
+        return []
+    devices = sec["items"]
+    out = [_finding("NET-DEVICES-FOUND", "lan_devices",
+                    f"{', '.join(sec.get('scope') or [])}: {len(devices)} device(s)",
+                    {"scope": sec.get("scope"), "this_pc_skipped": sec.get("skipped_self") or [],
+                     "devices": [{"address": d["address"], "hostname": d.get("hostname"),
+                                  "open_ports": [f"{o['port']}/{o.get('service') or '?'}" for o in d["open_ports"]]}
+                                 for d in devices]},
+                    "info")]
+    for d in devices:
+        who = d["address"] + (f" ({d['hostname']})" if d.get("hostname") else "")
+        for o in d["open_ports"]:
+            if o["port"] not in LAN_RISKY_PORTS:
+                continue
+            name, sev = LAN_RISKY_PORTS[o["port"]]
+            sev = _DEVICE_SEVERITY.get(o["port"], sev)
+            out.append(_finding("NET-DEVICE-RISKY-SERVICE", "lan_devices", f"{name} (tcp/{o['port']}) on {who}",
+                                {"device": who, **o}, sev))
+    return out
+
+
 # --- Dates --------------------------------------------------------------------------
 
 def _collected_at(snapshot):
@@ -778,6 +895,7 @@ ALL_CHECKS = [
     check_unquoted_service_paths,
     check_remote_access_tools, check_ports, check_defender, check_firewall,
     check_patching, check_accounts, check_rdp, check_bitlocker, check_scan_context,
+    check_lan_exposure, check_lan_devices,
 ]
 
 

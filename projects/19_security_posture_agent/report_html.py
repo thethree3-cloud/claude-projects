@@ -124,6 +124,25 @@ def _changes(changes):
     return "".join(out) + "</section>"
 
 
+def _devices(snapshot, findings):
+    """Table of devices from opt-in --discover; empty when discovery didn't run."""
+    sec = snapshot["sections"].get("lan_devices")
+    if not sec or not sec["ok"]:
+        return ""
+    new = {f["evidence"].get("address") for f in findings if f["check"] == "NEW-DEVICE"}
+    rows = []
+    for d in sorted(sec["items"], key=lambda d: tuple(int(x) for x in d["address"].split("."))):
+        ports = ", ".join(f"{o['port']}/{o.get('service') or '?'}"
+                          + (f" ({o['product']})" if o.get("product") else "") for o in d["open_ports"])
+        tag = ' <span class="chip sev-low">new</span>' if d["address"] in new else ""
+        cell = esc(ports) if ports else '<span class="muted">none of the top 100</span>'
+        rows.append(f"<tr><td>{esc(d['address'])}{tag}</td><td>{esc(d.get('hostname') or '')}</td>"
+                    f"<td>{cell}</td></tr>")
+    scope = ", ".join(sec.get("scope") or [])
+    return (f"<section><h2>Devices on your network <small>{esc(scope)} · {len(sec['items'])} found</small></h2>"
+            "<table><tr><th>Address</th><th>Name</th><th>Open ports</th></tr>" + "".join(rows) + "</table></section>")
+
+
 def render(snapshot, findings, changes=None, ai=None):
     nonce = secrets.token_urlsafe(16)
     host = ((snapshot["sections"].get("host") or {}).get("items") or [{}])[0]
@@ -163,6 +182,7 @@ and each one shows the exact evidence it's based on.</p>
 {_ai(ai, numbers) if ai is not None else ""}
 <section><h2>Findings</h2><div id="findings">{body}</div></section>
 {_changes(changes)}
+{_devices(snapshot, findings)}
 {gaps}
 <section><h2>What was checked</h2><table><tr><th>Area</th><th>Items read</th></tr>{coverage}</table></section>
 <footer class="muted small">Holds real machine details. Keep it local; don't share it.</footer>

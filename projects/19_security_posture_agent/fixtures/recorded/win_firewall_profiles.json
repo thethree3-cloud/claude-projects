@@ -1,14 +1,20 @@
 [
  {
   "Name": "Domain",
-  "Enabled": "True"
+  "Enabled": "True",
+  "DefaultInboundAction": "Block",
+  "AllowInboundRules": "True"
  },
  {
   "Name": "Private",
-  "Enabled": "True"
+  "Enabled": "True",
+  "DefaultInboundAction": "Block",
+  "AllowInboundRules": "True"
  },
  {
   "Name": "Public",
-  "Enabled": "False"
+  "Enabled": "False",
+  "DefaultInboundAction": "Block",
+  "AllowInboundRules": "True"
  }
 ]

@@ -1,0 +1,5 @@
+[
+ {"InterfaceAlias": "vEthernet (WSL (Hyper-V firewall))", "IPAddress": "172.30.16.1", "PrefixLength": 20, "Category": null, "Gateway": null},
+ {"InterfaceAlias": "Wi-Fi", "IPAddress": "192.168.50.23", "PrefixLength": 24, "Category": "Public", "Gateway": "192.168.50.1"},
+ {"InterfaceAlias": "Loopback Pseudo-Interface 1", "IPAddress": "127.0.0.1", "PrefixLength": 8, "Category": null, "Gateway": null}
+]

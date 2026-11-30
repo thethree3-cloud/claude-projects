@@ -101,10 +101,60 @@ _WINDOWS_SCRIPTS = {
         "ExclusionPath=@($p.ExclusionPath); ExclusionProcess=@($p.ExclusionProcess); "
         "ExclusionExtension=@($p.ExclusionExtension)})"
     ),
+    # ActiveStore = the policy actually in force (local rules + Group Policy).
     "win_firewall_profiles": (
-        "$f = Get-NetFirewallProfile | ForEach-Object { "
-        "[pscustomobject]@{Name=$_.Name; Enabled=[string]$_.Enabled} }; "
+        "$f = Get-NetFirewallProfile -PolicyStore ActiveStore | ForEach-Object { "
+        "[pscustomobject]@{Name=$_.Name; Enabled=[string]$_.Enabled; "
+        "DefaultInboundAction=[string]$_.DefaultInboundAction; "
+        "AllowInboundRules=[string]$_.AllowInboundRules} }; "
         "ConvertTo-Json -Compress -InputObject @($f)"
+    ),
+    # --- Network exposure (Slice 7) ---
+    # IPv4 addresses with the network type Windows gave each connection
+    # (Public / Private / DomainAuthenticated) and its default gateway.
+    "win_network_interfaces": (
+        "$cat = @{}; Get-NetConnectionProfile | ForEach-Object { "
+        "$cat[[string]$_.InterfaceIndex] = [string]$_.NetworkCategory }; "
+        "$gw = @{}; Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | "
+        "ForEach-Object { $gw[[string]$_.InterfaceIndex] = $_.NextHop }; "
+        "$a = Get-NetIPAddress -AddressFamily IPv4 | ForEach-Object { [pscustomobject]@{"
+        "InterfaceAlias=$_.InterfaceAlias; IPAddress=$_.IPAddress; PrefixLength=[int]$_.PrefixLength; "
+        "Category=$cat[[string]$_.InterfaceIndex]; Gateway=$gw[[string]$_.InterfaceIndex]} }; "
+        "ConvertTo-Json -Compress -InputObject @($a)"
+    ),
+    # Enabled inbound rules in force. The port and address filters need admin:
+    # without it Windows answers "Access denied" and the whole section is skipped.
+    "win_firewall_rules": (
+        "$r = Get-NetFirewallRule -PolicyStore ActiveStore -Direction Inbound -Enabled True; "
+        "$pf = @{}; Get-NetFirewallPortFilter -PolicyStore ActiveStore -All | "
+        "ForEach-Object { $pf[$_.InstanceID] = $_ }; "
+        "$af = @{}; Get-NetFirewallApplicationFilter -PolicyStore ActiveStore -All | "
+        "ForEach-Object { $af[$_.InstanceID] = $_ }; "
+        "$sf = @{}; Get-NetFirewallServiceFilter -PolicyStore ActiveStore -All | "
+        "ForEach-Object { $sf[$_.InstanceID] = $_ }; "
+        "$ad = @{}; Get-NetFirewallAddressFilter -PolicyStore ActiveStore -All | "
+        "ForEach-Object { $ad[$_.InstanceID] = $_ }; "
+        "$out = foreach ($x in $r) { $id = $x.InstanceID; [pscustomobject]@{"
+        "Name=$x.Name; DisplayName=$x.DisplayName; Action=[string]$x.Action; Profile=[string]$x.Profile; "
+        "Protocol=[string]$pf[$id].Protocol; LocalPort=@($pf[$id].LocalPort); "
+        "Program=$af[$id].Program; Package=$af[$id].Package; Service=$sf[$id].Service; Owner=$x.Owner; "
+        "RemoteAddress=@($ad[$id].RemoteAddress)} }; "
+        "ConvertTo-Json -Compress -Depth 3 -InputObject @($out)"
+    ),
+    # Which process each running service lives in, so a firewall rule limited to
+    # one service only counts for the port that service actually opened.
+    "win_service_pids": (
+        "$s = Get-CimInstance Win32_Service -Filter \"State='Running'\" | Select-Object Name, ProcessId; "
+        "ConvertTo-Json -Compress -InputObject @($s)"
+    ),
+    # Windows' own neighbor (ARP) cache: devices this PC has talked to recently.
+    # Reading it sends nothing on the network. Used only by opt-in --discover.
+    "win_net_neighbors": (
+        "$n = Get-NetNeighbor -AddressFamily IPv4 | "
+        "Where-Object { $_.State -ne 'Unreachable' -and $_.State -ne 'Incomplete' } | "
+        "ForEach-Object { [pscustomobject]@{IPAddress=$_.IPAddress; "
+        "LinkLayerAddress=$_.LinkLayerAddress; State=[string]$_.State; InterfaceAlias=$_.InterfaceAlias} }; "
+        "ConvertTo-Json -Compress -InputObject @($n)"
     ),
     "win_hotfixes": (
         "$h = Get-HotFix | ForEach-Object { [pscustomobject]@{"

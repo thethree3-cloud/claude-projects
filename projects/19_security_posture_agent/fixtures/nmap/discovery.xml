@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE nmaprun>
+<?xml-stylesheet href="file:///usr/bin/../share/nmap/nmap.xsl" type="text/xsl"?>
+<!-- Fictional output shaped like nmap 7.94 -sn -oX -. -->
+<nmaprun scanner="nmap" args="nmap -sn -n -oX - 192.168.50.0/24" start="1764072000" version="7.94" xmloutputversion="1.05">
+<host><status state="up" reason="syn-ack" reason_ttl="0"/><address addr="192.168.50.1" addrtype="ipv4"/><hostnames></hostnames><times srtt="2000" rttvar="1000" to="100000"/></host>
+<host><status state="up" reason="conn-refused" reason_ttl="0"/><address addr="192.168.50.23" addrtype="ipv4"/><hostnames></hostnames></host>
+<host><status state="up" reason="syn-ack" reason_ttl="0"/><address addr="192.168.50.31" addrtype="ipv4"/><hostnames></hostnames></host>
+<host><status state="up" reason="syn-ack" reason_ttl="0"/><address addr="192.168.50.77" addrtype="ipv4"/><hostnames></hostnames></host>
+<runstats><finished time="1764072030" elapsed="30.1" exit="success"/><hosts up="4" down="252" total="256"/></runstats>
+</nmaprun>

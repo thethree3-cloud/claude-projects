@@ -1,0 +1,6 @@
+[
+ {"Name": "RemoteDesktop-UserMode-In-TCP", "DisplayName": "Remote Desktop - User Mode (TCP-In)", "Action": "Allow", "Profile": "Any", "Protocol": "TCP", "LocalPort": "3389", "Program": "%SystemRoot%\\system32\\svchost.exe", "Service": "termservice", "RemoteAddress": "Any"},
+ {"Name": "FPS-SMB-In-TCP", "DisplayName": "File and Printer Sharing (SMB-In)", "Action": "Allow", "Profile": "Private", "Protocol": "TCP", "LocalPort": "445", "Program": "System", "Service": "Any", "RemoteAddress": "LocalSubnet"},
+ {"Name": "{8C1D2E3F-0000-4000-8000-000000004444}", "DisplayName": "updater", "Action": "Allow", "Profile": "Private, Public", "Protocol": "TCP", "LocalPort": "Any", "Program": "C:\\Users\\testuser\\AppData\\Roaming\\updater\\updater.exe", "Service": "Any", "RemoteAddress": "Any"},
+ {"Name": "CoreNet-DHCP-In", "DisplayName": "Core Networking - Dynamic Host Configuration Protocol (DHCP-In)", "Action": "Allow", "Profile": "Any", "Protocol": "UDP", "LocalPort": "68", "Program": "%SystemRoot%\\system32\\svchost.exe", "Service": "dhcp", "RemoteAddress": "Any"}
+]

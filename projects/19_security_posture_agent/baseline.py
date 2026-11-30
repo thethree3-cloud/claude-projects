@@ -86,7 +86,8 @@ def _diff_keyed(old, new, change_fields):
 # What an admin scan can see that a normal one can't. Comparing a normal scan
 # with an admin one would report everything newly visible as "new".
 _ADMIN_SENSITIVE = {"run_keys", "startup_items", "auto_services", "wmi_subscriptions",
-                    "scheduled_tasks", "listening_ports", "defender", "bitlocker"}
+                    "scheduled_tasks", "listening_ports", "defender", "bitlocker",
+                    "firewall_rules"}
 
 
 def diff(old, new):
@@ -251,6 +252,57 @@ def _weakened_settings(settings, evidence_base):
             weakened("Remote Desktop", "off", "on", "medium")
         if old.get("nla_required") is True and new.get("nla_required") is False:
             weakened("Remote Desktop Network Level Authentication", "required", "not required")
+    return out
+
+
+# --- New devices on the network (opt-in --discover) ------------------------------------
+
+
+def _discovery(snap):
+    sec = snap["sections"].get("lan_devices")
+    return sec if sec and sec.get("ok") else None
+
+
+def previous_discovery_path(directory, current_path, scope):
+    """The newest earlier snapshot that ran --discover on the same scope, or None.
+
+    Discovery is opt-in, so the scan just before this one often has no device list.
+    Comparing against a different scope would call every device outside the old one "new"."""
+    current = Path(current_path).name
+    older = [p for p in sorted(glob.glob(str(Path(directory) / "snapshot_*.json")))
+             if Path(p).name < current]
+    for p in reversed(older):
+        try:
+            sec = _discovery(snapshot_mod.load_snapshot(p))
+        except (OSError, ValueError, KeyError):
+            continue
+        if sec and sorted(sec.get("scope") or []) == sorted(scope or []):
+            return p
+    return None
+
+
+def new_device_findings(new_snapshot, old_snapshot, label):
+    """NEW-DEVICE for each device not seen in the older discovery of the same scope."""
+    new_sec, old_sec = _discovery(new_snapshot), _discovery(old_snapshot)
+    if not new_sec or not old_sec or sorted(new_sec.get("scope") or []) != sorted(old_sec.get("scope") or []):
+        return []
+    old_macs = {(d.get("mac") or "").upper() for d in old_sec["items"]} - {""}
+    old_by_ip = {d["address"]: (d.get("mac") or "").upper() for d in old_sec["items"]}
+    out = []
+    for d in new_sec["items"]:
+        mac, ip = (d.get("mac") or "").upper(), d["address"]
+        if mac and mac in old_macs:
+            continue  # same hardware, maybe a new IP
+        if ip in old_by_ip and not (mac and old_by_ip[ip]):
+            # One scan has no hardware address for it (Windows hadn't talked to the
+            # device recently, seen live 2026-11-30), so the IP is all there is to go on.
+            continue
+        who = d["address"] + (f" ({d['hostname']})" if d.get("hostname") else "")
+        ports = [f"{o['port']}/{o.get('service') or '?'}" for o in d.get("open_ports") or []]
+        out.append(checks._finding("NEW-DEVICE", "lan_devices", who,
+                                   {"compared_with": label, "address": d["address"],
+                                    "hostname": d.get("hostname"), "open_ports": ports},
+                                   "low" if ports else "info"))
     return out
 
 

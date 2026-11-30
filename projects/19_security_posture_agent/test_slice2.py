@@ -68,8 +68,18 @@ CLEAN = {
                                          "RealTimeProtectionEnabled": True, "IsTamperProtected": True,
                                          "SignatureAgeDays": 0, "ExclusionPath": [], "ExclusionProcess": [],
                                          "ExclusionExtension": []}]),
-    "win_firewall_profiles": ok("win_firewall_profiles", [{"Name": n, "Enabled": "True"}
-                                                          for n in ("Domain", "Private", "Public")]),
+    "win_firewall_profiles": ok("win_firewall_profiles", [
+        {"Name": n, "Enabled": "True", "DefaultInboundAction": "NotConfigured", "AllowInboundRules": "NotConfigured"}
+        for n in ("Domain", "Private", "Public")]),
+    # Home Wi-Fi marked Private; only Windows' standard DHCP rule. RPC 135 stays blocked.
+    "win_network_interfaces": ok("win_network_interfaces", [
+        {"InterfaceAlias": "Wi-Fi", "IPAddress": "192.168.1.20", "PrefixLength": 24,
+         "Category": "Private", "Gateway": "192.168.1.1"}]),
+    "win_firewall_rules": ok("win_firewall_rules", [
+        {"Name": "CoreNet-DHCP-In", "DisplayName": "Core Networking - DHCP (DHCP-In)", "Action": "Allow",
+         "Profile": "Any", "Protocol": "UDP", "LocalPort": "68",
+         "Program": "%SystemRoot%\\system32\\svchost.exe", "Service": "dhcp", "RemoteAddress": "Any"}]),
+    "win_service_pids": ok("win_service_pids", [{"Name": "RpcSs", "ProcessId": 10}]),
     "win_hotfixes": ok("win_hotfixes", [{"HotFixID": "KB1", "Description": "Security Update",
                                          "InstalledOn": "2026-11-12"}]),
     "win_local_admins": ok("win_local_admins", [{"Name": "CLEANBOX\\Administrator", "ObjectClass": "User",
@@ -120,6 +130,11 @@ class PlantedRecallTests(unittest.TestCase):
         ("RDP-NLA-OFF", "", "high"),
         ("SCAN-NOT-ADMIN", "", "info"),
         ("BITLOCKER-OFF", "C:", "medium"),
+        # Slice 7: the Public profile is off and the Wi-Fi is Public, so every port
+        # listening on all interfaces is reachable from the network.
+        ("PORT-LAN-REACHABLE", "3389", "medium"),
+        ("PORT-LAN-REACHABLE", "135", "medium"),
+        ("PORT-LAN-REACHABLE", "4444", "high"),
     ]
 
     @classmethod
