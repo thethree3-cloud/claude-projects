@@ -1,0 +1,31 @@
+name: Project 20 CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "projects/20_ai_pilot_scorecard/**"
+      - ".github/workflows/project-20-ci.yml"
+  pull_request:
+    paths:
+      - "projects/20_ai_pilot_scorecard/**"
+      - ".github/workflows/project-20-ci.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Slice 1 is standard library only: no dependencies, no API key, nothing billed.
+      - name: Run tests
+        working-directory: projects/20_ai_pilot_scorecard
+        run: python -m unittest discover -p "test_slice*.py" -v
+
+      - name: Build the demo
+        working-directory: projects/20_ai_pilot_scorecard
+        run: python cli.py demo --out "$RUNNER_TEMP/demo.db" && python cli.py --db "$RUNNER_TEMP/demo.db" portfolio
