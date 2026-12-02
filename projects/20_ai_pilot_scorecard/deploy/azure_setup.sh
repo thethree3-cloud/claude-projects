@@ -10,6 +10,7 @@
 #   - a Container Apps environment with no log workspace (nothing to pay for logs)
 #   - the container app: public HTTPS, scales to zero when idle, at most 1 replica
 #   - an app registration that trusts ONLY GitHub Actions runs on this repo's main branch
+#     (both of GitHub's subject formats: name-based and id-based)
 #     (OIDC federated credential: no password or secret anywhere), with Contributor on
 #     this resource group only
 #   - GitHub repository variables (ids, not secrets) so the deploy workflow can roll out
@@ -68,14 +69,24 @@ if [ -z "$APP_ID" ]; then
   APP_ID=$("$AZ" ad app create --display-name "$SP_NAME" --query appId -o tsv)
 fi
 "$AZ" ad sp show --id "$APP_ID" --output none 2>/dev/null || "$AZ" ad sp create --id "$APP_ID" --output none
-if ! "$AZ" ad app federated-credential list --id "$APP_ID" --query "[?name=='github-main']" -o tsv | grep -q .; then
-  "$AZ" ad app federated-credential create --id "$APP_ID" --parameters "{
-    \"name\": \"github-main\",
-    \"issuer\": \"https://token.actions.githubusercontent.com\",
-    \"subject\": \"repo:$REPO:ref:refs/heads/main\",
-    \"audiences\": [\"api://AzureADTokenExchange\"]
-  }" --output none
-fi
+# GitHub presents one of two subject formats: the name-based one, or (the newer default)
+# one with the owner's and repo's numeric ids, so a renamed or re-created repo can't
+# inherit the trust. The first live deploy failed on exactly this (AADSTS700213), so
+# both are registered, each limited to this repo's main branch.
+IDS=$(gh api "repos/$REPO" --jq '"\(.owner.id) \(.id)"')
+OWNER_ID=${IDS% *}; REPO_ID=${IDS#* }
+SUBJECT_IDS="repo:${REPO%%/*}@$OWNER_ID/${REPO##*/}@$REPO_ID:ref:refs/heads/main"
+for pair in "github-main|repo:$REPO:ref:refs/heads/main" "github-main-ids|$SUBJECT_IDS"; do
+  name=${pair%%|*}; subject=${pair#*|}
+  if ! "$AZ" ad app federated-credential list --id "$APP_ID" --query "[?name=='$name']" -o tsv | grep -q .; then
+    "$AZ" ad app federated-credential create --id "$APP_ID" --parameters "{
+      \"name\": \"$name\",
+      \"issuer\": \"https://token.actions.githubusercontent.com\",
+      \"subject\": \"$subject\",
+      \"audiences\": [\"api://AzureADTokenExchange\"]
+    }" --output none
+  fi
+done
 "$AZ" role assignment create --assignee "$APP_ID" --role Contributor \
   --scope "/subscriptions/$SUB_ID/resourceGroups/$RG" --only-show-errors --output none 2>/dev/null || true
 
