@@ -1,0 +1,114 @@
+name: Deploy a container app (reusable)
+
+# The deploy kit (deploy/README.md). A project's own workflow calls this with its
+# folder, image and app names; this does the rest:
+#   test -> build the image locally -> image gate (deploy/check_image.sh)
+#   -> push to GitHub Container Registry -> roll out to Azure Container Apps (OIDC)
+#   -> health-check the public URL
+# An image that fails the gate is never pushed, so it can't reach the registry or Azure.
+# The Azure step is skipped until the shared Azure setup exists (vars.AZURE_CLIENT_ID).
+
+on:
+  workflow_call:
+    inputs:
+      project_dir:
+        description: Project folder, e.g. projects/20_ai_pilot_scorecard
+        required: true
+        type: string
+      image:
+        description: Image name under ghcr.io/thethree3-cloud/
+        required: true
+        type: string
+      container_app:
+        description: Azure Container App name
+        required: true
+        type: string
+      test_command:
+        description: Runs in project_dir after installing requirements
+        required: true
+        type: string
+      requirements:
+        description: Pip requirements file for the tests, relative to project_dir
+        required: false
+        type: string
+        default: requirements.txt
+      demo_env:
+        description: Environment variable that must be set to 1 in the image (its demo mode)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ inputs.project_dir }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r "${{ inputs.requirements }}"
+      - run: ${{ inputs.test_command }}
+
+  image:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/thethree3-cloud/${{ inputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build (not pushed yet)
+        run: docker build -t "$IMAGE:${{ github.sha }}" "${{ inputs.project_dir }}"
+      - name: Image gate
+        run: bash deploy/check_image.sh "$IMAGE:${{ github.sha }}" "${{ inputs.demo_env }}"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push
+        run: |
+          docker tag "$IMAGE:${{ github.sha }}" "$IMAGE:latest"
+          docker push "$IMAGE:${{ github.sha }}"
+          docker push "$IMAGE:latest"
+
+  deploy:
+    needs: image
+    if: ${{ vars.AZURE_CLIENT_ID != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      IMAGE: ghcr.io/thethree3-cloud/${{ inputs.image }}
+      APP: ${{ inputs.container_app }}
+      RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+    steps:
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Roll out the new image
+        run: |
+          az extension add --name containerapp --upgrade --only-show-errors
+          az containerapp update --name "$APP" --resource-group "$RG" \
+            --image "$IMAGE:${{ github.sha }}" --only-show-errors --output none
+      - name: Smoke test the public URL
+        run: |
+          fqdn=$(az containerapp show --name "$APP" --resource-group "$RG" \
+            --query properties.configuration.ingress.fqdn -o tsv)
+          echo "URL: https://$fqdn"
+          for i in $(seq 1 30); do
+            if curl -fsS -m 10 "https://$fqdn/_stcore/health" | grep -q ok; then echo "healthy"; exit 0; fi
+            sleep 10   # scale-to-zero: the first request wakes the app
+          done
+          echo "the app did not answer its health check" >&2
+          exit 1
