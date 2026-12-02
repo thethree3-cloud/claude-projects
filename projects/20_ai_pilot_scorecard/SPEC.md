@@ -3,7 +3,25 @@
 **Status:** Slices 1–2 built 2026-11-30. Slice 1 (core, no AI): SQLite schema, enforced
 lifecycle, math, decision rules, CLI with CSV import, fictional demo, CI (PR #17).
 Slice 2: `report.py` HTML pilot report + portfolio page, `cli.py report` (PR #18).
-Slice 3: `coach.py` intake coach + plan check, `validate.py`, `cli.py coach` / `check`. 73 tests, live-checked.
+Slice 3: `coach.py` intake coach + plan check, `validate.py`, `cli.py coach` / `check`, live-checked (PR #19).
+Slice 4: Streamlit app (`streamlit_app.py`, `app_pages/`, `app_state.py`), 81 tests.
+
+- **Slice 4 notes.** The app is a thin layer: every button calls a `lifecycle.py`
+  step, every number comes from `scorecard.build()`, and every Claude answer goes
+  through `validate.py`. The pilot page shows only the step the stage allows. Found
+  while building:
+  - Keying both pages' pilot pickers `pilot_id` lost the choice on a page switch,
+    because Streamlit drops a widget's state when its page isn't shown. The choice
+    now lives in plain session state, and each page's picker is synced to it.
+  - AppTest doesn't follow an in-script `st.switch_page` on later reruns. The real
+    app does: checked over the agent API, where it stayed on the opened pilot. The
+    test follows the switch explicitly.
+  - A settings test that proved nothing (its pilot had too few samples) was
+    rewritten so the target change flips a real recommendation.
+  - Streamlit is pinned at 1.67.0 in this project's `requirements.txt`; the root
+    file pins 1.60.0 for other projects.
+  - Checked in the running app over the agent API: no console warnings. Screenshots
+    are of the fictional demo, taken with headless Edge.
 
 - **Slice 3 notes.** Claude's only jobs are drafting and reviewing. Code runs the checks
   with a certain answer first (`code_checks`), asks about every required gap Claude
