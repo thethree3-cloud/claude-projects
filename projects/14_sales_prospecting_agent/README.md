@@ -775,6 +775,14 @@ made, and what that cost: [demo/BUILD.md](demo/BUILD.md).
 PROSPECTING_DEMO=1 streamlit run streamlit_app.py
 ```
 
+Or as the container the demo deploys (only the dashboard and the demo files
+go in; see `.dockerignore`):
+
+```bash
+docker build -t sales-prospecting-demo .
+docker run --rm -p 8514:8501 sales-prospecting-demo
+```
+
 `test_streamlit_app.py` covers it with AppTest: the banner, the 25 demo
 leads and band totals, the downloads, filters, opening a lead (its source
 page, or the "verify manually" warning for a web-searched one), and a

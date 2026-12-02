@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 64" role="img" aria-label="Brightline Sensor Co.">
+  <!-- Fictional company. Brightline brand: Gold #FBBF24, Signal cyan #22D3EE, Night navy #0B1530 -->
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#0F1D3D" stroke="#22D3EE" stroke-opacity="0.45" stroke-width="2"/>
+  <path d="M9 36 L19 36 L23 24 L29 46 L35 18 L40 40 L44 32 L55 32" fill="none" stroke="#FBBF24"
+        stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="55" cy="32" r="4.5" fill="#22D3EE"/>
+  <text x="76" y="34" font-family="Space Grotesk, Inter, Segoe UI, Arial, sans-serif" font-size="27"
+        font-weight="700" letter-spacing="1.5" fill="#F8FAFC">BRIGHT<tspan fill="#FBBF24">LINE</tspan></text>
+  <text x="77" y="54" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="600"
+        letter-spacing="4.2" fill="#22D3EE">SENSOR CO.</text>
+</svg>

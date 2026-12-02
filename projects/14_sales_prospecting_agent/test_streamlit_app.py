@@ -44,6 +44,12 @@ class DemoMode(unittest.TestCase):
     def test_loads_without_error(self):
         self.assertFalse(self.at.exception)
 
+    def test_fictional_client_brand_on_top(self):
+        self.assertEqual([e.type for e in self.at.main if e.type != "main"][:2], ["image", "title"])
+        self.assertEqual(self.at.title[0].value, "Trade-show lead triage")
+        for name in ("brightline_logo.svg", "brightline_mark.svg"):
+            self.assertIn("Fictional company", (Path(APP).parent / "demo" / "brand" / name).read_text())
+
     def test_banner_says_fictional_and_links_the_readme(self):
         banner = self.at.info[0].value
         self.assertIn("Fictional trade show", banner)
@@ -58,9 +64,12 @@ class DemoMode(unittest.TestCase):
         self.assertFalse(self.at.selectbox)   # no file picker: only the demo file exists here
 
     def test_band_totals_match_the_build_note(self):
+        # Labels are colored, e.g. ":green[High fit]".
         counts = {m.label: m.value for m in self.at.metric}
-        self.assertEqual((counts["High"], counts["Medium"], counts["Low"], counts["Unknown"]),
-                         ("7", "4", "10", "4"))
+        self.assertEqual(counts["Total leads"], "25")
+        self.assertEqual([counts[f":{c}[{b} fit]"] for b, c in
+                          (("High", "green"), ("Medium", "orange"), ("Low", "gray"), ("Unknown", "blue"))],
+                         ["7", "4", "10", "4"])
 
     def test_the_fictional_pdfs_are_downloadable(self):
         buttons = self.at.get("download_button")
@@ -89,9 +98,9 @@ class DemoMode(unittest.TestCase):
         at = self.open_lead(0)
         self.assertFalse(at.exception)
         text = [m.value for m in at.markdown]
-        source = text[text.index("**Source**") + 1]
+        source = text[next(i for i, t in enumerate(text) if t.endswith("Source**")) + 1]
         self.assertRegex(source, r"^sample_exhibitor_profiles\.pdf page \d+$")
-        self.assertIn("**Salesperson**", text)
+        self.assertIn("**:material/person: Salesperson**", text)
         self.assertFalse(at.warning)   # PDF-grounded: no "verify manually" warning
 
     def test_opening_a_web_searched_lead_warns_it_is_weaker(self):
@@ -127,6 +136,8 @@ class LocalModeStillReadsData(unittest.TestCase):
                 env.stop()
             self.assertFalse(at.exception)
             self.assertFalse(at.info)   # no demo banner
+            self.assertNotIn("image", [e.type for e in at.main])   # no fictional brand either
+            self.assertEqual(at.title[0].value, "Sales prospecting dashboard")
             self.assertEqual(list(at.dataframe[0].value["company_name"]), [DECOY])
 
     def test_local_mode_with_no_files_explains_what_to_run(self):
