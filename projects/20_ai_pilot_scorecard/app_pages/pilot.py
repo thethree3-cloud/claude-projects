@@ -87,8 +87,12 @@ if status in writeup.ELIGIBLE:
             st.caption(f"Written by Claude ({saved['model']}), checked by code: every number is from the results "
                        "and the outcome matches the decision."
                        + (f" The checker removed {len(saved['removed'])} item(s)." if saved["removed"] else ""))
-    if st.button("Write a new summary" if saved else "Write a summary with Claude", icon=":material/summarize:",
-                 key=f"writeup_{pid}", help="One paid Claude call (a few cents). Saved only if it passes the checks."):
+    if s.demo_mode():
+        st.button("Write a summary with Claude", icon=":material/summarize:", key=f"writeup_{pid}", disabled=True,
+                  help="Turned off in the public demo.")
+        st.caption(s.CLAUDE_OFF)
+    elif st.button("Write a new summary" if saved else "Write a summary with Claude", icon=":material/summarize:",
+                   key=f"writeup_{pid}", help="One paid Claude call (a few cents). Saved only if it passes the checks."):
         try:
             result = writeup.write_up(c, pid)
         except (coach.CoachError, ValueError) as e:
@@ -145,8 +149,12 @@ def plan_check_panel():
     if not coach.code_checks(record):
         st.markdown(":green-badge[ok] Code found nothing missing.")
     key = f"check_{pid}"
-    if st.button("Ask Claude to review the plan", icon=":material/rate_review:", key=f"check_go_{pid}",
-                 help="One paid Claude call (a few cents). Code checks above are free."):
+    if s.demo_mode():
+        st.button("Ask Claude to review the plan", icon=":material/rate_review:", key=f"check_go_{pid}",
+                  disabled=True, help="Turned off in the public demo.")
+        st.caption(s.CLAUDE_OFF)
+    elif st.button("Ask Claude to review the plan", icon=":material/rate_review:", key=f"check_go_{pid}",
+                   help="One paid Claude call (a few cents). Code checks above are free."):
         try:
             st.session_state[key] = coach.check_plan(c, pid)
         except (coach.CoachError, ValueError) as e:

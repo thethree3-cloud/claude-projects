@@ -9,7 +9,7 @@ handed off with a checklist.
 to help people write up ideas and summarize results. Claude will never supply a
 number or make a decision.
 
-Status: **Slices 1–6 of 7**: the core, HTML reports, Claude's intake coach and plan check, a Streamlit app, an eval, and the results write-up and handoff package. See [SPEC.md](SPEC.md) for the
+Status: **all 7 slices built**: the core, HTML reports, Claude's intake coach and plan check, a Streamlit app, an eval, the results write-up and handoff package, and a deploy pipeline to Azure (going live once the Azure account is set up: [deploy/DEPLOY.md](deploy/DEPLOY.md)). See [SPEC.md](SPEC.md) for the
 whole plan.
 
 ## The app (Slice 4)
@@ -145,6 +145,25 @@ python cli.py --db data/demo.db handoff-doc 2      # the handoff one-pager (code
   checklist, and **what to keep watching**, with the guardrail level that should
   trigger a review, worked out from the baseline. It downloads as Markdown from the app.
 
+## Public demo (Slice 7)
+
+`Dockerfile` builds a public demo image:
+- fictional data only, and **each visitor gets a private copy** that disappears when
+  they leave
+- **the Claude features are off**: there's no API key in the cloud, so the "New idea"
+  page shows a real recorded draft from the eval instead
+- runs as a non-root user, with no secrets
+
+```bash
+docker build -t ai-pilot-scorecard . && docker run --rm -p 8520:8501 ai-pilot-scorecard   # http://localhost:8520
+```
+
+`.github/workflows/project-20-deploy.yml` deploys it on every merge to `main`: tests,
+then an image push to GitHub Container Registry, then a rollout to Azure Container Apps
+with a health check on the public URL. Azure sign-in is OIDC, so nothing secret is
+stored. The app scales to zero and has no log workspace, to stay inside Azure's free
+grant. One-time setup: [deploy/DEPLOY.md](deploy/DEPLOY.md).
+
 ## What it enforces
 
 - **The baseline comes first.** Metrics are fixed and "before" numbers are taken
@@ -189,7 +208,7 @@ used.
 python -m unittest discover -p "test_slice*.py"
 ```
 
-117 tests:
+124 tests:
 - **Slice 1:** hand-worked math, every rule boundary (including a floating-point bug
   they caught at the exact 10% limit), the enforced order, CSV import, the demo
   outcomes and a full command-line run.
@@ -212,6 +231,10 @@ python -m unittest discover -p "test_slice*.py"
   outcome or invents a number in the headline (each removed or rejected). Also: summaries
   saved per round and hidden once a new round starts, no names sent, the handoff
   one-pager's watch levels and open items, and both features in the CLI and the app.
+- **Slice 7:** demo mode (private copy per visitor, so one visitor's edits never reach
+  another; reset; Claude buttons disabled and any attempt to create a client fails the
+  test; the recorded draft), and a Dockerfile that's demo-only, non-root and
+  secret-free.
 
 CI runs them on every change.
 

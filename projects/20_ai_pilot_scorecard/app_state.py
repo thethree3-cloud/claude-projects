@@ -6,6 +6,7 @@ validate.py. Nothing here does math or makes a decision.
 """
 
 import os
+import tempfile
 from pathlib import Path
 
 import streamlit as st
@@ -15,6 +16,11 @@ import demo
 import lifecycle as lc
 
 DB_ENV = "PILOT_SCORECARD_DB"
+DEMO_ENV = "PILOT_SCORECARD_DEMO"          # "1" in the public deployment (Dockerfile)
+RESULTS_URL = ("https://github.com/thethree3-cloud/claude-projects/blob/main/"
+               "projects/20_ai_pilot_scorecard/evals/RESULTS.md")
+CLAUDE_OFF = ("Turned off in the public demo: there's no API key in the cloud, so no one can run up a bill. "
+              f"Measured results of the Claude features: [evals/RESULTS.md]({RESULTS_URL}).")
 DEFAULT_DB = db.DEFAULT_PATH.parent / "demo.db"
 
 STATUS_WORDS = {"idea": "Idea", "submitted": "At Gate 1", "needs_info": "Needs info", "rejected": "Rejected",
@@ -26,8 +32,20 @@ OUTCOME = {"scale": ("Scale", "green"), "change": ("Change", "orange"), "stop": 
            "measure_more": ("Measure more", "blue")}
 
 
+def demo_mode():
+    """The public deployment: a private demo copy per visitor, Claude features off."""
+    return os.environ.get(DEMO_ENV) == "1"
+
+
 def db_path():
-    """The database file: $PILOT_SCORECARD_DB, else the demo database (built on first run)."""
+    """The database file. Public demo: this visitor's own fresh copy of the demo company.
+    Otherwise $PILOT_SCORECARD_DB, else the demo database (built on first run)."""
+    if demo_mode():
+        path = st.session_state.get("demo_db")
+        if not path or not Path(path).exists():
+            path = str(demo.build(Path(tempfile.mkdtemp(prefix="pilot-demo-")) / "demo.db"))
+            st.session_state["demo_db"] = path
+        return Path(path)
     path = Path(os.environ.get(DB_ENV) or DEFAULT_DB)
     if not path.exists() and path == DEFAULT_DB:
         demo.build(path)
