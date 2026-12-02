@@ -135,10 +135,10 @@ class ExtractExhibitorProfilesIntegrationTests(unittest.TestCase):
             self.assertTrue(profile["booth"], profile["name"])
 
     def test_split_description_entry_merges_correctly(self):
-        # Titanium Ridge Aerostructures is the fixture entry whose
+        # Northgate Pump and Compressor Works is the fixture entry whose
         # description is deliberately split across two blocks.
-        entry = next(p for p in self.profiles if p["name"] == "Titanium Ridge Aerostructures")
-        expected = next(p for p in EXHIBITOR_PROFILES if p["name"] == "Titanium Ridge Aerostructures")
+        entry = next(p for p in self.profiles if p["name"] == "Northgate Pump and Compressor Works")
+        expected = next(p for p in EXHIBITOR_PROFILES if p["name"] == "Northgate Pump and Compressor Works")
         self.assertIn(expected["description"], entry["description"])
         self.assertIn(expected["description_extra"], entry["description"])
         self.assertEqual(entry["booth"], expected["booth"])

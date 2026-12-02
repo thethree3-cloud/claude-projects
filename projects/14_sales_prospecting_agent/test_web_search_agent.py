@@ -35,7 +35,7 @@ class SearchTests(unittest.TestCase):
         ]
         mock_get_client.return_value = mock_client
 
-        result = web_search_agent.search("Ironclad Avionics Systems")
+        result = web_search_agent.search("Keystone Precision Machining")
 
         self.assertEqual(result, "Final answer.")
         self.assertEqual(mock_client.messages.create.call_count, 2)

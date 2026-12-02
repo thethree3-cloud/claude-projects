@@ -47,7 +47,7 @@ class ExtractContactTests(unittest.TestCase):
         )
         mock_get_client.return_value = mock_client
 
-        result = extract_contact("A company that makes rugged protective cases.")
+        result = extract_contact("A company that makes industrial pumps.")
 
         self.assertIsNone(result["name"])
         self.assertIsNone(result["title"])

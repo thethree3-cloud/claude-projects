@@ -6,23 +6,23 @@ from unittest.mock import MagicMock, patch
 from score_fit import compute_band, compute_score, score_fit
 
 FLAT_SIGNALS = [
-    {"industry": "Aerospace & Defense", "term": "MIL-STD-810", "weight": 25},
-    {"industry": "Aerospace & Defense", "term": "avionics", "weight": 20},
-    {"industry": "Medical Devices", "term": "ISO 13485", "weight": 15},
+    {"industry": "Manufacturing & Food Processing", "term": "predictive maintenance", "weight": 25},
+    {"industry": "Manufacturing & Food Processing", "term": "vibration analysis", "weight": 20},
+    {"industry": "Mining & Power Generation", "term": "ISO 55000", "weight": 15},
 ]
 
 PROFILE = {
     "industries": [
         {
-            "name": "Aerospace & Defense",
+            "name": "Manufacturing & Food Processing",
             "signals": [
-                {"term": "MIL-STD-810", "weight": 25},
-                {"term": "avionics", "weight": 20},
+                {"term": "predictive maintenance", "weight": 25},
+                {"term": "vibration analysis", "weight": 20},
             ],
         },
         {
-            "name": "Medical Devices",
-            "signals": [{"term": "ISO 13485", "weight": 15}],
+            "name": "Mining & Power Generation",
+            "signals": [{"term": "ISO 55000", "weight": 15}],
         },
     ]
 }
@@ -30,10 +30,10 @@ PROFILE = {
 
 class ComputeScoreTests(unittest.TestCase):
     def test_sums_matched_weights(self):
-        self.assertEqual(compute_score(["MIL-STD-810", "avionics"], FLAT_SIGNALS), 45)
+        self.assertEqual(compute_score(["predictive maintenance", "vibration analysis"], FLAT_SIGNALS), 45)
 
     def test_unknown_term_is_ignored(self):
-        self.assertEqual(compute_score(["MIL-STD-810", "not-a-real-term"], FLAT_SIGNALS), 25)
+        self.assertEqual(compute_score(["predictive maintenance", "not-a-real-term"], FLAT_SIGNALS), 25)
 
     def test_score_caps_at_100(self):
         heavy_signals = [
@@ -73,8 +73,8 @@ class ScoreFitTests(unittest.TestCase):
                     text=json.dumps(
                         {
                             "matches": [
-                                {"term": "MIL-STD-810", "evidence": "rated to MIL-STD-810G"},
-                                {"term": "avionics", "evidence": "builds avionics components"},
+                                {"term": "predictive maintenance", "evidence": "runs a predictive maintenance program"},
+                                {"term": "vibration analysis", "evidence": "offers vibration analysis"},
                             ],
                             "insufficient_information": False,
                         }
@@ -90,7 +90,7 @@ class ScoreFitTests(unittest.TestCase):
         self.assertEqual(result["score"], 45)
         self.assertEqual(result["band"], "Medium")
         self.assertEqual(len(result["matched_signals"]), 2)
-        self.assertIn("MIL-STD-810", result["fit_reason"])
+        self.assertIn("predictive maintenance", result["fit_reason"])
 
     @patch("score_fit.get_client")
     def test_duplicate_term_in_matches_is_deduped(self, mock_get_client):
@@ -105,8 +105,8 @@ class ScoreFitTests(unittest.TestCase):
                     text=json.dumps(
                         {
                             "matches": [
-                                {"term": "MIL-STD-810", "evidence": "first quote"},
-                                {"term": "MIL-STD-810", "evidence": "second quote"},
+                                {"term": "predictive maintenance", "evidence": "first quote"},
+                                {"term": "predictive maintenance", "evidence": "second quote"},
                             ],
                             "insufficient_information": False,
                         }
@@ -120,7 +120,22 @@ class ScoreFitTests(unittest.TestCase):
 
         self.assertEqual(result["score"], 25)
         self.assertEqual(len(result["matched_signals"]), 1)
-        self.assertEqual(result["fit_reason"], "Matched 1 of 3 signals: MIL-STD-810")
+        self.assertEqual(result["fit_reason"], "Matched 1 of 3 signals: predictive maintenance")
+
+    @patch("score_fit.get_client")
+    def test_insufficient_information_drops_any_matches(self, mock_get_client):
+        # Seen live on the web-search path: matches AND insufficient_information together,
+        # which read as "Unknown" with a score of 70.
+        mock_client = MagicMock()
+        mock_client.messages.create.return_value = SimpleNamespace(content=[SimpleNamespace(text=json.dumps({
+            "matches": [{"term": "predictive maintenance", "evidence": "query text"},
+                        {"term": "vibration analysis", "evidence": "query text"}],
+            "insufficient_information": True,
+        }))])
+        mock_get_client.return_value = mock_client
+        result = score_fit("Invented Co", "some text", PROFILE)
+        self.assertEqual((result["score"], result["band"], result["matched_signals"]), (0, "Unknown", []))
+        self.assertEqual(result["fit_reason"], "Not enough information gathered to judge fit.")
 
     @patch("score_fit.get_client")
     def test_insufficient_information_yields_unknown_band(self, mock_get_client):

@@ -8,7 +8,7 @@ GOOD_LEAD = {
     "company_name": "Polytronix Inc",
     "score": 60,
     "band": "Medium",
-    "fit_reason": "Matched 3 of 9 signals: rugged, avionics, defense-related",
+    "fit_reason": "Matched 3 of 9 signals: predictive maintenance, vibration analysis, unplanned downtime",
     "source": "Web search",
 }
 ASSOCIATION_TYPE_IDS = {"company": 190, "deal": 214}

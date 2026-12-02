@@ -14,11 +14,11 @@ class FlattenSignalsTests(unittest.TestCase):
         flat = flatten_signals(self.profile)
         self.assertEqual(len(flat), 9)
         self.assertIn(
-            {"industry": "Aerospace & Defense", "term": "MIL-STD-810", "weight": 25},
+            {"industry": "Manufacturing & Food Processing", "term": "predictive maintenance", "weight": 25},
             flat,
         )
         self.assertIn(
-            {"industry": "Medical Devices", "term": "ISO 13485", "weight": 15},
+            {"industry": "Mining & Power Generation", "term": "ISO 55000", "weight": 15},
             flat,
         )
 

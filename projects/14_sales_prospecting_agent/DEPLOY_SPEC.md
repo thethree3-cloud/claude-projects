@@ -1,7 +1,14 @@
 # Project 14: public demo of the lead-triage dashboard (spec)
 
-**Status:** spec drafted and decisions settled 2026-12-01. Nothing built yet. It depends on
-the deploy kit ([deploy/SPEC.md](../../deploy/SPEC.md)).
+**Status:** the deploy kit is done (PR #26, proven on Project 20).
+**Slice 1 was built 2026-12-02:**
+- the industrial-sensors fictional world
+- `demo/demo_leads.csv` from the real pipeline: 25 leads, 7 High / 4 Medium / 10 Low /
+  4 Unknown, $0.78 in total ([demo/BUILD.md](demo/BUILD.md))
+- a `score_fit` bug fix
+- the fictional-data guard (`test_demo_data.py`)
+
+141 tests. Slices 2–4 are next.
 
 ## One line
 
