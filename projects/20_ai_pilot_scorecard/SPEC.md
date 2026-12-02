@@ -1,7 +1,17 @@
 # Project 20 — AI Pilot Scorecard (spec)
 
-**Status:** Slice 1 built 2026-11-30 (core, no AI): SQLite schema, enforced lifecycle,
-math, decision rules, CLI with CSV import, fictional demo, 38 tests, CI.
+**Status:** Slices 1–2 built 2026-11-30. Slice 1 (core, no AI): SQLite schema, enforced
+lifecycle, math, decision rules, CLI with CSV import, fictional demo, CI (PR #17).
+Slice 2: `report.py` HTML pilot report + portfolio page, `cli.py report`. 49 tests.
+
+- **Slice 2 notes.** Same safety model as Project 19's report: every value escaped,
+  a CSP with a per-page nonce, **no scripts at all**, and nothing from the network.
+  The before/pilot bars are SVG with width attributes, because the CSP blocks inline
+  `style="width:…"` (caught before shipping). The recommendation box only appears
+  once a round has pilot numbers. The checklist only appears for scaled pilots, and
+  the by-round table only after a change round. The tests' safety check was itself
+  tested: it catches an inline style, a script, an outside link and an unclosed tag.
+  Screenshots in `docs/` are of the fictional demo.
 
 - **Slice 1 notes.** One rule was settled while building: being below target, like
   breaking a guardrail, means **change** on round 1 and **stop** once a change round
