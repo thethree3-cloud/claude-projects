@@ -95,6 +95,16 @@ CREATE TABLE IF NOT EXISTS events (
     to_status TEXT NOT NULL,
     reason TEXT
 );
+CREATE TABLE IF NOT EXISTS writeups (
+    id INTEGER PRIMARY KEY,
+    pilot_id INTEGER NOT NULL REFERENCES pilots(id),
+    round INTEGER NOT NULL,
+    status TEXT NOT NULL,            -- the pilot's status it was written for
+    created_at TEXT NOT NULL,
+    model TEXT,
+    content TEXT NOT NULL,           -- JSON, already checked by validate.writeup
+    removed TEXT NOT NULL            -- JSON list of what the checker took out
+);
 CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL

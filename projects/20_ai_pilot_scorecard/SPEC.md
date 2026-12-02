@@ -5,7 +5,21 @@ lifecycle, math, decision rules, CLI with CSV import, fictional demo, CI (PR #17
 Slice 2: `report.py` HTML pilot report + portfolio page, `cli.py report` (PR #18).
 Slice 3: `coach.py` intake coach + plan check, `validate.py`, `cli.py coach` / `check`, live-checked (PR #19).
 Slice 4: Streamlit app (`streamlit_app.py`, `app_pages/`, `app_state.py`) (PR #20).
-Slice 5: intake coach eval, `evals/` ([RESULTS.md](evals/RESULTS.md)). 100 tests.
+Slice 5: intake coach eval, `evals/` ([RESULTS.md](evals/RESULTS.md)) (PR #21).
+Slice 6: `writeup.py` results summary (Claude) + `handoff.py` one-pager (code), `cli.py writeup` /
+`handoff-doc`, app and report. 117 tests.
+
+- **Slice 6 notes.**
+  - The write-up validator removes any part with a number not in the computed results.
+    It rejects the whole write-up if the stated outcome isn't the real one (the decision,
+    else the recommendation). A misreported decision is worse than no summary.
+  - Write-ups are saved per round and status, so round 1's disappears once round 2
+    starts. The handoff one-pager is code only, because it's the document the new owner
+    relies on.
+  - First live write-ups (2026-12-01, 3 demo pilots, about $0.05): all accepted, nothing
+    removed, the outcome right every time. One wording slip: "roll out to more foremen
+    as the handoff proceeds" for a pilot that was already handed off. Worth a write-up
+    eval later.
 
 - **Slice 5 results.** 24 hand-written cases × 2 reps, code-graded on the raw answer:
   - **Opus 5.5 passes 96%** (46/48) with **0 invented numbers**.
