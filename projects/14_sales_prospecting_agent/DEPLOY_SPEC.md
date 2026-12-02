@@ -1,6 +1,7 @@
 # Project 14: public demo of the lead-triage dashboard (spec)
 
-**Status:** the deploy kit is done (PR #26, proven on Project 20).
+**Status: live** at https://sales-prospecting-demo.thankfulsmoke-4fe5ce4e.westus3.azurecontainerapps.io
+(2026-12-02, all four slices done). The deploy kit is done (PR #26, proven on Project 20).
 **Slice 1 was built 2026-12-02:**
 - the industrial-sensors fictional world
 - `demo/demo_leads.csv` from the real pipeline: 25 leads, 7 High / 4 Medium / 10 Low /
@@ -36,7 +37,17 @@ a lead: the agent API can't select a table row, so the dialog is covered by AppT
 - **`requirements-ci.txt`** for the deploy workflow's test job. All 154 tests pass in a
   fresh venv built from it, on a copy holding only the files git tracks (no `data/`).
 
-Slice 4 (go live) is next.
+**Slice 4 went live 2026-12-02:**
+- `.github/workflows/project-14-deploy.yml`, a 15-line caller for the kit (PR #30).
+- The first run did what the kit's README says: tests (154) and the image gate passed
+  in CI and the image was pushed, then the deploy step failed because the Azure app
+  didn't exist yet.
+- After the package was made public, `deploy/new_container_app.sh sales-prospecting-demo
+  sales-prospecting-demo` created the app: scale 0–1, 0.5 CPU. Health `ok`, page 200, and
+  the agent API is off in the live app (403).
+- Then the workflow was run by hand (run 46834615053): **green end to end** (test, image
+  with "Image gate passed", deploy, healthy). Azure runs the image built from `main`
+  (d6cd4c4).
 
 ## One line
 
