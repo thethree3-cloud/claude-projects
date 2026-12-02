@@ -1,0 +1,26 @@
+company_name,score,band,fit_reason,state,country,salesperson_name,territory,source
+Keystone Precision Machining,75,High,"Matched 4 of 9 signals: predictive maintenance, vibration analysis, unplanned downtime, rotating equipment",OK,,Jordan Reyes,Southwest,sample_exhibitor_profiles.pdf page 1
+Clearwater Treatment Systems,90,High,"Matched 5 of 9 signals: SCADA, condition monitoring, predictive maintenance, unplanned downtime, rotating equipment",AZ,,Jordan Reyes,Southwest,sample_exhibitor_profiles.pdf page 1
+Granary Line Food Equipment,30,Low,"Matched 2 of 9 signals: unplanned downtime, rotating equipment",OH,,Riley Chen,Midwest,sample_exhibitor_profiles.pdf page 1
+Quorvane Power Services,0,Unknown,Not enough information gathered to judge fit.,,,Needs Review,,Web search
+Ironwood Mining Equipment,45,Medium,"Matched 3 of 9 signals: rotating equipment, asset reliability, ISO 55000",NV,,Needs Review,,sample_exhibitor_profiles.pdf page 1
+Pinecrest Paper Machinery,25,Low,"Matched 2 of 9 signals: CMMS, rotating equipment",GA,,Casey Kim,Southeast,sample_exhibitor_profiles.pdf page 1
+Northgate Pump and Compressor Works,85,High,"Matched 5 of 9 signals: predictive maintenance, vibration analysis, unplanned downtime, rotating equipment, CMMS",SC,,Casey Kim,Southeast,sample_exhibitor_profiles.pdf page 1
+Lumetrica Packaging Automation,0,Unknown,Not enough information gathered to judge fit.,,,Needs Review,,Web search
+Silver Creek Bottling Company,75,High,"Matched 4 of 9 signals: predictive maintenance, vibration analysis, unplanned downtime, rotating equipment",AZ,,Jordan Reyes,Southwest,sample_exhibitor_profiles.pdf page 4
+Brevaxo Retail Displays,0,Unknown,Not enough information gathered to judge fit.,,,Needs Review,,Web search
+Riverbend Water Solutions,75,High,"Matched 4 of 9 signals: SCADA, condition monitoring, predictive maintenance, unplanned downtime",FL,,Casey Kim,Southeast,sample_exhibitor_profiles.pdf page 2
+Harvest Valley Dairy Processing,75,High,"Matched 4 of 9 signals: predictive maintenance, vibration analysis, unplanned downtime, rotating equipment",WI,,Riley Chen,Midwest,sample_exhibitor_profiles.pdf page 2
+Redstone Steel Fabrication,60,Medium,"Matched 3 of 9 signals: predictive maintenance, vibration analysis, rotating equipment",AL,,Casey Kim,Southeast,sample_exhibitor_profiles.pdf page 2
+Meadowbrook Beverage Systems,75,High,"Matched 4 of 9 signals: predictive maintenance, vibration analysis, unplanned downtime, rotating equipment",TX,,Jordan Reyes,Southwest,sample_exhibitor_profiles.pdf page 2
+Quellmark Cold Storage,0,Unknown,Not enough information gathered to judge fit.,,,Needs Review,,Web search
+Coldspring Wastewater Services,35,Low,"Matched 2 of 9 signals: SCADA, unplanned downtime",MI,,Riley Chen,Midwest,sample_exhibitor_profiles.pdf page 2
+Granite Peak Power Services,45,Medium,"Matched 3 of 9 signals: condition monitoring, asset reliability, ISO 55000",NM,,Jordan Reyes,Southwest,sample_exhibitor_profiles.pdf page 2
+Deep Hollow Mining Services,15,Low,Matched 1 of 9 signals: ISO 55000,,Canada,Morgan Blake,International,sample_exhibitor_profiles.pdf page 3
+Hilltop Hydraulics Supply,25,Low,"Matched 2 of 9 signals: condition monitoring, CMMS",IL,,Riley Chen,Midwest,sample_exhibitor_profiles.pdf page 4
+Timberline Paper Products,10,Low,Matched 1 of 9 signals: CMMS,ME,,Needs Review,,sample_exhibitor_profiles.pdf page 3
+Prairie Wind Energy Services,45,Medium,"Matched 3 of 9 signals: condition monitoring, asset reliability, ISO 55000",IN,,Riley Chen,Midwest,sample_exhibitor_profiles.pdf page 3
+Brookfield Plastics Molding,25,Low,Matched 1 of 9 signals: predictive maintenance,NC,,Casey Kim,Southeast,sample_exhibitor_profiles.pdf page 3
+Oakridge Facility Services,0,Low,No matching signals found in the research gathered.,NC,,Casey Kim,Southeast,sample_exhibitor_profiles.pdf page 4
+Sunrise Office Furniture Outlet,0,Low,No matching signals found in the research gathered.,ID,,Needs Review,,sample_exhibitor_profiles.pdf page 3
+Maple Street Software Group,0,Low,No matching signals found in the research gathered.,CO,,Needs Review,,sample_exhibitor_profiles.pdf page 3

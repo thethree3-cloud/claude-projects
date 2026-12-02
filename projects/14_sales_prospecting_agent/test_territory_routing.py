@@ -1,6 +1,6 @@
 import unittest
 
-from generate_sample_data import DATA_DIR, write_sample_territory_routing
+from generate_sample_data import DATA_DIR, TERRITORY_ROUTING_ROWS, write_sample_territory_routing
 from territory_routing import load_territory_routing, route_salesperson
 
 ROWS = [
@@ -72,7 +72,7 @@ class LoadTerritoryRoutingTests(unittest.TestCase):
         cls.rows = load_territory_routing(DATA_DIR / "sample_territory_routing.csv")
 
     def test_loads_all_rows(self):
-        self.assertEqual(len(self.rows), 3)
+        self.assertEqual(len(self.rows), len(TERRITORY_ROUTING_ROWS))
         self.assertEqual(self.rows[0]["salesperson_name"], "Jordan Reyes")
 
     def test_international_sentinel_present(self):

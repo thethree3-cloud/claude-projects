@@ -105,9 +105,14 @@ def score_fit(company_name, research_text, profile):
     # same term more than once (e.g. citing separate pieces of evidence for
     # it), and without this matched_signals/fit_reason would list it
     # multiple times even though compute_score already dedupes internally.
-    matched_terms = list(dict.fromkeys(m["term"] for m in parsed["matches"]))
-    evidence_by_term = {m["term"]: m["evidence"] for m in parsed["matches"]}
     insufficient_information = parsed["insufficient_information"]
+    # "Not enough information" and "these signals matched" can't both be true. Claude has
+    # returned both at once on the web-search path (the targeted query itself lists every
+    # signal term, so the terms come back in the search text): the result read "Unknown"
+    # with a score of 70. Unknown means unknown, so its matches are dropped.
+    matches = [] if insufficient_information else parsed["matches"]
+    matched_terms = list(dict.fromkeys(m["term"] for m in matches))
+    evidence_by_term = {m["term"]: m["evidence"] for m in matches}
 
     score = compute_score(matched_terms, flat_signals)
     band = compute_band(score, insufficient_information)

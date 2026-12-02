@@ -19,10 +19,10 @@ class ExistingCustomersTests(unittest.TestCase):
 
     def test_known_customer_matches_case_insensitively(self):
         self.assertTrue(
-            is_existing_customer("ironclad avionics systems", self.existing_customers)
+            is_existing_customer("keystone precision machining", self.existing_customers)
         )
         self.assertTrue(
-            is_existing_customer("IRONCLAD AVIONICS SYSTEMS", self.existing_customers)
+            is_existing_customer("KEYSTONE PRECISION MACHINING", self.existing_customers)
         )
 
     def test_unknown_company_does_not_match(self):
@@ -43,8 +43,8 @@ class ExistingCustomersXlsxTests(unittest.TestCase):
         workbook = openpyxl.Workbook()
         sheet = workbook.active
         sheet.append(["  Company_Name  "])
-        sheet.append(["Ironclad Avionics Systems"])
-        sheet.append(["Sentinel Power Systems"])
+        sheet.append(["Keystone Precision Machining"])
+        sheet.append(["Silver Creek Bottling Company"])
         sheet.append([None])
         workbook.save(cls.xlsx_path)
 
@@ -55,7 +55,7 @@ class ExistingCustomersXlsxTests(unittest.TestCase):
 
     def test_known_customer_matches_case_insensitively(self):
         self.assertTrue(
-            is_existing_customer("ironclad avionics systems", self.existing_customers)
+            is_existing_customer("keystone precision machining", self.existing_customers)
         )
 
     def test_unknown_company_does_not_match(self):

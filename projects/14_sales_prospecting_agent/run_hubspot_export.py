@@ -22,9 +22,9 @@ CLIENT_PROFILE_PATH = "data/sample_client_profile.yaml"
 TERRITORY_ROUTING_PATH = "data/sample_territory_routing.csv"
 
 FICTIONAL_LEADS = [
-    "Ironclad Avionics Systems",
-    "Meridian Energy Solutions",
-    "Vantage Defense Composites",
+    "Keystone Precision Machining",
+    "Clearwater Treatment Systems",
+    "Granary Line Food Equipment",
 ]
 
 

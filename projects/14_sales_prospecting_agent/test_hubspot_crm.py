@@ -18,7 +18,7 @@ GOOD_LEAD = {
     "company_name": "Polytronix Inc",
     "score": 60,
     "band": "Medium",
-    "fit_reason": "Matched 3 of 9 signals: rugged, avionics, defense-related",
+    "fit_reason": "Matched 3 of 9 signals: predictive maintenance, vibration analysis, unplanned downtime",
     "location": {"state": "TX", "country": None, "insufficient_information": False},
     "contact": NO_CONTACT,
     "source": "Web search",
@@ -124,7 +124,7 @@ class UpsertCompanyTests(unittest.TestCase):
         self.assertIsNone(result["hubspot_company_id"])
 
 
-HIGH_LEAD = {**GOOD_LEAD, "company_name": "Vantage Defense Composites", "band": "High"}
+HIGH_LEAD = {**GOOD_LEAD, "company_name": "Granary Line Food Equipment", "band": "High"}
 LOW_LEAD = {**GOOD_LEAD, "company_name": "Bank of America", "band": "Low"}
 
 
