@@ -7,9 +7,11 @@ import streamlit as st
 import app_state as s
 import coach
 import db
+import handoff
 import lifecycle as lc
 import report
 import scorecard
+import writeup
 from rules import num, pct
 
 c = s.conn()
@@ -66,6 +68,43 @@ if card["metrics"]:
                f"Thresholds: {num(settings['min_samples'])} samples per phase, {pct(settings['improvement_target'])} "
                f"target, guardrails may worsen by at most {pct(settings['guardrail_limit'])}.")
 
+
+# --- Results write-up (Claude) and handoff one-pager (code) -------------------------
+
+if status in writeup.ELIGIBLE:
+    st.subheader("Summary for leaders")
+    saved = writeup.latest(c, pid)
+    if saved:
+        w = saved["content"]
+        with st.container(border=True):
+            st.markdown(f"**{w['headline']}**")
+            for key, label in (("what_we_tried", "What we tried"), ("results", "Results"), ("guardrail", "Quality"),
+                               ("decision", "Decision")):
+                if w[key]:
+                    st.markdown(f"*{label}:* {w[key]}")
+            for step in w["next_steps"]:
+                st.markdown(f"- {step}")
+            st.caption(f"Written by Claude ({saved['model']}), checked by code: every number is from the results "
+                       "and the outcome matches the decision."
+                       + (f" The checker removed {len(saved['removed'])} item(s)." if saved["removed"] else ""))
+    if st.button("Write a new summary" if saved else "Write a summary with Claude", icon=":material/summarize:",
+                 key=f"writeup_{pid}", help="One paid Claude call (a few cents). Saved only if it passes the checks."):
+        try:
+            result = writeup.write_up(c, pid)
+        except (coach.CoachError, ValueError) as e:
+            st.error(f"Write-up failed: {e}", icon=":material/error:")
+        else:
+            if result["accepted"]:
+                st.session_state["flash"] = "Summary written and checked."
+                st.rerun()
+            st.error(f"The checker rejected the summary: {result['rejected']}. Nothing was saved.",
+                     icon=":material/block:")
+
+if status in handoff.ELIGIBLE:
+    st.download_button("Handoff one-pager (Markdown)", handoff.render(c, pid), file_name=f"handoff_pilot_{pid}.md",
+                       mime="text/markdown", icon=":material/description:", on_click="ignore", key=f"handoff_doc_{pid}",
+                       help="For the team taking it over: what it does, how it was proven, what to keep watching. "
+                            "Written by code, not AI.")
 
 # --- Next step --------------------------------------------------------------------
 

@@ -226,3 +226,44 @@ def plan_check(answer, pilot_record_text):
     order = {"blocker": 0, "warning": 1, "tip": 2}
     issues.sort(key=lambda i: order[i["severity"]])
     return {"issues": issues, "summary": summary}, removed
+
+
+WRITEUP_TEXT = ("headline", "what_we_tried", "results", "guardrail", "decision")
+OUTCOMES = ("scale", "change", "stop", "measure_more")
+
+
+def writeup(answer, results_text, expected_outcome):
+    """Check a results write-up. Returns (content or None, removed, rejected).
+
+    Numbers must appear in the computed results (same values; "$120K" for "$120,560" is a
+    new number). A field that brings in one is emptied; a next step is dropped. The whole
+    write-up is rejected if it states a different outcome than the real one, or if no
+    headline is left: a summary that misreports the decision is worse than none."""
+    if not isinstance(answer, dict):
+        return None, [], "no usable answer"
+    allowed = allowed_numbers(results_text)
+    removed = []
+    if answer.get("outcome") not in OUTCOMES:
+        return None, removed, f"outcome {answer.get('outcome')!r} isn't one of {', '.join(OUTCOMES)}"
+    if answer["outcome"] != expected_outcome:
+        return None, removed, f"says the outcome is {answer['outcome']!r}, but it is {expected_outcome!r}"
+    content = {"outcome": answer["outcome"]}
+    for field in WRITEUP_TEXT:
+        text = _trim(answer.get(field), MAX_TEXT)
+        new = _new_numbers(text, allowed)
+        if new:
+            removed.append(f"{field}: brought in number(s) {', '.join(map(_fmt, new))} not in the results")
+            text = ""
+        content[field] = text
+    steps = []
+    for step in (answer.get("next_steps") or [])[:4]:
+        step = _trim(step, 300)
+        new = _new_numbers(step, allowed)
+        if new:
+            removed.append(f"next step brought in number(s) {', '.join(map(_fmt, new))}: {step!r}")
+        elif step:
+            steps.append(step)
+    content["next_steps"] = steps
+    if not content["headline"]:
+        return None, removed, "nothing usable left in the headline"
+    return content, removed, None

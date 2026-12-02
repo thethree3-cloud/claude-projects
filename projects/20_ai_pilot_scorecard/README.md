@@ -9,7 +9,7 @@ handed off with a checklist.
 to help people write up ideas and summarize results. Claude will never supply a
 number or make a decision.
 
-Status: **Slices 1–5 of 7**: the core, the HTML reports, Claude's intake coach and plan check, a Streamlit app, and an eval. See [SPEC.md](SPEC.md) for the
+Status: **Slices 1–6 of 7**: the core, HTML reports, Claude's intake coach and plan check, a Streamlit app, an eval, and the results write-up and handoff package. See [SPEC.md](SPEC.md) for the
 whole plan.
 
 ## The app (Slice 4)
@@ -125,6 +125,26 @@ attempts.
 Reading every failure found three grader errors (fixed, re-scored for free) and two product
 bugs (fixed). Details: [evals/RESULTS.md](evals/RESULTS.md).
 
+## Results write-up and handoff (Slice 6)
+
+```bash
+python cli.py --db data/demo.db writeup 3          # Claude's summary for leaders (checked, saved)
+python cli.py --db data/demo.db handoff-doc 2      # the handoff one-pager (code only)
+```
+
+- **Summary for leaders:** Claude gets only the computed results, formatted exactly as
+  the reports show them, with no people's names.
+  - Any part that brings in a number not in those results ("$120K" for "$120,560", a
+    "per month" figure, a projection) is removed.
+  - If it states the wrong outcome, **the whole summary is rejected.** The right outcome
+    is the decision if one was made, otherwise the rules' recommendation.
+  - Accepted summaries are saved to their round and appear in the app and the HTML
+    report as "written by Claude, checked by code".
+- **Handoff one-pager:** written by code, not AI, for the team taking over a scaled
+  pilot. It covers what the pilot does, how it was proven, what it's worth, the
+  checklist, and **what to keep watching**, with the guardrail level that should
+  trigger a review, worked out from the baseline. It downloads as Markdown from the app.
+
 ## What it enforces
 
 - **The baseline comes first.** Metrics are fixed and "before" numbers are taken
@@ -169,7 +189,7 @@ used.
 python -m unittest discover -p "test_slice*.py"
 ```
 
-100 tests:
+117 tests:
 - **Slice 1:** hand-worked math, every rule boundary (including a floating-point bug
   they caught at the exact 10% limit), the enforced order, CSV import, the demo
   outcomes and a full command-line run.
@@ -188,6 +208,10 @@ python -m unittest discover -p "test_slice*.py"
 - **Slice 5:** the eval's cases, grader (perfect answers pass, empty and bad ones fail), runner
   (resume, errors kept out of scores, wrong-model check, approval gate, free re-grading), and the
   validator fixes the eval found.
+- **Slice 6:** a fake Claude that rounds money, adds monthly figures, states the wrong
+  outcome or invents a number in the headline (each removed or rejected). Also: summaries
+  saved per round and hidden once a new round starts, no names sent, the handoff
+  one-pager's watch levels and open items, and both features in the CLI and the app.
 
 CI runs them on every change.
 
@@ -202,6 +226,8 @@ CI runs them on every change.
 | `scorecard.py` | One pilot's numbers and recommendation; portfolio totals |
 | `report.py` | HTML pilot report and portfolio page |
 | `coach.py` | Intake coach and plan check (Claude), code checks |
+| `writeup.py` | Results summary for leaders (Claude), checked and saved |
+| `handoff.py` | Handoff one-pager (code only) |
 | `validate.py` | Removes anything Claude brought in that a person didn't give |
 | `streamlit_app.py`, `app_pages/`, `app_state.py` | The Streamlit app (a thin layer over the modules above) |
 | `cli.py` | Command line |

@@ -116,6 +116,26 @@ def render_check(result):
     return "\n".join(lines)
 
 
+def render_writeup(result):
+    info = result["info"]
+    tail = f"[{info['model']}, {info['input_tokens']} in / {info['output_tokens']} out tokens; log: {result['log']}]"
+    if not result["accepted"]:
+        lines = [f"Write-up REJECTED by the checker: {result['rejected']}. Nothing was saved."]
+        lines += [f"  - {r}" for r in result["removed"]]
+        return "\n".join(lines + ["", tail])
+    w = result["content"]
+    lines = ["Results write-up (Claude, checked by code; saved):", "", w["headline"], ""]
+    for key, label in (("what_we_tried", "What we tried"), ("results", "Results"), ("guardrail", "Quality"),
+                       ("decision", "Decision")):
+        if w[key]:
+            lines.append(f"{label}: {w[key]}")
+    if w["next_steps"]:
+        lines += ["", "Next steps:"] + [f"  - {x}" for x in w["next_steps"]]
+    if result["removed"]:
+        lines += ["", "Removed by the checker:"] + [f"  - {r}" for r in result["removed"]]
+    return "\n".join(lines + ["", tail])
+
+
 def render_list(conn):
     rows = [f"{'#':>3}  {'Status':<14}{'Rd':>3}  {'Recommendation':<15}Title"]
     for p in conn.execute("SELECT * FROM pilots ORDER BY id"):
@@ -232,6 +252,14 @@ def build_parser():
     sp.add_argument("pilot", type=int)
     sp.add_argument("--dry-run", action="store_true", help="code checks only; save Claude's request without sending")
 
+    sp = sub.add_parser("writeup", help="Claude writes a results summary for leaders (checked by code, saved)")
+    sp.add_argument("pilot", type=int)
+    sp.add_argument("--dry-run", action="store_true", help="save the request to data/llm_input/ without sending")
+
+    sp = sub.add_parser("handoff-doc", help="the handoff one-pager for a scaled pilot (Markdown, code only)")
+    sp.add_argument("pilot", type=int)
+    sp.add_argument("--out", help="write to this file instead of printing")
+
     sp = sub.add_parser("report", help="write HTML pages: every pilot plus the portfolio, or just the pilots given")
     sp.add_argument("pilots", type=int, nargs="*")
     sp.add_argument("--out", default=None, help="folder (default: data/reports)")
@@ -343,6 +371,22 @@ def run(argv, out=sys.stdout):
         import coach
         result = coach.check_plan(conn, args.pilot, dry_run=args.dry_run)
         print(render_check(result), file=out)
+    elif c == "writeup":
+        import writeup
+        result = writeup.write_up(conn, args.pilot, dry_run=args.dry_run)
+        if result.get("dry_run"):
+            print(f"Dry run: request saved to {result['log']} (nothing sent).", file=out)
+        else:
+            print(render_writeup(result), file=out)
+    elif c == "handoff-doc":
+        import handoff
+        text = handoff.render(conn, args.pilot)
+        if args.out:
+            with open(args.out, "w", encoding="utf-8") as f:
+                f.write(text)
+            print(f"Wrote {args.out}", file=out)
+        else:
+            print(text, file=out)
     elif c == "report":
         import report
         paths = report.save_all(conn, args.out or report.DEFAULT_DIR, args.pilots or None)

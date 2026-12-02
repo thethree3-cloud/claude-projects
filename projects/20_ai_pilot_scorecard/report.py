@@ -163,6 +163,22 @@ def render_pilot(conn, pilot_id):
                    f' <span class="muted small">({esc(rec["rule"])})</span></div>'
                    f'<p class="because">{esc(rec["because"])}</p></section>')
 
+    import writeup as _writeup
+    w = _writeup.latest(conn, pilot_id)
+    if w:
+        c = w["content"]
+        out.append('<h2>Summary <small>written by Claude, checked by code</small></h2>'
+                   f'<p><b>{esc(c["headline"])}</b></p>')
+        for key, label in (("what_we_tried", "What we tried"), ("results", "Results"), ("guardrail", "Quality"),
+                           ("decision", "Decision")):
+            if c[key]:
+                out.append(f"<p><span class=muted>{label}:</span> {esc(c[key])}</p>")
+        if c["next_steps"]:
+            out.append("<ul>" + "".join(f"<li>{esc(x)}</li>" for x in c["next_steps"]) + "</ul>")
+        out.append(f"<p class='muted small'>{esc(w['model'] or '')} · {esc(w['created_at'][:10])}"
+                   + (f" · the checker removed {len(w['removed'])} item(s) that brought in numbers not in the results"
+                      if w["removed"] else "") + "</p>")
+
     out.append("<h2>The idea</h2><dl>")
     for label, key in (("Problem", "problem"), ("How it's done now", "current_process"),
                        ("AI approach", "approach"), ("Submitted by", "submitter")):
