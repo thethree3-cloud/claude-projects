@@ -1,0 +1,4 @@
+# The public demo image: the dashboard only. Streamlit brings pandas and altair.
+# 1.67.0 is what the venv and the app tests run (the repo root still pins 1.60.0
+# for other projects).
+streamlit==1.67.0

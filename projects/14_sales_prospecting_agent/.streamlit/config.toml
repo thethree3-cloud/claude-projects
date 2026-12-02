@@ -1,0 +1,39 @@
+# Lead-triage dashboard theme: a bold dark "monitoring console" look in the colors of
+# the demo's fictional client, Brightline Sensor Co. (demo/brand/):
+#   Brightline gold #FBBF24 (accent), signal cyan #22D3EE (links), night navy #0B1530.
+# One locked dark theme, so every visitor sees it the same way.
+
+[server]
+port = 8514   # 8501 and 8510 are taken by other local apps
+
+[theme]
+base = "dark"
+primaryColor = "#FBBF24"
+backgroundColor = "#081129"
+secondaryBackgroundColor = "#0F1D3D"
+codeBackgroundColor = "#0F1D3D"
+textColor = "#E2EAF4"
+linkColor = "#22D3EE"
+borderColor = "#1F3466"
+showWidgetBorder = true
+baseRadius = "12px"
+buttonRadius = "12px"
+font = "'Inter':https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+headingFont = "'Space Grotesk':https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&display=swap"
+codeFont = "'JetBrains Mono':https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap"
+headingFontWeights = [700, 700, 600, 600, 600, 500]
+metricValueFontSize = "2.4rem"
+metricValueFontWeight = 700
+linkUnderline = false
+paddingTop = "1.5rem"
+greenColor = "#34D399"
+orangeColor = "#FB923C"
+yellowColor = "#FACC15"
+redColor = "#F87171"
+blueColor = "#60A5FA"
+violetColor = "#A78BFA"
+grayColor = "#94A3B8"
+chartCategoricalColors = ["#FBBF24", "#22D3EE", "#34D399", "#FB923C", "#A78BFA", "#94A3B8"]
+dataframeHeaderBackgroundColor = "#13254D"
+dataframeHeaderTextColor = "#FBBF24"
+dataframeBorderColor = "#1F3466"

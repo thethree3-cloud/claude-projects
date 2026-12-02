@@ -1,0 +1,12 @@
+# The public demo image holds ONLY the dashboard and its fictional demo files.
+# Everything else (the pipeline, HubSpot code, data/, .env, tests) stays out:
+# ignore all, then let back in exactly what the app reads.
+*
+!streamlit_app.py
+!requirements-dashboard.txt
+!.streamlit/config.toml
+!demo/demo_leads.csv
+!demo/sample_expo_exhibitors.pdf
+!demo/sample_exhibitor_profiles.pdf
+!demo/brand/brightline_logo.svg
+!demo/brand/brightline_mark.svg

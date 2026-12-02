@@ -17,18 +17,22 @@ demo/BUILD.md), plus the fictional input PDFs for download. It never looks at da
 import os
 from pathlib import Path
 
+import altair as alt
 import pandas as pd
 
 import streamlit as st
 
+HERE = Path(__file__).resolve().parent
+DEMO_MODE = os.environ.get("PROSPECTING_DEMO") == "1"
+# The fictional client's brand (demo only): Brightline gold, signal cyan, night navy.
+BRAND_DIR = HERE / "demo" / "brand"
+
 st.set_page_config(
-    page_title="Sales Prospecting Dashboard",
-    page_icon=":material/storefront:",
+    page_title="Brightline Sensor Co. lead triage (demo)" if DEMO_MODE else "Sales Prospecting Dashboard",
+    page_icon=str(BRAND_DIR / "brightline_mark.svg") if DEMO_MODE else ":material/storefront:",
     layout="wide",
 )
 
-HERE = Path(__file__).resolve().parent
-DEMO_MODE = os.environ.get("PROSPECTING_DEMO") == "1"
 DEMO_DIR = HERE / "demo"
 DEMO_LEADS = DEMO_DIR / "demo_leads.csv"
 DEMO_PDFS = [
@@ -45,6 +49,15 @@ PREFERRED_FILE = "full_real_exhibitor_run.csv"
 
 BAND_ORDER = ["High", "Medium", "Low", "Unknown"]
 BAND_BADGE_COLOR = {"High": "green", "Medium": "orange", "Low": "gray", "Unknown": "blue"}
+BAND_ICON = {
+    "High": ":material/local_fire_department:",
+    "Medium": ":material/trending_up:",
+    "Low": ":material/trending_flat:",
+    "Unknown": ":material/help:",
+}
+# Chart colors for each band: the same hues as the badges, bright on the dark theme.
+BAND_HEX = {"High": "#34D399", "Medium": "#FB923C", "Low": "#64748B", "Unknown": "#60A5FA"}
+PDF_GROUNDED, VERIFY = "📄 PDF-grounded", "⚠️ Verify manually"
 
 # This project has produced two different CSV shapes across earlier slices
 # -- crm_export.py's Title Case columns (demo_leads.csv,
@@ -94,7 +107,7 @@ def load_leads(csv_path: str) -> pd.DataFrame:
     def _confidence(s):
         if pd.isna(s):
             return "Unknown"
-        return "⚠️ Verify manually" if s == "Web search" else "📄 PDF-grounded"
+        return VERIFY if s == "Web search" else PDF_GROUNDED
 
     normalized["confidence"] = normalized["source"].apply(_confidence)
     return normalized.sort_values("score", ascending=False).reset_index(drop=True)
@@ -112,25 +125,25 @@ def render_lead_dialog(row: pd.Series) -> None:
             "qualified lead."
         )
 
-    st.markdown("**Fit reason**")
+    st.markdown("**:material/psychology: Fit reason**")
     st.write(row["fit_reason"] if pd.notna(row["fit_reason"]) else "Not available")
 
     col1, col2 = st.columns(2)
     with col1:
-        st.markdown("**Location**")
+        st.markdown("**:material/location_on: Location**")
         location = ", ".join(
             str(v) for v in (row["state"], row["country"]) if pd.notna(v) and str(v).strip()
         )
         st.write(location or "Not found")
 
-        st.markdown("**Salesperson**")
+        st.markdown("**:material/person: Salesperson**")
         st.write(row["salesperson"] if pd.notna(row["salesperson"]) else "Not assigned")
     with col2:
-        st.markdown("**Territory**")
+        st.markdown("**:material/map: Territory**")
         st.write(row["territory"] if pd.notna(row["territory"]) else "Not found")
 
         if pd.notna(row["source"]):
-            st.markdown("**Source**")
+            st.markdown("**:material/description: Source**")
             st.write(row["source"])
 
 
@@ -138,11 +151,25 @@ def render_lead_dialog(row: pd.Series) -> None:
 # Page layout
 # =============================================================================
 
-st.markdown("# :material/storefront: Sales prospecting dashboard")
-st.caption(
-    "Triaged leads from a trade-show exhibitor list -- fit score, reason, "
-    "and where each score was grounded."
-)
+if DEMO_MODE:
+    # The fictional client's brand at the top: the app is shown as Brightline's own tool.
+    st.logo(str(BRAND_DIR / "brightline_mark.svg"), size="large")
+    st.image(
+        str(BRAND_DIR / "brightline_logo.svg"),
+        width=330,
+        alt="Brightline Sensor Co. (fictional company) logo",
+    )
+    st.title("Trade-show lead triage", icon=":material/sensors:")
+    st.caption(
+        ":yellow[**Fictional Plant Automation & Reliability Expo 2026**] · every exhibitor "
+        "scored for fit, routed to a rep, and traced to where the score came from."
+    )
+else:
+    st.title("Sales prospecting dashboard", icon=":material/sensors:")
+    st.caption(
+        "Triaged leads from a trade-show exhibitor list -- fit score, reason, "
+        "and where each score was grounded."
+    )
 
 if DEMO_MODE:
     st.info(
@@ -189,55 +216,89 @@ if leads.empty:
     st.warning("This file has no leads.")
     st.stop()
 
-# KPI row
-band_counts = leads["band"].value_counts()
-kpi_cols = st.columns(len(BAND_ORDER) + 1)
-with kpi_cols[0]:
-    st.metric("Total leads", len(leads))
-for col, band in zip(kpi_cols[1:], BAND_ORDER):
-    with col:
-        st.metric(band, int(band_counts.get(band, 0)))
+# KPI row: one card per band, each in its band's color
+with st.container(horizontal=True):
+    st.metric("Total leads", len(leads), icon=":material/groups:", border=True)
+    band_counts = leads["band"].value_counts()
+    for band in BAND_ORDER:
+        st.metric(
+            f":{BAND_BADGE_COLOR[band]}[{band} fit]",
+            int(band_counts.get(band, 0)),
+            icon=BAND_ICON[band],
+            border=True,
+        )
 
 if leads["source"].notna().any():
     grounded = int((leads["source"].notna() & (leads["source"] != "Web search")).sum())
     st.caption(
-        f":material/verified: {grounded} of {len(leads)} leads grounded directly from a "
-        f"PDF page -- no live search needed; {len(leads) - grounded} used live web search."
+        f":material/verified: :green[**{grounded} of {len(leads)}**] leads grounded directly "
+        f"from a PDF page, no live search needed; :orange[**{len(leads) - grounded}**] used "
+        "live web search."
     )
 
-# Filters
-with st.container(border=True):
-    st.markdown("**Filters**")
+# Filters and the fit chart side by side
+filter_col, chart_col = st.columns([1, 2], border=True)
+with filter_col:
+    st.markdown("**:material/filter_list: Filters**")
     band_filter = st.pills(
         "Fit band", options=BAND_ORDER, default=BAND_ORDER, selection_mode="multi"
     )
-    search = st.text_input("Search company name", placeholder="e.g. Acme")
+    search = st.text_input(
+        "Search company name", placeholder="e.g. pump", icon=":material/search:"
+    )
 
 filtered = leads[leads["band"].isin(band_filter or BAND_ORDER)]
 if search:
     filtered = filtered[filtered["company_name"].str.contains(search, case=False, na=False)]
 
-# Fit distribution chart
-with st.container(border=True):
-    st.markdown("**Fit distribution**")
-    chart_data = (
-        filtered["band"].value_counts().reindex(BAND_ORDER).fillna(0).reset_index()
-    )
+with chart_col:
+    st.markdown("**:material/bar_chart: Fit distribution**")
+    chart_data = filtered["band"].value_counts().reindex(BAND_ORDER).fillna(0).reset_index()
     chart_data.columns = ["band", "count"]
-    st.bar_chart(chart_data, x="band", y="count", height=200)
-
-# Leads table
-with st.container(border=True):
-    st.markdown(f"**Leads ({len(filtered)})**")
-    selection = st.dataframe(
-        filtered,
-        column_config={
-            "company_name": st.column_config.TextColumn(
-                "Company (click for details)", width="medium"
+    chart = (
+        alt.Chart(chart_data)
+        .mark_bar(cornerRadiusTopLeft=6, cornerRadiusTopRight=6)
+        .encode(
+            x=alt.X("band:N", sort=BAND_ORDER, title=None, axis=alt.Axis(labelAngle=0)),
+            y=alt.Y("count:Q", title="Leads", axis=alt.Axis(tickMinStep=1)),
+            color=alt.Color(
+                "band:N",
+                scale=alt.Scale(domain=BAND_ORDER, range=[BAND_HEX[b] for b in BAND_ORDER]),
+                legend=None,
             ),
-            "score": st.column_config.NumberColumn("Score", format="%d"),
-            "band": st.column_config.TextColumn("Band", width="small"),
-            "confidence": st.column_config.TextColumn("Confidence", width="small"),
+            tooltip=["band", "count"],
+        )
+        .properties(height=190)
+    )
+    st.altair_chart(chart, alt="Number of leads in each fit band")
+
+# Leads table: score bars and colored badges. The badge columns are lists (that's
+# what MultiselectColumn draws); the plain band/confidence columns stay for logic.
+view = filtered.assign(
+    band_tag=filtered["band"].map(lambda b: [b]),
+    confidence_tag=filtered["confidence"].map(lambda c: [c]),
+)
+with st.container(border=True):
+    st.markdown(f"**:material/table_chart: Leads ({len(filtered)})** · click a row for details")
+    selection = st.dataframe(
+        view,
+        column_config={
+            "company_name": st.column_config.TextColumn("Company", width="medium", pinned=True),
+            "score": st.column_config.ProgressColumn(
+                "Score", min_value=0, max_value=100, format="%d", width="small"
+            ),
+            "band_tag": st.column_config.MultiselectColumn(
+                "Band",
+                options=BAND_ORDER,
+                color=[BAND_BADGE_COLOR[b] for b in BAND_ORDER],
+                width="small",
+            ),
+            "confidence_tag": st.column_config.MultiselectColumn(
+                "Confidence",
+                options=[PDF_GROUNDED, VERIFY, "Unknown"],
+                color=["green", "orange", "gray"],
+                width="small",
+            ),
             "fit_reason": st.column_config.TextColumn("Fit reason", width="large"),
             "salesperson": st.column_config.TextColumn("Salesperson", width="small"),
             "territory": st.column_config.TextColumn("Territory", width="small"),
@@ -246,8 +307,8 @@ with st.container(border=True):
         column_order=[
             "company_name",
             "score",
-            "band",
-            "confidence",
+            "band_tag",
+            "confidence_tag",
             "fit_reason",
             "salesperson",
             "territory",
@@ -257,6 +318,7 @@ with st.container(border=True):
         on_select="rerun",
         selection_mode="single-row",
         key="leads_table",
+        alt="Scored leads: company, score, fit band, confidence, reason, rep, territory and source",
     )
 
 if selection.selection.rows:
