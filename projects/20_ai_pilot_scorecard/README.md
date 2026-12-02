@@ -1,5 +1,9 @@
 # Project 20: AI Pilot Scorecard
 
+**[Live demo ↗](https://ai-pilot-scorecard.thankfulsmoke-4fe5ce4e.westus3.azurecontainerapps.io)**, a fictional construction company. Your changes stay
+private to your browser tab. The first visit after a quiet spell takes a few
+seconds while the app wakes up.
+
 Run AI pilots the way an enablement team should: an idea goes through a go/no-go
 review, the "before" numbers are locked, the pilot runs, and the results earn a
 **scale, change, or stop** decision backed by real numbers. Then what works gets
@@ -9,7 +13,7 @@ handed off with a checklist.
 to help people write up ideas and summarize results. Claude will never supply a
 number or make a decision.
 
-Status: **all 7 slices built**: the core, HTML reports, Claude's intake coach and plan check, a Streamlit app, an eval, the results write-up and handoff package, and a deploy pipeline to Azure (going live once the Azure account is set up: [deploy/DEPLOY.md](deploy/DEPLOY.md)). See [SPEC.md](SPEC.md) for the
+Status: **all 7 slices built and live.** That's the core, HTML reports, Claude's intake coach and plan check, a Streamlit app, an eval, the results write-up and handoff package, and a deploy pipeline. Every merge to `main` that touches this project runs the tests and redeploys the [live demo](https://ai-pilot-scorecard.thankfulsmoke-4fe5ce4e.westus3.azurecontainerapps.io) on Azure Container Apps ([deploy/DEPLOY.md](deploy/DEPLOY.md)). See [SPEC.md](SPEC.md) for the
 whole plan.
 
 ## The app (Slice 4)

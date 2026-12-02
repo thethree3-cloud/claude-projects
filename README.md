@@ -10,11 +10,23 @@ tests, and setup notes.
 
 **Stack:** Python · Anthropic Claude API · Model Context Protocol (MCP) ·
 retrieval-augmented generation · structured outputs / tool use · SQL Server ·
-Docker · Streamlit · GitHub Actions CI
+Docker · Streamlit · GitHub Actions CI/CD · Azure Container Apps
 
 ---
 
 ## Projects
+
+### [20 — AI Pilot Scorecard](projects/20_ai_pilot_scorecard) · [**Live demo ↗**](https://ai-pilot-scorecard.thankfulsmoke-4fe5ce4e.westus3.azurecontainerapps.io)
+Runs AI pilots the way an enablement team should: ideas pass a go/no-go gate,
+the "before" numbers are locked before the pilot starts, and results earn a
+**scale, change, or stop** decision from fixed rules in code. Claude drafts the
+intake and a summary for leaders; a validator removes any number a person didn't
+give. **Measured:** on a 24-case eval, Claude Opus scored 96% with **0 invented
+numbers in 48 answers**, and the eval found and fixed two validator bugs. Deployed
+to Azure Container Apps by GitHub Actions with OIDC, so no secrets are stored.
+The public demo uses fictional data, gives each visitor a private copy, and
+leaves the Claude features off. 124 tests.
+`Python · Claude API · structured outputs · Streamlit · SQLite · Docker · Azure Container Apps · GitHub Actions`
 
 ### [11 — Natural-Language SQL Reporting Agent](projects/11_sql_reporting_agent)
 Answers plain-English reporting questions against a real SQL Server database:
