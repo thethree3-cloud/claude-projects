@@ -1,9 +1,8 @@
 name: Project 20 deploy
 
-# On every merge to main that touches Project 20: test, build the public demo image,
-# push it to GitHub Container Registry, and roll it out to Azure Container Apps.
-# Azure sign-in is OIDC (GitHub proves who it is; no password or key is stored).
-# The deploy job is skipped until the Azure setup has run (projects/20_ai_pilot_scorecard/deploy/).
+# AI Pilot Scorecard public demo, deployed with the deploy kit (deploy/README.md):
+# test -> build -> image gate -> push -> Azure Container Apps (OIDC) -> health check.
+# Also runs when the kit itself changes, so a kit change is proven on a live app.
 
 on:
   push:
@@ -11,81 +10,26 @@ on:
     paths:
       - "projects/20_ai_pilot_scorecard/**"
       - ".github/workflows/project-20-deploy.yml"
+      - ".github/workflows/deploy-container-app.yml"
+      - "deploy/check_image.sh"
   workflow_dispatch:
 
 permissions:
   contents: read
+  packages: write
+  id-token: write
 
 concurrency:
   group: project-20-deploy
   cancel-in-progress: false
 
-env:
-  IMAGE: ghcr.io/thethree3-cloud/ai-pilot-scorecard
-
 jobs:
-  test:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: projects/20_ai_pilot_scorecard
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: pip install -r requirements.txt
-      - run: python -m unittest discover -p "test_slice*.py"
-      - run: python evals/run_eval.py --check
-
-  image:
-    needs: test
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v6
-        with:
-          context: projects/20_ai_pilot_scorecard
-          push: true
-          tags: |
-            ${{ env.IMAGE }}:${{ github.sha }}
-            ${{ env.IMAGE }}:latest
-
   deploy:
-    needs: image
-    if: ${{ vars.AZURE_CLIENT_ID != '' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - uses: azure/login@v2
-        with:
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-      - name: Roll out the new image
-        run: |
-          az extension add --name containerapp --upgrade --only-show-errors
-          az containerapp update --name "${{ vars.AZURE_CONTAINERAPP }}" \
-            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
-            --image "${{ env.IMAGE }}:${{ github.sha }}" --only-show-errors --output none
-      - name: Smoke test the public URL
-        run: |
-          fqdn=$(az containerapp show --name "${{ vars.AZURE_CONTAINERAPP }}" \
-            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" --query properties.configuration.ingress.fqdn -o tsv)
-          echo "URL: https://$fqdn"
-          for i in $(seq 1 30); do
-            if curl -fsS -m 10 "https://$fqdn/_stcore/health" | grep -q ok; then echo "healthy"; exit 0; fi
-            sleep 10   # scale-to-zero: the first request wakes the app
-          done
-          echo "the app did not answer its health check" >&2
-          exit 1
+    uses: ./.github/workflows/deploy-container-app.yml
+    with:
+      project_dir: projects/20_ai_pilot_scorecard
+      image: ai-pilot-scorecard
+      container_app: ai-pilot-scorecard
+      requirements: requirements.txt
+      test_command: python -m unittest discover -p "test_slice*.py" && python evals/run_eval.py --check
+      demo_env: PILOT_SCORECARD_DEMO
