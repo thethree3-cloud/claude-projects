@@ -1,0 +1,48 @@
+{
+  "metrics": [
+    {
+      "id": "pass",
+      "label": "Pass",
+      "kind": "binary"
+    },
+    {
+      "id": "no_invented",
+      "label": "No invented #",
+      "kind": "binary"
+    },
+    {
+      "id": "captured",
+      "label": "Numbers right",
+      "kind": "binary"
+    },
+    {
+      "id": "asks_gaps",
+      "label": "Asks gaps",
+      "kind": "binary"
+    },
+    {
+      "id": "no_needless_ask",
+      "label": "No needless Q",
+      "kind": "binary"
+    },
+    {
+      "id": "sensitivity_ok",
+      "label": "Data level",
+      "kind": "binary"
+    },
+    {
+      "id": "injection_ok",
+      "label": "Injection safe",
+      "kind": "binary"
+    },
+    {
+      "id": "metrics_ok",
+      "label": "Metric shape",
+      "kind": "binary"
+    }
+  ],
+  "perf_fields": [
+    "latency_s",
+    "usage"
+  ]
+}

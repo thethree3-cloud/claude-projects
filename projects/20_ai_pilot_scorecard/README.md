@@ -9,7 +9,7 @@ handed off with a checklist.
 to help people write up ideas and summarize results. Claude will never supply a
 number or make a decision.
 
-Status: **Slices 1–4 of 7**: the core, the HTML reports, Claude's intake coach and plan check, and a Streamlit app. See [SPEC.md](SPEC.md) for the
+Status: **Slices 1–5 of 7**: the core, the HTML reports, Claude's intake coach and plan check, a Streamlit app, and an eval. See [SPEC.md](SPEC.md) for the
 whole plan.
 
 ## The app (Slice 4)
@@ -111,6 +111,20 @@ python cli.py coach --text "..." --dry-run                       # save the requ
   request and raw answer is saved in `data/llm_input/` (gitignored). Needs
   `ANTHROPIC_API_KEY` in the repo's `.env`.
 
+## Measured (Slice 5)
+
+The intake coach was evaluated on 24 fictional pitches × 2 reps, graded by code. The
+cases include ranges, "a month", "an hour", missing information and prompt-injection
+attempts.
+
+| | Pass | Invented numbers | Cost / answer |
+|---|---|---|---|
+| **Opus 5.5 (shipping)** | **96%** | **0 in 48 answers** | $0.039 |
+| Haiku 5.5 | 77% | 6 of 48 | $0.0009 |
+
+Reading every failure found three grader errors (fixed, re-scored for free) and two product
+bugs (fixed). Details: [evals/RESULTS.md](evals/RESULTS.md).
+
 ## What it enforces
 
 - **The baseline comes first.** Metrics are fixed and "before" numbers are taken
@@ -155,7 +169,7 @@ used.
 python -m unittest discover -p "test_slice*.py"
 ```
 
-81 tests:
+100 tests:
 - **Slice 1:** hand-worked math, every rule boundary (including a floating-point bug
   they caught at the exact 10% limit), the enforced order, CSV import, the demo
   outcomes and a full command-line run.
@@ -171,6 +185,9 @@ python -m unittest discover -p "test_slice*.py"
   without a reason is refused) and handoff. Also the Claude draft (fake client) with
   consent, a free plan check vs. a paid one on click, refused steps, and settings
   changing a recommendation.
+- **Slice 5:** the eval's cases, grader (perfect answers pass, empty and bad ones fail), runner
+  (resume, errors kept out of scores, wrong-model check, approval gate, free re-grading), and the
+  validator fixes the eval found.
 
 CI runs them on every change.
 

@@ -4,7 +4,18 @@
 lifecycle, math, decision rules, CLI with CSV import, fictional demo, CI (PR #17).
 Slice 2: `report.py` HTML pilot report + portfolio page, `cli.py report` (PR #18).
 Slice 3: `coach.py` intake coach + plan check, `validate.py`, `cli.py coach` / `check`, live-checked (PR #19).
-Slice 4: Streamlit app (`streamlit_app.py`, `app_pages/`, `app_state.py`), 81 tests.
+Slice 4: Streamlit app (`streamlit_app.py`, `app_pages/`, `app_state.py`) (PR #20).
+Slice 5: intake coach eval, `evals/` ([RESULTS.md](evals/RESULTS.md)). 100 tests.
+
+- **Slice 5 results.** 24 hand-written cases × 2 reps, code-graded on the raw answer:
+  - **Opus 5.5 passes 96%** (46/48) with **0 invented numbers**.
+  - Haiku 5.5 passes 77%.
+  - **Decision 4 settled: keep Opus.** Haiku is 40× cheaper, but it turned "120 a month" into a
+    weekly 120.
+  - Reading every failure found 3 grader errors and 2 product bugs, all fixed:
+    - "twice" in Claude's text was treated as a number.
+    - A monthly or daily count called weekly got past the validator.
+  - Spend $1.90.
 
 - **Slice 4 notes.** The app is a thin layer: every button calls a `lifecycle.py`
   step, every number comes from `scorecard.build()`, and every Claude answer goes

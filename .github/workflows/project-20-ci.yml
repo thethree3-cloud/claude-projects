@@ -30,6 +30,10 @@ jobs:
         working-directory: projects/20_ai_pilot_scorecard
         run: python -m unittest discover -p "test_slice*.py" -v
 
+      - name: Intake eval grader check (free, no API calls)
+        working-directory: projects/20_ai_pilot_scorecard
+        run: python evals/run_eval.py --check
+
       - name: Build the demo
         working-directory: projects/20_ai_pilot_scorecard
         run: python cli.py demo --out "$RUNNER_TEMP/demo.db" && python cli.py --db "$RUNNER_TEMP/demo.db" portfolio
