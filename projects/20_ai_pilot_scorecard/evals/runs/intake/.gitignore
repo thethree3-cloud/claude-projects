@@ -1,0 +1,5 @@
+# Generated or duplicate eval output: keep results.jsonl, traces/ and _state.json in git.
+*/calls/
+report.html
+trajectory/
+harness_approved.txt

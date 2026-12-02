@@ -49,11 +49,19 @@ def _value(token):
     return float(token.replace(",", ""))
 
 
-def numbers_in(text):
-    """Every number in a piece of text, as floats (digits and number words)."""
+# Counted as a number when a person writes it ("twice a day" allows a 2), but not when
+# checking what Claude wrote: "entered twice" is ordinary language (the full eval run
+# caught a good metric suggestion being removed for it).
+ORDINARY_IN_OUTPUT = {"twice"}
+
+
+def numbers_in(text, output=False):
+    """Every number in a piece of text, as floats (digits and number words).
+    output=True: checking Claude's text, where some number words are just words."""
     text = str(text or "")
     found = {_value(t) for t in _NUM.findall(text)}
-    found |= {float(WORDS[w.lower()]) for w in _WORD.findall(text)}
+    found |= {float(WORDS[w.lower()]) for w in _WORD.findall(text)
+              if not (output and w.lower() in ORDINARY_IN_OUTPUT)}
     return found
 
 
@@ -61,15 +69,25 @@ def allowed_numbers(*sources):
     out = set()
     for s in sources:
         out |= numbers_in(s)
+        if _ONE_UNIT.search(str(s or "")):
+            out.add(1.0)              # "an hour" -> writing "1 hour" isn't inventing a number
     return out
 
+
+# "an hour", "a week": the person gave the number 1 without writing it. Accepted only
+# in a stated number's own quote, and only right before a time unit.
+_ONE_UNIT = re.compile(r"\ban?\s+(minute|hour|day|week|month)s?\b", re.I)
+
+_OTHER_PERIOD = re.compile(r"\b(day|days|daily|month|months|monthly|year|years|yearly|annual|annually)\b|\bper (shift|job)\b",
+                           re.I)
+_WEEK = re.compile(r"\bweek|\bweekly\b|\bsemana", re.I)
 
 # Names, not quantities: the review steps are called "Gate 1" and "Gate 2".
 _LABELS = re.compile(r"\bgate\s*[12]\b", re.I)
 
 
 def _new_numbers(text, allowed):
-    return sorted(n for n in numbers_in(_LABELS.sub("gate", str(text or ""))) if n not in allowed)
+    return sorted(n for n in numbers_in(_LABELS.sub("gate", str(text or "")), output=True) if n not in allowed)
 
 
 def _fmt(n):
@@ -121,8 +139,15 @@ def intake(answer, submission):
         if not quote or _norm(quote) not in _norm(submission):
             removed.append(f"stated number {_fmt(float(value))}: the quote isn't in what the person wrote")
             continue
-        if float(value) not in numbers_in(quote):
+        if float(value) not in numbers_in(quote) and not (float(value) == 1 and _ONE_UNIT.search(quote)):
             removed.append(f"stated number {_fmt(float(value))} doesn't appear in its quote {quote!r}")
+            continue
+        period = f"{s.get('unit') or ''} {quote}"
+        if s["what"] == "volume_per_week" and _OTHER_PERIOD.search(period) and not _WEEK.search(period):
+            # "120 a month" or "twice a day" is not a weekly count; converting it would be
+            # inventing one. Found by the eval: the quote held the number, so it got through.
+            removed.append(f"stated number {_fmt(float(value))}: called weekly volume, but it's per day/month/year "
+                           f"({quote!r})")
             continue
         stated.append({"what": s["what"], "value": float(value), "unit": str(s.get("unit") or "")[:40], "quote": quote})
 
