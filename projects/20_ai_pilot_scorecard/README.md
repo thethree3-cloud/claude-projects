@@ -9,12 +9,12 @@ handed off with a checklist.
 to help people write up ideas and summarize results. Claude will never supply a
 number or make a decision.
 
-Status: **Slices 1–2 of 7** (the core and the HTML reports, with no AI yet). See [SPEC.md](SPEC.md) for the
+Status: **Slices 1–3 of 7**: the core, the HTML reports, and the first AI help (intake coach and plan check). See [SPEC.md](SPEC.md) for the
 whole plan.
 
 ## Try it
 
-Standard library only: no installs, no API key.
+Slices 1–2 use only the standard library. Slice 3 needs the `anthropic` SDK and `python-dotenv`.
 
 ```bash
 cd projects/20_ai_pilot_scorecard
@@ -47,6 +47,36 @@ The demo is a **fictional** construction company with one pilot for each outcome
 | HR policy chatbot | **Rejected** at Gate 1, with a reason |
 | Meeting-notes summaries | Waiting at Gate 1 |
 | Equipment log reader | Still an idea |
+
+## Where Claude helps (Slice 3)
+
+```bash
+python cli.py coach --text "Our estimators count items from the drawings by hand. It takes about 30 hours per estimate and we do six a week."
+python cli.py coach --file idea.txt --save                       # create the pilot (status: idea)
+python cli.py check 6                                            # plan check before Gate 1
+python cli.py coach --text "..." --dry-run                       # save the request, send nothing
+```
+
+- **Intake coach:** you describe the problem in your own words. Claude drafts the
+  submission and asks about what's missing. Every field is tagged **"you said"** or
+  **"SUGGESTED, please confirm"**, and every number you gave is shown with your
+  exact words. `--save` keeps only what you said. Claude's suggested title, approach
+  and metrics are saved only with `--accept-suggestions`.
+- **Plan check:** code checks the plan first (missing metrics or volume, sensitive
+  data, no costs). Then Claude adds judgment, like a metric that can't be measured the
+  same way before and after, or a scope too big to pilot.
+- **Claude never supplies a number.** `validate.py` removes any field, question or
+  note that brings in a number you didn't give. It compares values, so "1,200" and
+  "1200" match and "six" counts as 6. Each number Claude reports from your text must
+  quote your words. Every removal is shown.
+- **Nothing Claude writes can act.** There are no tools. Claude's draft can't set a
+  status, make a decision, or change the math. Code asks a follow-up question for
+  any required field Claude left empty.
+- **Untrusted input:** submission text is wrapped and treated as data, and an
+  injection that "works" is still caught by the number rule. Model:
+  `claude-opus-5-5` at medium effort, with server-side refusal fallback. Every
+  request and raw answer is saved in `data/llm_input/` (gitignored). Needs
+  `ANTHROPIC_API_KEY` in the repo's `.env`.
 
 ## What it enforces
 
@@ -92,13 +122,17 @@ used.
 python -m unittest discover -p "test_slice*.py"
 ```
 
-49 tests:
+73 tests:
 - **Slice 1:** hand-worked math, every rule boundary (including a floating-point bug
   they caught at the exact 10% limit), the enforced order, CSV import, the demo
   outcomes and a full command-line run.
 - **Slice 2:** page safety (hostile text escaped, no scripts, no inline styles, no
   outside links, valid nesting), numbers matching the scorecard, and each section
   appearing only when it should.
+- **Slice 3:** a fake Claude client whose answers misbehave (invented numbers in
+  every field, two primary metrics, bad values, an injection that worked) to prove
+  the validator and the save rules contain them. Also refusals, truncation, bad JSON,
+  dry runs, and logs. Nothing is sent or billed.
 
 CI runs them on every change.
 
@@ -112,5 +146,7 @@ CI runs them on every change.
 | `rules.py` | Scale / change / stop / measure more |
 | `scorecard.py` | One pilot's numbers and recommendation; portfolio totals |
 | `report.py` | HTML pilot report and portfolio page |
+| `coach.py` | Intake coach and plan check (Claude), code checks |
+| `validate.py` | Removes anything Claude brought in that a person didn't give |
 | `cli.py` | Command line |
 | `demo.py` | The fictional demo company |

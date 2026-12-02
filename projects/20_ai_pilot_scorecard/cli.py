@@ -64,6 +64,58 @@ def render(card):
     return "\n".join(lines)
 
 
+SOURCE_WORDS = {"from_you": "you said", "suggested": "SUGGESTED, please confirm", "missing": "missing"}
+
+
+def render_draft(result):
+    d = result["draft"]
+    lines = ["Draft submission (Claude's draft, checked by code; nothing is saved without --save):", ""]
+    for name, f in d["fields"].items():
+        value = f["value"] or "-"
+        lines.append(f"  {name:<17}{value}")
+        lines.append(f"  {'':<17}({SOURCE_WORDS[f['source']]})")
+    if d["stated_numbers"]:
+        lines += ["", "Numbers you gave:"]
+        for n in d["stated_numbers"]:
+            lines.append(f"  {n['what']:<17}{num(n['value'])} {n['unit']}   \"{n['quote']}\"")
+    if d["suggested_metrics"]:
+        lines += ["", "Suggested metrics (please confirm):"]
+        for m in d["suggested_metrics"]:
+            lines.append(f"  [{m['kind']}] {m['name']} ({m['unit']}, {m['direction']} is better)")
+            if m["how_to_measure"]:
+                lines.append(f"      how to measure: {m['how_to_measure']}")
+    if d["questions"]:
+        lines += ["", "Questions before this can go to Gate 1:"]
+        lines += [f"  - {q}" for q in d["questions"]]
+    if d["notes"]:
+        lines += ["", f"Notes: {d['notes']}"]
+    if result["removed"]:
+        lines += ["", "Removed by the checker (Claude may not supply numbers or invalid values):"]
+        lines += [f"  - {r}" for r in result["removed"]]
+    info = result["info"]
+    lines += ["", f"[{info['model']}, {info['input_tokens']} in / {info['output_tokens']} out tokens"
+                  f"{', fallback model used' if info['fallback_used'] else ''}; log: {result['log']}]"]
+    return "\n".join(lines)
+
+
+def render_check(result):
+    lines = ["Plan check", "", "Found by code:"]
+    lines += [f"  [{i['severity'].upper()}] {i['message']}" for i in result["code"]] or ["  nothing"]
+    if result.get("dry_run"):
+        lines += ["", f"Dry run: Claude's request saved to {result['log']} (nothing sent)."]
+        return "\n".join(lines)
+    lines += ["", "Claude's review:"]
+    lines += [f"  [{i['severity'].upper()}] ({i['topic']}) {i['message']}" for i in result["claude"]["issues"]] \
+        or ["  no further issues"]
+    if result["claude"]["summary"]:
+        lines += ["", f"  {result['claude']['summary']}"]
+    if result["removed"]:
+        lines += ["", "Removed by the checker:"] + [f"  - {r}" for r in result["removed"]]
+    info = result["info"]
+    lines += ["", f"[{info['model']}, {info['input_tokens']} in / {info['output_tokens']} out tokens; log: {result['log']}]"]
+    return "\n".join(lines)
+
+
 def render_list(conn):
     rows = [f"{'#':>3}  {'Status':<14}{'Rd':>3}  {'Recommendation':<15}Title"]
     for p in conn.execute("SELECT * FROM pilots ORDER BY id"):
@@ -167,6 +219,19 @@ def build_parser():
     for f in ("user-guide", "security-brief", "training-done"):
         sp.add_argument(f"--{f}", action="store_true")
 
+    sp = sub.add_parser("coach", help="Claude drafts a submission from your own words (asks before saving)")
+    src = sp.add_mutually_exclusive_group(required=True)
+    src.add_argument("--text", help="describe the slow or error-prone task in your own words")
+    src.add_argument("--file", help="a text file with the description")
+    sp.add_argument("--save", action="store_true", help="create the pilot from the draft (status: idea)")
+    sp.add_argument("--accept-suggestions", action="store_true",
+                    help="with --save: also save Claude's suggested fields and metrics")
+    sp.add_argument("--dry-run", action="store_true", help="save the request to data/llm_input/ without sending it")
+
+    sp = sub.add_parser("check", help="plan check before Gate 1: code checks, then Claude's review")
+    sp.add_argument("pilot", type=int)
+    sp.add_argument("--dry-run", action="store_true", help="code checks only; save Claude's request without sending")
+
     sp = sub.add_parser("report", help="write HTML pages: every pilot plus the portfolio, or just the pilots given")
     sp.add_argument("pilots", type=int, nargs="*")
     sp.add_argument("--out", default=None, help="folder (default: data/reports)")
@@ -260,6 +325,24 @@ def run(argv, out=sys.stdout):
     elif c == "handoff-done":
         lc.hand_off(conn, args.pilot, by)
         print("Handed off.", file=out)
+    elif c == "coach":
+        import coach
+        text = args.text if args.text is not None else open(args.file, encoding="utf-8").read()
+        result = coach.coach_intake(text, dry_run=args.dry_run)
+        if result.get("dry_run"):
+            print(f"Dry run: request saved to {result['log']} (nothing sent).", file=out)
+            return 0
+        print(render_draft(result), file=out)
+        if args.save:
+            pid, skipped = coach.save_draft(conn, result["draft"], args.accept_suggestions, actor=by)
+            print(f"\nSaved as pilot #{pid} (status: idea).", file=out)
+            if skipped:
+                print(f"Not saved (Claude's suggestions; add --accept-suggestions to keep them): "
+                      f"{', '.join(skipped)}", file=out)
+    elif c == "check":
+        import coach
+        result = coach.check_plan(conn, args.pilot, dry_run=args.dry_run)
+        print(render_check(result), file=out)
     elif c == "report":
         import report
         paths = report.save_all(conn, args.out or report.DEFAULT_DIR, args.pilots or None)
@@ -277,7 +360,10 @@ def run(argv, out=sys.stdout):
 def main(argv=None):
     try:
         return run(sys.argv[1:] if argv is None else argv)
-    except (lc.StepError, LookupError, ValueError) as e:
+    except Exception as e:  # noqa: BLE001 - every refusal below reads as "Not done: <why>"
+        import coach
+        if not isinstance(e, (lc.StepError, LookupError, ValueError, OSError, coach.CoachError)):
+            raise
         print(f"Not done: {e}", file=sys.stderr)
         return 1
 
