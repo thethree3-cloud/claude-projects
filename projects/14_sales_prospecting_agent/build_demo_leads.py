@@ -6,7 +6,8 @@
 
 Everything it reads is fictional (generate_sample_data.py: Brightline Sensor Co., the
 Fictional Plant Automation & Reliability Expo, 25 invented exhibitors). It writes
-demo/demo_leads.csv (or demo/pilot_leads.csv with --only), plus demo/BUILD.md recording
+demo/demo_leads.csv (or demo/pilot_leads.csv with --only) and copies the fictional input
+PDFs it read next to it, plus demo/BUILD.md recording
 how the file was made, what it cost and the token counts from the API's own usage fields.
 
 It makes paid Claude calls (the project's model, plus web search for exhibitors with no
@@ -15,6 +16,7 @@ profile page), so it's run by hand, never in CI. The demo app only reads its out
 
 import argparse
 import csv
+import shutil
 import sys
 import time
 from datetime import date
@@ -126,6 +128,11 @@ def main(argv=None):
         writer = csv.DictWriter(f, fieldnames=FIELDNAMES)
         writer.writeheader()
         writer.writerows(rows_out)
+    if out.name == "demo_leads.csv":
+        # The demo offers the input PDFs for download; ship the exact ones this run read,
+        # so every "page N" source in the lead file points at the right page.
+        for name in ("sample_expo_exhibitors.pdf", "sample_exhibitor_profiles.pdf"):
+            shutil.copyfile(data / name, DEMO_DIR / name)
 
     elapsed = time.time() - started
     bands = {b: sum(r["band"] == b for r in rows) for b in ("High", "Medium", "Low", "Unknown")}

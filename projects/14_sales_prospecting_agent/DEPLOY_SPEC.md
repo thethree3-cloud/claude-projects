@@ -8,7 +8,15 @@
 - a `score_fit` bug fix
 - the fictional-data guard (`test_demo_data.py`)
 
-141 tests. Slices 2–4 are next.
+141 tests.
+
+**Slice 2 was built 2026-12-02:** demo mode (`PROSPECTING_DEMO=1`) reads only `demo/`,
+with a banner, the two fictional input PDFs to download (committed in `demo/`, the exact
+files the build read, checked page by page against the lead sources), and no file picker.
+`test_streamlit_app.py` adds 11 AppTest tests, including a decoy lead file in the data folder
+that demo mode must not show. Checked in the running app over the agent API, except opening
+a lead: the agent API can't select a table row, so the dialog is covered by AppTest only.
+153 tests. Slices 3–4 are next.
 
 ## One line
 

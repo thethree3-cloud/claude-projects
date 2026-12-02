@@ -764,6 +764,22 @@ If `data/` has no lead CSVs yet, run `generate_sample_data.py` for
 fictional sample data or `run_full_exhibitor_list.py` against a real
 exhibitor PDF first.
 
+**Demo mode**, the version that goes online, reads only the committed
+fictional files in `demo/` and never `data/`. It shows a banner saying the
+data is fictional and that HubSpot and Claude aren't connected, and offers
+the two fictional input PDFs for download, so visitors can check each
+lead's "page N" source against the page itself. How the demo leads were
+made, and what that cost: [demo/BUILD.md](demo/BUILD.md).
+
+```bash
+PROSPECTING_DEMO=1 streamlit run streamlit_app.py
+```
+
+`test_streamlit_app.py` covers it with AppTest: the banner, the 25 demo
+leads and band totals, the downloads, filters, opening a lead (its source
+page, or the "verify manually" warning for a web-searched one), and a
+decoy lead file in the data folder that demo mode must never show.
+
 ## Tests
 
 ```bash

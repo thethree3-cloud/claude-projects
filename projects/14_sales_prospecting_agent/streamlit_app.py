@@ -8,8 +8,13 @@ score was grounded (a specific PDF page, or a live web search).
 Reads whatever lead CSVs already exist in data/ -- data/ is gitignored, so
 this app never ships with real exhibitor data; run the pipeline first to
 generate something to view.
+
+Demo mode (PROSPECTING_DEMO=1, set in the public image) reads only demo/: the
+committed lead file built by the real pipeline on the fictional trade show (see
+demo/BUILD.md), plus the fictional input PDFs for download. It never looks at data/.
 """
 
+import os
 from pathlib import Path
 
 import pandas as pd
@@ -22,7 +27,20 @@ st.set_page_config(
     layout="wide",
 )
 
-DATA_DIR = Path(__file__).resolve().parent / "data"
+HERE = Path(__file__).resolve().parent
+DEMO_MODE = os.environ.get("PROSPECTING_DEMO") == "1"
+DEMO_DIR = HERE / "demo"
+DEMO_LEADS = DEMO_DIR / "demo_leads.csv"
+DEMO_PDFS = [
+    ("Exhibitor list (pipeline input)", "sample_expo_exhibitors.pdf"),
+    ("Exhibitor profiles (the pages the sources cite)", "sample_exhibitor_profiles.pdf"),
+]
+README_URL = (
+    "https://github.com/thethree3-cloud/claude-projects/tree/main/"
+    "projects/14_sales_prospecting_agent#readme"
+)
+# Overridable so tests can point it at a temp folder.
+DATA_DIR = Path(os.environ.get("PROSPECTING_DATA_DIR", HERE / "data"))
 PREFERRED_FILE = "full_real_exhibitor_run.csv"
 
 BAND_ORDER = ["High", "Medium", "Low", "Unknown"]
@@ -48,6 +66,8 @@ COLUMN_ALIASES = {
 
 
 def _find_lead_csvs() -> list[Path]:
+    if DEMO_MODE:
+        return [DEMO_LEADS]
     if not DATA_DIR.exists():
         return []
     return sorted(DATA_DIR.glob("*.csv"), key=lambda p: p.stat().st_mtime, reverse=True)
@@ -124,6 +144,26 @@ st.caption(
     "and where each score was grounded."
 )
 
+if DEMO_MODE:
+    st.info(
+        "Fictional trade show and fictional client (Brightline Sensor Co., an "
+        "industrial-sensor maker). HubSpot and Claude aren't connected in this demo: "
+        "these leads are the saved output of the real pipeline, run once on the "
+        f"fictional exhibitor PDFs below. [How it works]({README_URL})",
+        title="Demo with fictional data",
+        icon=":material/science:",
+    )
+    with st.container(horizontal=True):
+        for label, name in DEMO_PDFS:
+            st.download_button(
+                label,
+                data=(DEMO_DIR / name).read_bytes(),
+                file_name=name,
+                mime="application/pdf",
+                icon=":material/download:",
+                on_click="ignore",
+            )
+
 csv_files = _find_lead_csvs()
 if not csv_files:
     st.warning(
@@ -136,9 +176,13 @@ if not csv_files:
 default_index = next(
     (i for i, p in enumerate(csv_files) if p.name == PREFERRED_FILE), 0
 )
-selected_file = st.selectbox(
-    "Lead file", options=csv_files, index=default_index, format_func=lambda p: p.name
-)
+if len(csv_files) == 1:
+    selected_file = csv_files[0]
+    st.caption(f"Lead file: `{selected_file.name}`")
+else:
+    selected_file = st.selectbox(
+        "Lead file", options=csv_files, index=default_index, format_func=lambda p: p.name
+    )
 
 leads = load_leads(str(selected_file))
 if leads.empty:

@@ -13,6 +13,8 @@ from pathlib import Path
 
 import generate_sample_data as sample
 from build_demo_leads import FIELDNAMES
+from extract_exhibitor_profiles import extract_exhibitor_profiles
+from extract_exhibitors import extract_company_names
 
 DEMO = Path(__file__).resolve().parent / "demo"
 LEADS = DEMO / "demo_leads.csv"
@@ -67,6 +69,15 @@ class DemoLeadFile(unittest.TestCase):
             else:
                 band = "High" if score >= 70 else "Medium" if score >= 40 else "Low"
                 self.assertEqual(r["band"], band, r["company_name"])
+
+    def test_downloadable_pdfs_are_the_ones_the_sources_cite(self):
+        # The demo offers these PDFs for download, so each "page N" must be that PDF's page.
+        self.assertEqual(extract_company_names(str(DEMO / "sample_expo_exhibitors.pdf")), sample.EXHIBITORS)
+        pages = {p["name"]: Path(p["source"]).name
+                 for p in extract_exhibitor_profiles(str(DEMO / "sample_exhibitor_profiles.pdf"))}
+        self.assertEqual(set(pages), {p["name"] for p in sample.EXHIBITOR_PROFILES})
+        for r in (r for r in self.rows if r["source"] != "Web search"):
+            self.assertEqual(r["source"], pages[r["company_name"]], r["company_name"])
 
     def test_build_note_exists(self):
         self.assertIn("fictional", (DEMO / "BUILD.md").read_text(encoding="utf-8"))
