@@ -1,0 +1,21 @@
+# Keep the image to what the app runs. Nothing private or generated goes in.
+data/
+**/__pycache__/
+test_*.py
+docs/
+Dockerfile
+.dockerignore
+*.md
+!requirements.txt
+.env
+**/.env
+
+# Eval: keep cases.py and the one recorded trace the demo shows; drop the rest.
+evals/runs/intake/v1/
+evals/runs/intake/baseline/results.jsonl
+evals/runs/intake/baseline/calls/
+evals/runs/intake/baseline/traces/*
+!evals/runs/intake/baseline/traces/daily-safety-reports_rep0.json
+evals/runs/intake/report.html
+evals/runs/intake/trajectory/
+evals/runs/intake/harness_approved.txt

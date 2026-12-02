@@ -32,13 +32,13 @@ with st.form("settings_form", border=False):
             st.session_state["flash"] = "Settings saved."
             st.rerun()
 
-if s.db_path() == s.DEFAULT_DB:
+if s.demo_mode() or s.db_path() == s.DEFAULT_DB:
     st.divider()
     st.markdown("**Demo data**")
     st.caption("Rebuild the fictional demo company. Anything you added to the demo database is lost.")
     if st.button("Reset the demo", icon=":material/restart_alt:", key="reset_demo"):
         c.close()
-        demo.build(s.DEFAULT_DB)
+        demo.build(s.db_path())
         st.session_state.pop("pilot_id", None)
         st.session_state["flash"] = "Demo rebuilt."
         st.rerun()

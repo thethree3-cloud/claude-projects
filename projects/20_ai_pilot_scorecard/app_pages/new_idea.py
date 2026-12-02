@@ -6,6 +6,31 @@ import lifecycle as lc
 from rules import num
 
 c = s.conn()
+EXAMPLE_CASE = "daily-safety-reports"
+
+
+@st.cache_data
+def recorded_example():
+    """A real Opus draft from the eval run (evals/runs/intake), cleaned by validate.intake like a live one."""
+    import json
+    import sys
+    from pathlib import Path
+
+    import validate
+    here = Path(__file__).resolve().parents[1]
+    trace = here / "evals" / "runs" / "intake" / "baseline" / "traces" / f"{EXAMPLE_CASE}_rep0.json"
+    if not trace.exists():
+        return None
+    sys.path.insert(0, str(here / "evals"))
+    import cases
+    text = cases.get(EXAMPLE_CASE)["text"]
+    answer = json.loads(json.loads(trace.read_text())[-1]["content"])
+    draft, removed = validate.intake(answer, text)
+    return {"text": text, "result": {"draft": draft, "removed": removed,
+                                     "info": {"model": "claude-opus-5-5 (recorded)", "input_tokens": "-",
+                                              "output_tokens": "-", "fallback_used": False}}}
+
+
 SOURCE = {"from_you": ("you said", "green"), "suggested": ("suggested, please confirm", "violet"),
           "missing": ("missing", "gray")}
 
@@ -16,10 +41,20 @@ if mode == "Describe it (Claude drafts)":
     st.caption("Describe a slow or error-prone task in your own words: what happens, how long it takes, "
                "how often, and what kind of data is involved. Claude drafts the submission and asks about "
                "what's missing. It never fills in a number you didn't give.")
+    if s.demo_mode():
+        # No key in the cloud: show a real draft Claude wrote during the eval instead, put
+        # through the same validator and the same display as a live one.
+        st.info(s.CLAUDE_OFF, icon=":material/key_off:")
+        example = recorded_example()
+        if example:
+            st.markdown(f"**Here is a real draft Claude wrote during the eval**, for this description:\n\n"
+                        f"> {example['text']}")
+            st.session_state["coach_result"] = example["result"]
     with st.form("coach_form", border=False):
-        text = st.text_area("Your description", height=160, max_chars=coach.MAX_SUBMISSION_CHARS, key="coach_text")
+        text = st.text_area("Your description", height=160, max_chars=coach.MAX_SUBMISSION_CHARS, key="coach_text",
+                            disabled=s.demo_mode())
         if st.form_submit_button("Draft it with Claude", type="primary", icon=":material/edit_note:",
-                                 help="One paid Claude call (a few cents)."):
+                                 help="One paid Claude call (a few cents).", disabled=s.demo_mode()):
             if not text.strip():
                 st.error("Write a description first.")
             else:

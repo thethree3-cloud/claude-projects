@@ -7,7 +7,23 @@ Slice 3: `coach.py` intake coach + plan check, `validate.py`, `cli.py coach` / `
 Slice 4: Streamlit app (`streamlit_app.py`, `app_pages/`, `app_state.py`) (PR #20).
 Slice 5: intake coach eval, `evals/` ([RESULTS.md](evals/RESULTS.md)) (PR #21).
 Slice 6: `writeup.py` results summary (Claude) + `handoff.py` one-pager (code), `cli.py writeup` /
-`handoff-doc`, app and report. 117 tests.
+`handoff-doc`, app and report (PR #22).
+Slice 7: public demo image + deploy pipeline (`Dockerfile`, `deploy/`, `project-20-deploy.yml`). 124 tests.
+Not live yet: needs Alan's Azure account (deploy/DEPLOY.md).
+
+- **Slice 7 notes.** Decided with Alan:
+  - Claude is **off** in the public demo, with no key in the cloud.
+  - **Each visitor gets a private demo copy**: a temporary SQLite file per session.
+  - The image lives on **GitHub Container Registry**.
+  - Azure Container Apps, scale to zero, no log workspace.
+  - Azure sign-in is OIDC, scoped to this repo's `main` and Contributor on one resource
+    group.
+
+  The container checked out locally: healthy, all pages load in about 1–1.5 s, the
+  Claude buttons are disabled, no API key, no `data/`. Headless-Edge screenshots of
+  Streamlit were unreliable (blank on some first loads, in and out of Docker), so the
+  container was checked over the agent API instead. The Azure CLI is installed without
+  sudo in `/home/t9/azcli`.
 
 - **Slice 6 notes.**
   - The write-up validator removes any part with a number not in the computed results.

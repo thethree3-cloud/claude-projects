@@ -27,6 +27,11 @@ page = st.navigation(
 )
 
 st.title(page.title, icon=page.icon)
-st.caption(f"Database: `{app_state.db_path().name}` · The math and the decisions are fixed rules in code, not AI.")
+if app_state.demo_mode():
+    st.info("A fictional construction company. Your changes are only visible to you and disappear when you "
+            "close the tab. Claude features are turned off here; [see how they measured]"
+            f"({app_state.RESULTS_URL}).", title="Public demo", icon=":material/science:")
+else:
+    st.caption(f"Database: `{app_state.db_path().name}` · The math and the decisions are fixed rules in code, not AI.")
 app_state.show_flash()
 page.run()
