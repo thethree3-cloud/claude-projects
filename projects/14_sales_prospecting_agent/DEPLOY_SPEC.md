@@ -19,19 +19,21 @@ a lead: the agent API can't select a table row, so the dialog is covered by AppT
 153 tests.
 
 **Slice 3 was built 2026-12-02:**
-- **A new look:** a teal "sensor" theme in `.streamlit/config.toml` (light and dark), KPI
-  cards per band in the band's color, band and confidence shown as colored badges,
-  score bars, and a bar chart colored by band.
+- **A new look:** a locked dark theme in `.streamlit/config.toml`, in the fictional
+  client's colors (Brightline gold, signal cyan, night navy). In demo mode the
+  Brightline Sensor Co. logo (`demo/brand/`, marked fictional) sits on top. KPI cards
+  per band in the band's color, band and confidence shown as colored badges, score
+  bars, and a bar chart colored by band.
 - **The container:** `Dockerfile`, `.dockerignore`, `requirements-dashboard.txt`
   (Streamlit 1.67.0 only).
-  - The `.dockerignore` is an allowlist. The image holds 6 files: the app, its theme,
-    the requirements, and the three demo files. No pipeline code, no HubSpot client, no
+  - The `.dockerignore` is an allowlist. The image holds 8 files: the app, its theme,
+    the requirements, the three demo files and the two logo files. No pipeline code, no HubSpot client, no
     `data/`.
   - The app runs as a non-root user that can't write to `/app`.
   - Image gate passed. Run locally, it reached ready over the agent API with a clean log.
   - **801 MB,** not the "far smaller" this plan expected. Streamlit's own dependencies
     (pandas, pyarrow, numpy) are most of it.
-- **`requirements-ci.txt`** for the deploy workflow's test job. All 153 tests pass in a
+- **`requirements-ci.txt`** for the deploy workflow's test job. All 154 tests pass in a
   fresh venv built from it, on a copy holding only the files git tracks (no `data/`).
 
 Slice 4 (go live) is next.
