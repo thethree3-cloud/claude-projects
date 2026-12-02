@@ -9,7 +9,11 @@ Slice 5: intake coach eval, `evals/` ([RESULTS.md](evals/RESULTS.md)) (PR #21).
 Slice 6: `writeup.py` results summary (Claude) + `handoff.py` one-pager (code), `cli.py writeup` /
 `handoff-doc`, app and report (PR #22).
 Slice 7: public demo image + deploy pipeline (`Dockerfile`, `deploy/`, `project-20-deploy.yml`). 124 tests.
-Not live yet: needs Alan's Azure account (deploy/DEPLOY.md).
+**Live since 2026-12-01** on Azure Container Apps, deployed by GitHub Actions with OIDC.
+- The first automatic deploy failed at sign-in (AADSTS700213). GitHub presented its id-based
+  subject (`repo:owner@<id>/repo@<id>:ref:refs/heads/main`), and the setup script had registered
+  only the name-based one. `azure_setup.sh` now registers both, each limited to this repo's
+  `main` branch.
 
 - **Slice 7 notes.** Decided with Alan:
   - Claude is **off** in the public demo, with no key in the cloud.
