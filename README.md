@@ -37,13 +37,15 @@ separate SELECT-only validator checked immediately before execution. Packaged
 as an MCP server. GitHub Actions CI, 30 tests.
 `Python · SQL Server · pyodbc · Docker · MCP`
 
-### [14 — Sales Prospecting & Lead-Routing Agent](projects/14_sales_prospecting_agent)
+### [14 — Sales Prospecting & Lead-Routing Agent](projects/14_sales_prospecting_agent) · [**Live demo ↗**](https://sales-prospecting-demo.thankfulsmoke-4fe5ce4e.westus3.azurecontainerapps.io)
 Triages a trade-show exhibitor list into scored, territory-routed sales leads,
 grounding every fact in a cited source (a specific PDF page or a web search).
 Live HubSpot CRM integration (companies, deals, contacts, notes), driven by an
 HMAC-verified inbound webhook so it reacts to new records on its own. Streamlit
-lead-triage dashboard. 11 build slices, 130+ tests.
-`Python · Claude API · HubSpot REST API · Flask webhooks · PyMuPDF · Streamlit`
+lead-triage dashboard, live as a read-only demo on a fictional trade show (25 leads
+from one real pipeline run), deployed to Azure Container Apps by GitHub Actions.
+11 build slices, 150+ tests.
+`Python · Claude API · HubSpot REST API · Flask webhooks · PyMuPDF · Streamlit · Docker · Azure`
 
 ### [10 — Résumé & Job Matcher](projects/10_resume_job_matcher)
 Parses a résumé and a job posting into structured data, scores fit against a

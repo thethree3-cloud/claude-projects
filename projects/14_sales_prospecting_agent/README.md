@@ -1,5 +1,12 @@
 # Sales Prospecting Agent — Slices 1–11: Agent 1 + Agent 2 (Live HubSpot CRM + Deals + Webhook + Contacts/Notes) + real-PDF grounding
 
+**[Live demo ↗](https://sales-prospecting-demo.thankfulsmoke-4fe5ce4e.westus3.azurecontainerapps.io)**: the lead-triage dashboard on a fictional trade show and a
+fictional client (Brightline Sensor Co.), read-only. The 25 leads are the saved output of
+one real pipeline run ([demo/BUILD.md](demo/BUILD.md)); HubSpot and Claude aren't
+connected in the demo. Every merge to `main` that touches this project runs the tests and
+redeploys it on Azure Container Apps ([DEPLOY_SPEC.md](DEPLOY_SPEC.md)). The first visit
+after a quiet spell takes a few seconds while the app wakes up.
+
 **Status: all eleven slices to date are done.** Search/extraction, fit
 scoring, salesperson routing (Agent 1), and CRM integration (Agent 2) are
 all built. **Agent 2's primary path is a live HubSpot API integration,
