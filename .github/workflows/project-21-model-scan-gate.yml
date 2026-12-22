@@ -1,0 +1,97 @@
+name: Project 21 model scan gate
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "projects/21_model_scan_gate/**"
+      - ".github/workflows/project-21-model-scan-gate.yml"
+  pull_request:
+    paths:
+      - "projects/21_model_scan_gate/**"
+      - ".github/workflows/project-21-model-scan-gate.yml"
+  workflow_dispatch:
+    inputs:
+      candidate:
+        description: "Model to scan before the release step"
+        type: choice
+        default: huggingface
+        options: [huggingface, sample-safe, sample-suspicious, sample-unsafe, sample-tampered]
+      hf_repo:
+        description: "Hugging Face model id (when candidate is huggingface)"
+        default: hf-internal-testing/tiny-random-bert
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: projects/21_model_scan_gate
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Unit and end-to-end tests
+        run: python -m unittest discover -p "test_*.py" -v
+
+  # Proves the gate stops bad models: these two scans MUST return exit 1.
+  prove-block:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python make_test_models.py
+      - name: Unsafe and tampered samples are blocked
+        run: |
+          for s in unsafe tampered; do
+            set +e; python gate.py --path samples/$s; code=$?; set -e
+            if [ "$code" -ne 1 ]; then echo "::error::samples/$s was not blocked (exit $code)"; exit 1; fi
+            echo "samples/$s blocked as expected"
+          done
+
+  # The real gate: release only runs if this scan does not block.
+  scan:
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      CANDIDATE: ${{ inputs.candidate || 'huggingface' }}
+      HF_REPO: ${{ inputs.hf_repo || 'hf-internal-testing/tiny-random-bert' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Scan candidate model
+        run: |
+          if [ "$CANDIDATE" = "huggingface" ]; then
+            python gate.py --hf "$HF_REPO"
+          else
+            python make_test_models.py
+            python gate.py --path "samples/${CANDIDATE#sample-}"
+          fi
+      - name: Keep the scan record
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: model-scan-record
+          path: projects/21_model_scan_gate/results/
+          if-no-files-found: warn
+
+  release:
+    needs: scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Promote model (simulated)
+        working-directory: .
+        run: echo "Scan passed. Model would be promoted to production here."

@@ -28,6 +28,16 @@ The public demo uses fictional data, gives each visitor a private copy, and
 leaves the Claude features off. 124 tests.
 `Python · Claude API · structured outputs · Streamlit · SQLite · Docker · Azure Container Apps · GitHub Actions`
 
+### [21 — Model Scan Gate](projects/21_model_scan_gate)
+A release gate for AI models: downloads a Hugging Face model pinned to an exact
+commit, checks file hashes, scans every file with **two open-source scanners**
+(picklescan and ModelScan) without ever loading it, and applies a written
+block/warn policy. A GitHub Actions job blocks the release when a scan finds
+code that would run on load. Building it found that ModelScan skips a plain
+pickle renamed `pytorch_model.bin`, which picklescan catches, so the gate runs
+both. Every run is saved as a JSON record. 20 tests.
+`Python · picklescan · ModelScan · safetensors · Hugging Face API · GitHub Actions`
+
 ### [11 — Natural-Language SQL Reporting Agent](projects/11_sql_reporting_agent)
 Answers plain-English reporting questions against a real SQL Server database:
 generates SQL with Claude, runs it read-only, and summarizes the result in

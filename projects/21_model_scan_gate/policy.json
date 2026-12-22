@@ -1,0 +1,20 @@
+{
+  "_comment": "Each rule is block (stop the release), warn (release goes ahead, finding is recorded) or info. Change actions here, not in code, so every tuning change is a reviewable diff.",
+  "rules": {
+    "dangerous_import":    "block",
+    "scan_error":          "block",
+    "invalid_safetensors": "block",
+    "hash_mismatch":       "block",
+    "too_large":           "block",
+    "license_not_allowed": "block",
+    "suspicious_import":   "warn",
+    "code_capable_format": "warn",
+    "not_scanned":         "warn",
+    "unknown_format":      "warn",
+    "untrusted_author":    "warn",
+    "missing_license":     "warn"
+  },
+  "trusted_authors": ["google", "microsoft", "meta-llama", "mistralai", "openai", "sentence-transformers", "Qwen"],
+  "allowed_licenses": ["apache-2.0", "mit", "bsd-3-clause", "cc-by-4.0", "llama3.1", "gemma"],
+  "max_file_mb": 100
+}

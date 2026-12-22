@@ -1,0 +1,4 @@
+# Pinned so a scanner update can't silently change what the gate blocks.
+# h5py extra lets ModelScan look inside Keras .h5 files for Lambda layers.
+modelscan[h5py]==0.8.8
+picklescan==1.0.5
