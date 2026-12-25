@@ -49,6 +49,8 @@ li.done b{text-decoration:line-through;color:var(--dim)}
 .verdict{margin:18px 0 12px;padding:14px;border-radius:8px;background:var(--soft)}
 .verdict strong{display:block;font-size:24px;line-height:1.1;margin-bottom:4px}
 .ebay{background:var(--or);color:var(--on)}.trade{background:#1d4f91;color:#fff}
+.big{display:block;font:700 46px/1 "Cabin Condensed",sans-serif;letter-spacing:.01em}.verdict.no{background:light-dark(#f3dcd6,#4a231b)}
+#cam{position:relative;margin:12px 0;border-radius:8px;overflow:hidden;background:#000}#cam video{display:block;width:100%;max-height:52vh;object-fit:cover}#cam i{position:absolute;inset:32% 10%;border:3px solid var(--or);border-radius:8px}#cam button{position:absolute;right:10px;bottom:10px;background:var(--bg)}
 .tag{display:inline-block;border-radius:4px;padding:1px 8px;font-weight:600;font-size:14px;background:var(--soft)}.tag.ebay{background:var(--or)}.tag.trade{background:#1d4f91}
 .math{width:100%;border-collapse:collapse;margin:10px 0;font-variant-numeric:tabular-nums}.math caption{text-align:left;font-weight:600;padding:4px 0}
 .math td,.math th{padding:7px 0;border-top:1px solid var(--line);text-align:right;font-weight:400}.math td:first-child,.math th:first-child{text-align:left;padding-right:12px}.math thead th{font-size:14px;color:var(--dim);vertical-align:bottom}.math .sum>*{font-weight:700;border-top:2px solid var(--ink)}
@@ -61,11 +63,11 @@ nav a[aria-current]{color:var(--ink);border-top-color:var(--or)}
 #toast{position:fixed;z-index:3;left:16px;right:16px;bottom:76px;max-width:460px;margin:auto;background:var(--ink);color:var(--bg);border-radius:8px;padding:8px 8px 8px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px}
 #toast button{border:0;color:inherit;text-decoration:underline}
 </style></head><body>
-<header><div class="in"><h1>Book scanner</h1><p id="sync" role="status">Loading your books</p></div></header>
+<header><div class="in"><h1>Book scanner<span id="ver"></span></h1><p id="sync" role="status">Loading your books</p></div></header>
 <main>
 <section id="v-shelf">
   <h2>Scan a shelf</h2>
-  <p class="dim">Straight on, whole bookcase or closer. Each photo takes a minute or two and uses your Claude plan.</p>
+  <p class="dim">Straight on, whole bookcase or closer. Each photo takes a minute or two<span id="use"> and uses your Claude plan</span>.</p>
   <div class="two"><label for="r-cost">Store price per book, $<input id="r-cost" data-r="cost" type="number" inputmode="decimal" min="0" step="0.01"></label><label for="r-min">Smallest profit worth it, $<input id="r-min" data-r="min" type="number" inputmode="decimal" min="0" step="0.01"></label></div>
   <p class="dim" id="need"></p>
   <label class="btn main wide pick">Photograph shelves<input id="shelfFile" type="file" accept="image/*" multiple></label>
@@ -90,22 +92,25 @@ nav a[aria-current]{color:var(--ink);border-top-color:var(--or)}
   <a class="btn main wide" href="#barcode" style="margin-top:14px">Scan the barcodes</a>
 </section>
 <section id="v-barcode" hidden>
-  <h2>Scan the back cover</h2><p class="dim">One book per photo, barcode flat and in focus.</p>
-  <label class="btn main wide pick">Photograph a back cover<input id="backFile" type="file" accept="image/*"></label>
+  <h2>Scan the back cover</h2><p class="dim">Hold the barcode flat and in focus, one book at a time.</p>
+  <button class="main wide" id="live" hidden>Scan with the camera</button>
+  <div id="cam" hidden><video id="vid" playsinline muted></video><i></i><button id="camStop">Stop</button></div><p id="camNote" role="status" style="margin:8px 0"></p>
+  <label class="btn wide pick" id="backBtn">Photograph a back cover<input id="backFile" type="file" accept="image/*"></label>
   <form class="row" id="typed" style="margin-top:12px"><label for="isbnIn">Or type the ISBN<input id="isbnIn" inputmode="text" autocomplete="off" placeholder="13 or 10 digits"></label><button>Use</button></form>
   <button class="wide" id="noIsbn" style="margin-top:12px">This book has no ISBN</button>
   <div class="status" id="backSt" role="status" hidden><span></span><button id="ask" hidden>Ask Claude</button></div>
   <div id="bk" hidden>
+    <div id="verdict" role="status"></div><button class="wide" id="again" hidden>Scan the next book</button>
     <div class="book"><div><span class="dim">ISBN</span><div class="isbn" id="b-isbn"></div></div>
       <label for="b-pick">Which book is it?<select id="b-pick"></select></label>
       <label for="b-t">Title<input id="b-t" data-b="t" autocomplete="off"></label>
       <button id="readCover" type="button">Read the title from the photo</button></div>
-    <p id="br" role="status" style="margin:12px 0 0"></p><button id="brGo" hidden>Check BooksRun again</button>
+    <label for="b-cond" id="condL">Condition<select id="b-cond"><option value="a">Average: worn, marked or highlighted</option><option value="g">Good: light wear</option><option value="n">New: unused</option></select></label><p id="br" role="status" style="margin:12px 0 0"></p><button id="brGo" hidden>Check BooksRun again</button>
     <div class="two"><a class="btn" id="l-sold" target="_blank" rel="noopener">eBay sold</a><a class="btn" id="l-live" target="_blank" rel="noopener">eBay for sale</a>
       <a class="btn" target="_blank" rel="noopener" href="https://bookscouter.com/">BookScouter</a><button id="copyOne">Copy ISBN</button></div>
     <div class="two"><label for="b-sold">Sold for on eBay, $<input id="b-sold" data-b="sold" type="number" inputmode="decimal" min="0" step="0.01"></label><label for="b-offer">Best trade-in offer, $<input id="b-offer" data-b="offer" type="number" inputmode="decimal" min="0" step="0.01"></label><label for="b-paid">Store price, $<input id="b-paid" data-b="paid" type="number" inputmode="decimal" min="0" step="0.01"></label></div>
     <button class="wide" id="soldGo"></button><p id="sales" role="status" style="margin:12px 0 0"></p><ul id="saleL"></ul>
-    <p class="dim" id="web"></p><div id="verdict" role="status"></div><details id="b-math"><summary>Show the math</summary><div></div></details><button class="wide main" id="add">Add to cart</button>
+    <p class="dim" id="web"></p><details id="b-math"><summary>Show the math</summary><div></div></details><button class="wide main" id="add">Add to cart</button>
   </div>
 </section>
 <section id="v-cart" hidden>
@@ -223,6 +228,22 @@ function steps(d, r) {
     t: v.t === null ? null : [['Trade-in offer', num(d.offer)], ['Store price', -paid], ['Trade-in profit', v.t]] };
 }
 const needed = r => { const k = 1 - num(r.fee) / 100; return k > 0 ? (num(r.min) + num(r.ship) + num(r.cost)) / k : null; };
+// What changed from a to b, as [path, new value] (no value = removed), and the same changes made to another copy.
+function changes(a, b, p = [], out = []) {
+  const obj = x => x && typeof x === 'object', A = Array.isArray(a), B = Array.isArray(b);
+  if (!obj(a) || !obj(b) || A !== B || (A && a.length !== b.length)) { if (JSON.stringify(a) !== JSON.stringify(b)) out.push(b === undefined ? [p] : [p, b]); return out; }
+  for (const k of A ? a.keys() : new Set([...Object.keys(a), ...Object.keys(b)])) changes(a[k], b[k], [...p, k], out);
+  return out;
+}
+function applyTo(doc, ops) {
+  let d = JSON.parse(JSON.stringify(doc));
+  for (const [p, ...v] of ops) {
+    if (!p.length) { d = v[0]; continue; }
+    let o = d; for (const k of p.slice(0, -1)) { o = o?.[k]; } if (!o || typeof o !== 'object') continue;
+    const k = p[p.length - 1]; if (v.length) o[k] = v[0]; else delete o[k];
+  }
+  return d;
+}
 const cell = v => { let s = String(v ?? ''); if (/^[=+\-@\t]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 const chunk = (a, n) => { const o = []; for (let i = 0; i < a.length; i += n) o.push(a.slice(i, i + n)); return o; };
 </script>
@@ -233,8 +254,9 @@ const $ = i => document.getElementById(i), esc = s => String(s ?? '').replace(/[
   plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`, clone = o => JSON.parse(JSON.stringify(o));
 const RULES = { fee: 15, ship: 5.5, min: 2, extra: 3, batch: 300, cost: 2 };
 const use = n => (window.claude?.use ? window.claude.use(n) : Promise.resolve(null)).catch(() => null);
+const WEB = window.claude?.web || null, ACCT = WEB ? 'your shared list' : 'your account';   // the web app (webapp/) supplies window.claude itself
 const photos = {};                       // shelf id -> blob URL, this visit only
-let S = { shelves: {}, cart: {}, rules: { ...RULES }, dirty: {} }, cur = null, view = null, coverFile = null, undo = null, toastT;
+let S = { shelves: {}, cart: {}, rules: { ...RULES }, dirty: {}, base: {} }, cur = null, view = null, coverFile = null, undo = null, toastT;
 
 // ---------- saving: this browser at once, the account behind it ----------
 const LS = 'book-scanner-v1', cols = {}; let flushing = false, saveT, online = false;
@@ -242,19 +264,24 @@ try { const o = JSON.parse(localStorage.getItem(LS)); if (o?.shelves) S = { ...S
 const local = () => { try { localStorage.setItem(LS, JSON.stringify(S)); } catch {} };
 const note = t => $('sync').textContent = t;
 function put(kind, id, val) {            // val null = delete
+  const k = kind + '/' + id, was = kind === 'rules' ? S.rules : S[kind][id];
+  if (!(k in S.dirty)) { if (was) S.base[k] = was; else delete S.base[k]; }   // the saved copy these edits started from
   if (kind === 'rules') S.rules = val; else if (val === null) delete S[kind][id]; else S[kind][id] = val;
-  S.dirty[kind + '/' + id] = uid(); local(); clearTimeout(saveT); saveT = setTimeout(flush, 500);
+  S.dirty[k] = uid(); local(); clearTimeout(saveT); saveT = setTimeout(flush, 500);
 }
 async function flush() {
   if (!online || flushing) return; flushing = true;
   try {
     let k; while ((k = Object.keys(S.dirty)[0])) {
       const mark = S.dirty[k], [kind, id] = k.split('/'), ref = kind === 'rules' ? cols.rules : cols[kind].doc(id), v = kind === 'rules' ? S.rules : S[kind][id];
-      if (v === undefined) await ref.delete(); else await ref.set(clone(v));
-      if (S.dirty[k] === mark) delete S.dirty[k]; local();
+      const base = S.base[k]; let kept = true;
+      if (v === undefined) await ref.delete(); else if (base && ref.merge) kept = await ref.merge(clone(v), clone(base)); else await ref.set(clone(v));
+      if (kept === false && kind === 'rules') kept = await ref.set(clone(v));     // nobody has saved settings yet
+      if (kept === false) { delete S[kind][id]; delete S.dirty[k]; delete S.base[k]; local(); draw(); continue; }   // the other phone deleted it
+      if (S.dirty[k] === mark) { delete S.dirty[k]; delete S.base[k]; } else if (v) S.base[k] = v; else delete S.base[k]; local();
     }
-    note('Saved to your account');
-  } catch (e) { note(e?.code === 'quota_exceeded' ? 'Account storage is full. Delete old shelves.' : 'Not saved to your account yet. Saved in this browser.'); }
+    note(`Saved to ${ACCT}`);
+  } catch (e) { note(e?.code === 'quota_exceeded' ? 'Account storage is full. Delete old shelves.' : `Not saved to ${ACCT} yet. Saved in this browser.`); }
   flushing = false;
 }
 async function connect() {
@@ -262,13 +289,14 @@ async function connect() {
   if (!db) { note('Saved in this browser only'); return; }
   cols.shelves = db.collection('shelves'); cols.cart = db.collection('cart'); cols.rules = db.doc('settings/main');
   const late = setTimeout(() => note('Still connecting. Saved in this browser.'), 10000), fail = () => { clearTimeout(late); note('Saved in this browser only'); };
-  const seen = new Set(), ready = k => { seen.add(k); if (seen.size === 3 && !online) { clearTimeout(late); online = true; note('Saved to your account'); flush(); } };
+  const seen = new Set(), ready = k => { seen.add(k); if (seen.size === 3 && !online) { clearTimeout(late); online = true; note(`Saved to ${ACCT}`); flush(); } };
   for (const kind of ['shelves', 'cart']) cols[kind].onSnapshot(q => {
     if (q.metadata?.fromCache) return;
     const next = {}; for (const d of q.docs) next[d.id] = clone(d.data());
-    for (const k in S.dirty) { const [kd, id] = k.split('/'); if (kd === kind) { if (S[kind][id]) next[id] = S[kind][id]; else delete next[id]; } }
+    for (const k in S.dirty) { const [kd, id] = k.split('/'); if (kd !== kind) continue; const mine = S[kind][id];
+      if (!mine) delete next[id]; else if (S.base[k] && next[id]) { const theirs = next[id]; next[id] = applyTo(theirs, changes(S.base[k], mine)); S.base[k] = theirs; } else next[id] = mine; }
     const changed = JSON.stringify(sorted(next)) !== JSON.stringify(sorted(S[kind]));
-    S[kind] = next; local(); if (changed) draw(); ready(kind);
+    S[kind] = next; if (kind === 'cart' && cur && next[cur.id]) Object.assign(cur, clone(next[cur.id])); local(); if (changed) draw(); ready(kind);
   }, fail);
   cols.rules.onSnapshot(d => { if (d.metadata?.fromCache) return; if (d.exists && !S.dirty['rules/main']) { S.rules = { ...RULES, ...d.data() }; local(); fillRules(); draw(); } ready('rules'); }, fail);
 }
@@ -277,7 +305,7 @@ const sorted = o => { if (!o || typeof o !== 'object' || Array.isArray(o)) retur
 // ---------- shelf photos ----------
 const ERR = { not_granted: "Claude isn't allowed for this page. Reload and allow it to scan shelves and check prices.", sampling_disabled: "Claude isn't available on this account.", images_unavailable: "This view can't send photos to Claude. Open the page in the Claude app or on claude.ai.", image_rejected: "That file couldn't be read as a photo. Try a JPEG.", rate_limited: 'Claude is at its limit for now. Wait a bit, then add the remaining photos again.', session_expired: 'Sign in again, then retry.', refused: 'Claude declined that photo. Try another angle.' };
 const FATAL = ['not_granted', 'sampling_disabled', 'images_unavailable', 'rate_limited', 'session_expired', 'not_declared', 'capability_disabled'];
-const errText = e => ERR[e?.code] || 'Claude could not be reached. Try that photo again.';
+const errText = e => e?.say || ERR[e?.code] || 'Claude could not be reached. Try that photo again.';
 // ---------- BooksRun offers, through the viewer's "Book prices" connector ----------
 const SRV = 'Book prices', NOCON = `Add the "${SRV}" connector in Claude, spelled exactly that way, then reload this page.`, NOTOK = `This page isn't allowed to use ${SRV}. Reload and allow it to see BooksRun offers.`;
 const MERR = { no_mcp: "This view can't use connectors, so there are no BooksRun offers. Open the page in the Claude app or on claude.ai.", server_not_connected: NOCON, server_not_found: NOCON, needs_reauth: `Reconnect ${SRV} in Claude's connector settings, then try again.`, selection_required: `You have more than one ${SRV} connector. Keep one, then reload.`,
@@ -294,8 +322,8 @@ function warm() { if (Date.now() - warmed > 240000) { warmed = Date.now(); askSe
 const unoffered = () => shelves().filter(([id, s]) => id === view || Date.now() - s.at < 864e5).flatMap(([id, s]) => s.books.map((b, i) => ({ id, i, b })).filter(({ b }) => b.o === undefined && askable(b) && !b.dup && b.st !== 'skip'));
 let offering = false;
 function drawOffers() { const n = unoffered().length; $('offers').hidden = !n || offering; $('offers').textContent = `Check ${plural(n, 'title')} with BooksRun`; }
-async function checkOffers() {
-  if (offering) return; const todo = unoffered(); if (!todo.length) return;
+async function checkOffers(tries = 0) {
+  if (offering) return; const todo = unoffered(); if (!todo.length) { status('offerSt', ''); return; }
   offering = true; drawOffers(); let done = 0, problem = ''; const jobs = chunk(todo, 25);
   const say = () => status('offerSt', `Checking BooksRun offers: ${done} of ${todo.length} done`); say();
   const work = async () => {
@@ -314,17 +342,21 @@ async function checkOffers() {
     } catch (e) { problem = offerErr(e); }
   };
   await Promise.all([work(), work()]);
+  if (/limit reached/i.test(problem) && tries < 4) {        // Google allows only so many lookups a minute; a full bookcase can need more
+    status('offerSt', `${plural(unoffered().length, 'title')} left. Google's per-minute limit was reached, so this carries on in a minute.`);
+    await new Promise(ok => setTimeout(ok, window.limitWait || 61000)); offering = false; return checkOffers(tries + 1);
+  }
   offering = false; status('offerSt', problem, !!problem); drawOffers();
 }
 let brMsg = '';
 async function fetchOffer(c) {
-  if (!c?.isbn) return; brMsg = 'Checking the BooksRun offer. This can take up to a minute if the server was asleep.'; drawBr(); $('brGo').hidden = true; let msg = '';
+  if (!c?.isbn) return; brMsg = 'Checking the BooksRun offer. This can take up to a minute if the server was asleep.'; drawBr(); drawVerdict(); $('brGo').hidden = true; let msg = '';
   try {
     const r = await askServer('value_isbn', { isbn: c.isbn });
     if (r.status === 'error') throw { say: `BooksRun could not be checked. ${String(r.message || '').slice(0, 80)}.` };
     if (cur !== c) return;
     c.br = r.status === 'ok' && r.offer ? { a: num(r.offer.average), g: num(r.offer.good), n: num(r.offer.new) } : { none: 1 };
-    if (c.br.g > 0 && !given(c.offer)) c.offer = c.br.g.toFixed(2);
+    if (c.br[c.cond || 'g'] > 0 && !given(c.offer)) c.offer = c.br[c.cond || 'g'].toFixed(2);
     if (!c.t.trim() && r.title) name(String(r.title).slice(0, 160), String(r.author || '').slice(0, 100));
     touch();
   } catch (e) { msg = offerErr(e); }
@@ -332,6 +364,7 @@ async function fetchOffer(c) {
 }
 function drawBr() {
   const o = cur?.br; $('brGo').hidden = !cur?.isbn || !!o || brMsg.startsWith('Checking');
+  $('condL').hidden = !(o?.g > 0 || o?.a > 0 || o?.n > 0); $('b-cond').value = cur?.cond || 'g';
   $('br').textContent = brMsg || (!o ? '' : o.none ? "BooksRun doesn't list this ISBN." : o.g > 0 ? `BooksRun pays ${usd(o.g)} for this edition in Good condition, ${usd(o.a)} in Average, ${usd(o.n)} in New.` : "BooksRun isn't paying for this edition right now.");
 }
 let soldMsg = '';
@@ -345,7 +378,7 @@ async function fetchSold(c) {              // one SoldComps search; only ever on
     c.sc = { by, n: num(r.count), m: num(r.typical), lo: num(r.low), hi: num(r.high), left: r.left ?? null, s: (Array.isArray(r.sales) ? r.sales : []).slice(0, 6).map(x => ({ p: num(x.total), d: String(x.date || '').slice(0, 10), c: String(x.condition || '').slice(0, 40), t: String(x.title || '').slice(0, 120), u: /^https:\/\/www\.ebay\.com\//.test(x.url) ? x.url : '' })) };
     if (c.sc.m > 0 && (!given(c.sold) || num(c.sold) === was)) c.sold = c.sc.m.toFixed(2);
     touch();
-  } catch (e) { msg = ['blocked_by_policy', 'not_in_manifest', 'bad_request'].includes(e?.code) ? `Claude doesn't offer sold prices to this page yet. Disconnect and reconnect ${SRV} in Claude's connector settings, then reload.` : e?.say || MERR[e?.code] || 'Sold prices could not be checked. Try again.'; }
+  } catch (e) { msg = e?.say ? e.say : ['blocked_by_policy', 'not_in_manifest', 'bad_request'].includes(e?.code) ? `Claude doesn't offer sold prices to this page yet. Disconnect and reconnect ${SRV} in Claude's connector settings, then reload.` : MERR[e?.code] || 'Sold prices could not be checked. Try again.'; }
   if (cur === c) { soldMsg = msg; drawBook(); }
 }
 function drawSold() {
@@ -421,7 +454,7 @@ function drawShelf() {
   const best = b => Math.max(gain(b, S.rules) ?? -1e9, trade(b, S.rules) ?? -1e9), rank = b => buy(b) || tradeOk(b, S.rules) ? 0 : b.v === undefined ? 1 : buy(b) === null ? 2 : 3;
   $('look').innerHTML = pk.map((x, n) => ({ ...x, n })).sort((x, y) => rank(x.b) - rank(y.b) || best(y.b) - best(x.b) || x.n - y.n).map(({ b, i, n }) => `<li id="l-${i}"><span class="n">${n + 1}</span><div><b>${esc(b.t)}</b><small>${[b.a, place(b), b.why].filter(Boolean).map(esc).join('. ')}</small>${tradeTag(b)}${worth(b)}</div><button data-skip="${i}" aria-label="Skip ${esc(b.t)}">Skip</button></li>`).join('') || '<li class="one">Nothing stood out on this shelf.</li>';
   $('fixBox').hidden = !fx.length; $('fixN').textContent = fx.length;
-  $('fix').innerHTML = fx.map(({ b, i }) => `<li class="two2"><label for="fx-${i}">${esc(place(b))}${b.a ? ', ' + esc(b.a) : ''}<input id="fx-${i}" data-fix="${i}" value="${esc(b.t)}"></label><button data-ok="${i}" style="align-self:end">Done</button></li>`).join('');
+  if (!document.activeElement?.matches('#fix input')) $('fix').innerHTML = fx.map(({ b, i }) => `<li class="two2"><label for="fx-${i}">${esc(place(b))}${b.a ? ', ' + esc(b.a) : ''}<input id="fx-${i}" data-fix="${i}" value="${esc(b.t)}"></label><button data-ok="${i}" style="align-self:end">Done</button></li>`).join('');
   drawRest(); drawPrice(); drawOffers();
 }
 function tradeTag(b) {
@@ -436,7 +469,7 @@ function worth(b) {
   const g = gain(b, S.rules), ok = buy(b), w = `${b.sold ? 'sold' : 'asking'} about ${usd(b.v)}`;
   return `<span class="tag ${ok ? 'ebay' : ''}">${ok ? 'Buy' : 'Leave'}, ${g < 0 ? 'loses ' + usd(-g) : 'makes ' + usd(g)}</span> <small style="display:inline">${b.url ? `<a href="${esc(b.url)}" target="_blank" rel="noopener" style="color:inherit">${w}</a>` : w}</small>`;
 }
-const unpriced = () => picks().filter(({ b }) => b.v === undefined && (b.why !== undefined || b.hand));
+const unpriced = () => WEB ? [] : picks().filter(({ b }) => b.v === undefined && (b.why !== undefined || b.hand));
 function drawPrice() {
   const n = unpriced().length, x = needed(S.rules); $('price').hidden = !n || pricing; $('price').textContent = `Check ${plural(n, 'price')}`;
   $('need').textContent = x === null ? 'Fees are 100% or more, so nothing can make a profit.' : `At these numbers a book has to sell for about ${usd(x)} on eBay after fees and shipping, or trade in for ${usd(num(S.rules.min) + num(S.rules.cost))}. The Profit tab shows the math.`;
@@ -494,7 +527,31 @@ async function findIsbn(file) {          // a Bookland ISBN, 'other' for a diffe
   } finally { bmp.close?.(); }
   return other ? 'other' : null;
 }
-let coverRun = 0;
+let coverRun = 0, cam = null, tone = null;
+function stopCam() { const c = cam; cam = null; c?.stream?.getTracks().forEach(t => t.stop()); $('vid').srcObject = null; $('cam').hidden = true; if (navigator.mediaDevices?.getUserMedia && !camOff) $('live').hidden = false; }
+let camOff = false;
+function beep() { try { const o = tone.createOscillator(), g = tone.createGain(); o.frequency.value = 1500; g.gain.value = .25; o.connect(g).connect(tone.destination); o.start(); o.stop(tone.currentTime + .12); } catch {} navigator.vibrate?.(80); }
+async function liveScan() {              // point at a barcode; the same ISBN twice in a row counts
+  if (cam) return; const me = cam = {}, say = t => $('camNote').textContent = t; $('live').hidden = true; status('backSt', ''); say('Starting the camera');
+  try { tone ??= new AudioContext(); tone.resume?.(); } catch {}
+  try {
+    me.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+    if (cam !== me) { me.stream.getTracks().forEach(t => t.stop()); return; }
+    $('cam').hidden = false; $('cam').scrollIntoView({ block: 'center' }); $('vid').srcObject = me.stream; await $('vid').play(); await loadReader(); say('Point at the barcode that starts with 978');
+    const cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true }), v = $('vid'); let last = '';
+    while (cam === me) {
+      const k = Math.min(1, 1280 / Math.max(v.videoWidth, v.videoHeight, 1)); cv.width = Math.round(v.videoWidth * k) || 1; cv.height = Math.round(v.videoHeight * k) || 1; g.drawImage(v, 0, 0, cv.width, cv.height);
+      const f = await ZXingWASM.readBarcodes(g.getImageData(0, 0, cv.width, cv.height), { formats: ['EAN-13', 'UPC-A'], tryHarder: true, maxNumberOfSymbols: 4 }), hit = f.map(x => isbn13(x.text)).find(Boolean);
+      if (cam !== me) return;
+      if (hit && hit === last) { beep(); stopCam(); say(''); coverRun++; coverFile = null; open(hit); return; }
+      last = hit || ''; if (f.length && !hit) say('That is a store or price code. Find the barcode that starts with 978.');
+      await new Promise(ok => setTimeout(ok, 90));
+    }
+  } catch (e) {
+    if (cam !== me) return; camOff = ['NotAllowedError', 'NotFoundError'].includes(e?.name); stopCam(); $('live').hidden = camOff;
+    say(camOff ? "The camera can't be used here. Take a photo instead, or open this page in your phone's browser and allow the camera." : 'The camera stopped. Try again, or take a photo.');
+  }
+}
 async function scanBack(file) {
   const run = ++coverRun; coverFile = file; $('ask').hidden = true; status('backSt', 'Looking for the barcode'); let r;
   try { r = await findIsbn(file); } catch (e) { if (run === coverRun) { const bad = e?.code === 'image_rejected'; $('ask').hidden = bad; status('backSt', bad ? ERR.image_rejected : "The barcode reader didn't load. Claude can read the printed number.", true); } return; }
@@ -536,7 +593,7 @@ function drawBook() {
   $('b-isbn').textContent = cur.isbn || 'None'; drawBr(); drawSold();
   $('b-pick').innerHTML = '<option value="">Not on my pull list</option>' + picks().filter(p => !used.has(p.id + '/' + p.i)).map(p => `<option value="${esc(p.id)}/${p.i}">${esc(p.b.t)}</option>`).join(''); $('b-pick').value = cur.src || ''; if ($('b-pick').selectedIndex < 0) $('b-pick').value = '';
   for (const k of ['t', 'sold', 'offer', 'paid']) if (document.activeElement !== $('b-' + k)) $('b-' + k).value = cur[k] ?? '';
-  $('readCover').hidden = !coverFile; $('copyOne').disabled = !cur.isbn; links();
+  $('again').hidden = $('live').hidden && !cam; $('readCover').hidden = !coverFile; $('copyOne').disabled = !cur.isbn; links();
   const [wi, wn] = (cur.src || '').split('/'), wb = S.shelves[wi]?.books[wn]; $('web').textContent = wb?.v ? `Web price for this title: about ${usd(wb.v)}, ${wb.sold ? 'sold' : 'asking'}. Check eBay sold for this exact edition.` : '';
   const inC = !!S.cart[cur.id]; $('add').textContent = inC ? 'In the cart. View cart' : 'Add to cart'; $('add').className = 'wide' + (inC ? '' : ' main'); drawVerdict();
 }
@@ -545,8 +602,9 @@ function links() {
   $('l-live').href = u; $('l-sold').href = u + '&LH_Sold=1&LH_Complete=1'; $('add').disabled = !cur.isbn && !cur.t.trim();
 }
 function drawVerdict() {
-  const v = judge(cur, S.rules), p = []; if (v.e !== null) p.push(`eBay profit ${usd(v.e)}`); if (v.t !== null) p.push(`trade-in profit ${usd(v.t)}`);
-  $('verdict').className = 'verdict ' + v.k; $('verdict').innerHTML = `<strong>${v.w}</strong>${p.length ? p.join(', ') + ' after costs.' : 'Check the eBay sold prices to decide.'}`;
+  const v = judge(cur, S.rules), wait = brMsg.startsWith('Checking'), sure = v.k || v.w === 'Leave it', p = []; if (v.e !== null) p.push(`eBay profit ${usd(v.e)}`); if (v.t !== null) p.push(`trade-in profit ${usd(v.t)}`);
+  const more = sure ? '' : wait ? 'Asking BooksRun.' : cur.sc && !cur.sc.n ? 'No recent eBay sales found. Type a price if you know one.' : `${cur.br ? "BooksRun won't make your profit. " : ''}Check the eBay sold prices to decide.`;
+  $('verdict').className = 'verdict ' + (v.k || (sure ? 'no' : '')); $('verdict').innerHTML = `<span class="big">${v.k ? 'BUY' : sure ? 'LEAVE' : wait ? 'CHECKING' : 'NOT SURE YET'}</span>${v.k ? `<strong>${v.w}, makes ${usd(v.p)}</strong>` : ''}${p.length ? p.join(', ') + ' after costs. ' : ''}${more}`;
   $('b-math').hidden = v.p === null; $('b-math').lastElementChild.innerHTML = v.p === null ? '' : mathHtml(cur);
 }
 
@@ -598,7 +656,7 @@ const fillRules = () => { for (const i of document.querySelectorAll('[data-r]'))
 // ---------- wiring ----------
 function draw() { drawShelf(); drawPull(); drawCart(); drawProfit(); if (cur) drawBook(); }
 function route() {
-  const h = location.hash.slice(1), v = ['shelf', 'pull', 'barcode', 'cart', 'profit'].includes(h) ? h : 'shelf'; if (v === 'profit') drawProfit();
+  if (cam) { stopCam(); $('camNote').textContent = ''; } const h = location.hash.slice(1), v = ['shelf', 'pull', 'barcode', 'cart', 'profit'].includes(h) ? h : 'shelf'; if (v === 'profit') drawProfit();
   for (const s of document.querySelectorAll('main>section')) s.hidden = s.id !== 'v-' + v;
   for (const a of document.querySelectorAll('nav a')) a.hash === '#' + v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); scrollTo(0, 0);
 }
@@ -623,6 +681,8 @@ document.addEventListener('click', e => {
   else if (b.id === 'stop') { queue = []; ctl?.abort(); }
   else if (b.id === 'delShelf') { const id = view, was = S.shelves[id]; put('shelves', id, null); draw(); toast('Shelf deleted', () => { put('shelves', id, was); view = id; }); }
   else if (b.id === 'noIsbn') { coverRun++; coverFile = null; status('backSt', ''); open(''); }
+  else if (b.id === 'live' || b.id === 'again') liveScan();
+  else if (b.id === 'camStop') { stopCam(); $('camNote').textContent = ''; }
   else if (b.id === 'ask') readCover(true);
   else if (b.id === 'readCover') readCover(false);
   else if (b.id === 'add') { if (S.cart[cur.id]) location.hash = 'cart'; else { const id = cur.id; put('cart', id, record(cur)); draw(); toast('Added to cart', () => put('cart', id, null)); } }
@@ -642,11 +702,15 @@ document.addEventListener('change', e => {
   else if (t.id === 'm-pick') drawProfit();
   else if (t.id === 'which') { view = t.value; drawShelf(); }
   else if (t.id === 'b-pick' && cur) { if (t.value) choose(t.value); else { cur.src = ''; touch(); } drawBook(); }
+  else if (t.id === 'b-cond' && cur) { const o = cur.br || {}, was = o[cur.cond || 'g']; cur.cond = t.value; if (!given(cur.offer) || num(cur.offer) === was) cur.offer = o[t.value] > 0 ? o[t.value].toFixed(2) : ''; touch(); drawBook(); }
   else if (d.got) { setBook(d.s, +d.got, { st: t.checked ? 'got' : 'pull' }); t.closest('li').classList.toggle('done', t.checked); }
 });
 $('typed').addEventListener('submit', e => { e.preventDefault(); const i = isbn13($('isbnIn').value); if (!i) { $('ask').hidden = true; status('backSt', 'That is not a valid ISBN. Check each digit.', true); return; } coverRun++; coverFile = null; $('isbnIn').value = ''; status('backSt', ''); open(i); });
 addEventListener('hashchange', route); addEventListener('online', flush);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (busy) wake(); flush(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (busy) wake(); flush(); } else if (cam) stopCam(); });
+setInterval(() => { if (Object.keys(S.dirty).length) flush(); }, 15000);   // a weak signal: keep trying
+$('live').hidden = !navigator.mediaDevices?.getUserMedia; if (!$('live').hidden) $('backBtn').classList.remove('main'); else $('backBtn').classList.add('main');
+if (WEB) WEB.show = () => { const u = WEB.use; $('use').textContent = u ? ` and costs about 20 cents. Used ${usd(u.spent)} of this month's ${usd(u.limit)}` : ' and costs about 20 cents'; }; else $('ver').textContent = ' (test version)'; WEB?.show();
 const hot = window.claude?.hot, start = d => { if (d?.cur) cur = d.cur; if (d?.view) view = d.view; $('stop').hidden = $('priceStop').hidden = true; fillRules(); draw(); drawPrice(); route(); connect(); };
 hot?.snapshot?.(() => ({ cur, view })); hot?.ready ? hot.ready(start) : start(hot?.data);
 }

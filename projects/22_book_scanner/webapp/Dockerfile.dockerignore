@@ -1,0 +1,7 @@
+*
+!index.html
+!zxing_reader.js
+!server/prices.py
+!webapp/requirements.txt
+!webapp/web.py
+!webapp/web.js

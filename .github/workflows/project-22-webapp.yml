@@ -1,0 +1,41 @@
+name: Project 22 web app
+
+# Tests the web app and builds its image. Releasing it is a separate, manual step (webapp/deploy.sh),
+# so page changes can be tried in the Claude artifact first.
+on:
+  push:
+    paths: ["projects/22_book_scanner/webapp/**", "projects/22_book_scanner/index.html", "projects/22_book_scanner/zxing_reader.js",
+            "projects/22_book_scanner/server/prices.py", ".github/workflows/project-22-webapp.yml"]
+    branches: [main, feat/project-22-book-scanner]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: projects/22_book_scanner
+    env:
+      IMAGE: ghcr.io/thethree3-cloud/book-scanner-web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r webapp/requirements.txt
+      - run: python -m unittest test_web
+        working-directory: projects/22_book_scanner/webapp
+      - run: docker build -f webapp/Dockerfile -t $IMAGE:latest -t $IMAGE:${{ github.sha }} .
+      - name: The image starts and is closed without the password
+        run: |
+          docker run -d --name t -p 8000:8000 -e GOOGLE_BOOKS_API_KEY=x -e BOOKSRUN_API_KEY=x -e SCANNER_WEB_PASSWORD=only-for-this-test \
+            -e SCANNER_WEB_SECRET=0123456789012345678901234567890123456789 -e DATA_DIR=/tmp/data $IMAGE:latest
+          for _ in $(seq 20); do curl -fsS localhost:8000/health && break; sleep 1; done
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8000/api/data)" = 401 || { docker logs t; exit 1; }
+      - run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push --all-tags $IMAGE

@@ -47,6 +47,7 @@ const mcp = { callTool: async (srv, tool, input) => {
   const say = p => ({ content: [{ type: 'text', text: JSON.stringify(p) }], payload: p });
   if (tool === 'value_isbn') return say(input.isbn === '0' ? { status: 'bad_isbn' } : window.__isbn || { status: 'no_offer', isbn: input.isbn, title: '', author: '', year: '' });
   if (tool === 'value_sold') return say(window.__sold);
+  if (window.__limit) { window.__limit--; return say({ results: input.books.map((b, i) => i ? { status: 'error', message: 'Google Books limit reached. Try again later' } : { status: 'no_match' }) }); }
   return say({ results: input.books.map(b => (window.__offers || {})[b.title] || { status: 'no_match' }) }); } };
 window.claude = { use: async n => ({ sample, mcp, db: { doc, collection: c => ({ doc: i => doc(c + '/' + i), onSnapshot: cb => { const f = () => cb(colSnap(c)); __subs.push(f); setTimeout(f, 20); } }) }, downloads: { save: async f => { __saved.push(f); } } })[n] || null };
 """
@@ -137,6 +138,11 @@ def main():
         check("CSV quoting and formulas", js("[cell('a,\"b\"'),cell('=1+1'),cell('-2.50')]") == ['"a,""b"""', "'=1+1", "-2.50"])
         check("batches of 300", js("chunk([...Array(650).keys()],300).map(x=>x.length)") == [300, 300, 50])
         check("odd lines skipped", js("parseShelf('Here you go:\\n1|A|B|S|\\nx|C|D|S|\\n1||e|S|\\n1|Cut').books.length") == 1)
+
+        check("changes made to one copy apply to another", js("(()=>{const a={b:[{t:1,s:''},{t:2}],x:1,y:{z:1}},m={b:[{t:1,s:'got'},{t:2}],y:{z:1},n:[1]},o={b:[{t:1,s:''},{t:2,s:'skip'}],x:1,y:{z:5}};return applyTo(o,changes(a,m))})()")
+              == {"b": [{"t": 1, "s": "got"}, {"t": 2, "s": "skip"}], "y": {"z": 5}, "n": [1]})
+        check("no change, no edits", js("changes({a:[1,{b:2}]},{a:[1,{b:2}]}).length") == 0)
+        check("marked as the test version", "test version" in g.inner_text("h1") and "Claude plan" in g.inner_text("#v-shelf"))
 
         # shelf scan
         photo = cover("", 6)
@@ -324,6 +330,12 @@ def main():
         check("only Claude's picks use web search", js("__priceCalls") == 1)
         if a.shots:
             g.screenshot(path=f"{a.shots}/offers.png", full_page=True)
+        js("window.__limit=2;window.limitWait=300")
+        g.set_input_files("#shelfFile", [photo])
+        g.wait_for_function("document.querySelector('#offerSt').innerText.includes('carries on in a minute')")
+        g.wait_for_function("document.querySelector('#offerSt').hidden && document.querySelector('#priceSt').hidden && document.querySelector('#scanSt').hidden")
+        check("carries on after the per-minute limit", js("__limit") == 0 and not g.is_visible("#offers"))
+        g.click("#delShelf")
         js("window.__offers['Ladies of Willow Creek']=window.__offers['of Willow Creek']")
         g.click("#fixBox summary")
         g.fill("#fix input >> nth=0", "Ladies of Willow Creek")
@@ -360,7 +372,7 @@ def main():
         g.fill("#isbnIn", "9780804429573")
         g.click("#typed button")
         g.wait_for_function("document.querySelector('#br').textContent.includes('list this ISBN')")
-        check("unlisted ISBN is not called worthless", g.input_value("#b-offer") == "" and "Check prices" in g.inner_text("#verdict"))
+        check("unlisted ISBN is not called worthless", g.input_value("#b-offer") == "" and "NOT SURE YET" in g.inner_text("#verdict"))
         js("window.__isbn={status:'error',message:'BooksRun did not answer'}")
         g.fill("#isbnIn", "9780138049546")
         g.click("#typed button")
