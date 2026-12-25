@@ -41,6 +41,19 @@ class Fake:
 
     def __call__(self, req):
         self.calls.append(str(req.url))
+        if "sold-comps" in req.url.host:
+            assert req.headers["authorization"] == "Bearer SKEY"
+            if self.mode in ("402", "500"):
+                return httpx.Response(int(self.mode), text="SKEY")
+            if self.mode == "down":
+                raise httpx.ConnectError("SKEY")
+            sale = lambda t, p, s=None, d="2026-12-01", **k: {"title": t, "soldPrice": str(p), "shippingPrice": s, "soldCurrency": "USD", "endedAt": d, "url": "https://www.ebay.com/itm/1", **k}  # noqa: E731
+            q = req.url.params["keyword"]
+            items = {"9780531100561": [sale("Growth of Cities", 10, "4.00"), sale("Growth Cities Hanmer", 8, None, "2026-12-09"), sale("Lot of 5 books", 90),
+                                       sale("Growth of Cities", 30, soldCurrency="GBP"), sale("The Growth of Cities", 20, url="javascript:x")],
+                     "Cookie Cookbook clem": [sale("The Cookie Cookbook Clem 1966", 16, "3.98"), sale("Cookie Cookbook Betty Crocker", 40),
+                                              sale("SIGNED Cookie Cookbook Clem", 200)]}.get(q, [])
+            return httpx.Response(200, json={"items": items}, headers={"x-usage-remaining": "93"})
         if "booksrun" in req.url.host:
             if self.mode == "badkey":
                 return httpx.Response(200, json={"result": {"status": "error", "text": "Invalid key"}})
@@ -69,7 +82,7 @@ class Fake:
 
 def fake_prices():
     f = Fake()
-    return f, Prices("GKEY", "BKEY", httpx.AsyncClient(transport=httpx.MockTransport(f)))
+    return f, Prices("GKEY", "BKEY", httpx.AsyncClient(transport=httpx.MockTransport(f)), "SKEY")
 
 
 class Lookups(unittest.TestCase):
@@ -117,6 +130,30 @@ class Lookups(unittest.TestCase):
             self.assertEqual(r["status"], "error")
             self.assertIn(say, r["message"])
             self.assertNotRegex(json.dumps(r), "KEY|secret")
+
+    def test_sold(self):
+        f, p = fake_prices()
+
+        async def go():
+            a, again = await p.sold("0531100561"), await p.sold("9780531100561")
+            return a, again, len(f.calls), await p.sold(title="Cookie Cookbook", author="Deloris Clem"), await p.sold(title="Nothing Here Now"), await p.sold("123"), await p.sold()
+        a, again, n, t, none, bad, empty = asyncio.run(go())
+        self.assertEqual((a["count"], a["ignored"], a["typical"], a["low"], a["high"], a["left"], a["by"]), (3, 2, 14, 8, 20, 93, "isbn"))
+        self.assertEqual((a["sales"][0]["date"], {s["url"] for s in a["sales"]}), ("2026-12-09", {"https://www.ebay.com/itm/1", ""}))
+        self.assertEqual((again, n), (a, 1))           # a repeat costs nothing
+        self.assertEqual((t["count"], t["typical"], t["ignored"]), (1, 19.98, 2))
+        self.assertEqual([x["status"] for x in (none, bad, empty)], ["none", "bad_isbn", "no_title"])
+
+    def test_sold_failures(self):
+        for mode, say in (("402", "used up"), ("500", "problem"), ("down", "did not answer")):
+            f, p = fake_prices()
+            f.mode = mode
+            r = asyncio.run(p.sold("9780531100561"))
+            self.assertEqual(r["status"], "error")
+            self.assertIn(say, r["message"])
+            self.assertNotIn("KEY", json.dumps(r))
+            self.assertEqual(len(f.calls), 1)          # failures are not retried
+        self.assertEqual(asyncio.run(Prices("a", "b").sold("9780531100561"))["status"], "error")
 
     def test_repeat_uses_cache(self):
         f, p = fake_prices()
@@ -222,7 +259,7 @@ class Login(unittest.TestCase):
         async def tools(s):
             many = await s.call_tool("value_titles", {"books": [{"title": "x"}] * 26})
             return [t.name for t in (await s.list_tools()).tools], many.isError
-        self.assertEqual(asyncio.run(session(self.s.url, store, tools)), (["value_titles", "value_isbn"], True))
+        self.assertEqual(asyncio.run(session(self.s.url, store, tools)), (["value_titles", "value_isbn", "value_sold"], True))
 
     def test_closed_without_login(self):
         self.assertEqual(httpx.get(self.s.url + "/health").text, "ok")

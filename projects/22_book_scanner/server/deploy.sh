@@ -2,7 +2,7 @@
 # Put the price server online, or update it, in the shared Azure Container Apps setup.
 #   AZ=/home/t9/azcli/bin/az ./deploy.sh
 # Needs: az signed in; the image built by .github/workflows/project-22-server.yml and made Public
-# on GitHub (it holds no keys); the four keys in the repository's .env file.
+# on GitHub (it holds no keys); the keys in the repository's .env file.
 set -euo pipefail
 cd "$(dirname "$0")"
 AZ="${AZ:-az}" APP=book-price-server RG="${RG:-ai-pilot-scorecard-rg}" ENV_NAME="${ENV_NAME:-ai-pilot-env}"
@@ -13,10 +13,10 @@ val() { local v; v=$(grep -m1 "^$1=" "$ENV_FILE" | cut -d= -f2-); [ -n "$v" ] ||
 DOMAIN=$("$AZ" containerapp env show -n "$ENV_NAME" -g "$RG" --query properties.defaultDomain -o tsv | tr -d '\r')
 [ -n "$DOMAIN" ] || { echo "Shared environment not found"; exit 1; }
 URL="https://$APP.$DOMAIN"
-G=$(val GOOGLE_BOOKS_API_KEY) B=$(val BOOKSRUN_API_KEY) P=$(val BOOK_SERVER_PASSWORD) S=$(val BOOK_SERVER_SECRET)
-SECRETS=("google-key=$G" "booksrun-key=$B" "password=$P" "signing=$S")
+G=$(val GOOGLE_BOOKS_API_KEY) B=$(val BOOKSRUN_API_KEY) P=$(val BOOK_SERVER_PASSWORD) S=$(val BOOK_SERVER_SECRET) C=$(val SOLDCOMPS_API_KEY)
+SECRETS=("google-key=$G" "booksrun-key=$B" "password=$P" "signing=$S" "soldcomps-key=$C")
 VARS=("PUBLIC_URL=$URL" GOOGLE_BOOKS_API_KEY=secretref:google-key BOOKSRUN_API_KEY=secretref:booksrun-key
-      BOOK_SERVER_PASSWORD=secretref:password BOOK_SERVER_SECRET=secretref:signing "DEPLOYED=$(date +%s)")
+      BOOK_SERVER_PASSWORD=secretref:password BOOK_SERVER_SECRET=secretref:signing SOLDCOMPS_API_KEY=secretref:soldcomps-key "DEPLOYED=$(date +%s)")
 
 if "$AZ" containerapp list -g "$RG" --query "[?name=='$APP'].name" -o tsv | grep -q "$APP"; then
   "$AZ" containerapp secret set -n "$APP" -g "$RG" --secrets "${SECRETS[@]}" --only-show-errors -o none

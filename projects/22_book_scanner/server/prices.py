@@ -1,10 +1,11 @@
-"""Book lookups: spine title -> likely ISBNs (Google Books) -> buyback offers (BooksRun).
+"""Book lookups: spine title -> likely ISBNs (Google Books) -> buyback offers (BooksRun), and eBay sales (SoldComps).
 
-The API keys travel only to those two services. They never appear in results, errors or logs.
+Each API key travels only to its own service. They never appear in results, errors or logs.
 """
 import asyncio
 import logging
 import re
+import statistics
 import time
 import unicodedata
 
@@ -15,6 +16,7 @@ logging.getLogger("httpcore").setLevel(logging.WARNING)
 
 GOOGLE = "https://www.googleapis.com/books/v1/volumes"
 BOOKSRUN = "https://booksrun.com/api/price/sell/"
+SOLDCOMPS = "https://api.sold-comps.com/v1/scrape"
 MAX_BOOKS, MAX_ISBNS = 25, 8
 DAY = 86400
 
@@ -57,6 +59,20 @@ def same_title(spine, title, subtitle=""):
     return len(main) - len(extra) >= len(extra)     # rejects "The Penguin Gladwell: Outliers, ..." for Outliers
 
 
+def is_sale_of(listing, title, author):
+    """An eBay listing title that names this one book: its first words, plus the author when the title is short."""
+    have, want = set(words(listing)), words(str(title).partition(":")[0])[:6]
+    surname = author_word(author)
+    if not want or not set(want) <= have or (NOT_THE_BOOK | {"lot", "signed", "autographed"}) & have - set(words(title)):
+        return False
+    return len(want) > 2 or not surname or surname in have
+
+
+def author_word(author):
+    first = words(re.split(r"[,;&/]| and ", str(author or ""))[0])
+    return first[-1] if first else ""
+
+
 class Cache:
     def __init__(self, seconds, size=20000):
         self.seconds, self.size, self.data = seconds, size, {}
@@ -72,11 +88,12 @@ class Cache:
 
 
 class Prices:
-    def __init__(self, google_key, booksrun_key, client=None):
-        self.google_key, self.booksrun_key = google_key, booksrun_key
+    def __init__(self, google_key, booksrun_key, client=None, sold_key=""):
+        self.google_key, self.booksrun_key, self.sold_key = google_key, booksrun_key, sold_key
         self.http = client or httpx.AsyncClient(timeout=12, headers={"User-Agent": "book-lookup/1.0"})
         self.google_gate, self.booksrun_gate = asyncio.Semaphore(4), asyncio.Semaphore(4)
         self.editions_seen, self.offers_seen = Cache(30 * DAY), Cache(DAY // 2)
+        self.sales_seen, self.sold_gate = Cache(DAY), asyncio.Semaphore(2)
 
     async def _json(self, gate, name, url, **kw):
         for attempt in range(3):
@@ -192,3 +209,55 @@ class Prices:
 
         a, p = await asyncio.gather(about(), price())
         return {"isbn": isbn, **a, **p}
+
+    async def sold(self, raw_isbn="", title="", author=""):
+        """Recent eBay sales by ISBN or, without one, by title. Never retried: every search counts against a small monthly allowance."""
+        isbn, title, author = isbn13(raw_isbn), str(title or "").strip()[:200], str(author or "").strip()[:120]
+        if raw_isbn and not isbn:
+            return {"status": "bad_isbn"}
+        main = title.partition(":")[0]
+        if not isbn and not words(main):
+            return {"status": "no_title"}
+        if not self.sold_key:
+            return {"status": "error", "message": "Sold prices are not set up on the server"}
+        q = isbn or " ".join(re.sub(r'[^\w\s\'&]', " ", main).split() + [author_word(author)]).strip()
+        k = q.lower()
+        async with self.sold_gate:
+            if (hit := self.sales_seen.get(k)) is not None:
+                return hit
+            try:
+                r = await self.http.get(SOLDCOMPS, params={"keyword": q, "count": 60}, timeout=45,
+                                        headers={"Authorization": "Bearer " + self.sold_key})
+            except httpx.HTTPError:
+                return {"status": "error", "message": "SoldComps did not answer"}
+            if r.status_code != 200:
+                why = {401: "SoldComps refused the key", 403: "SoldComps refused the key", 402: "The monthly SoldComps searches are used up",
+                       429: "The SoldComps limit is reached"}.get(r.status_code, f"SoldComps had a problem ({r.status_code})")
+                return {"status": "error", "message": why}
+            try:
+                items = r.json()["items"]
+                assert isinstance(items, list)
+            except (ValueError, KeyError, TypeError, AssertionError):
+                return {"status": "error", "message": "SoldComps sent an unreadable answer"}
+            sales = []
+            for i in items:
+                try:
+                    price, ship = float(i["soldPrice"]), float(i.get("shippingPrice") or 0)
+                except (KeyError, TypeError, ValueError):
+                    continue
+                name = str(i.get("title") or "")
+                if price <= 0 or i.get("soldCurrency", "USD") != "USD" or (not isbn and not is_sale_of(name, title, author)) \
+                        or (isbn and "lot" in words(name)):
+                    continue
+                url = str(i.get("url") or "")
+                sales.append({"total": round(price + ship, 2), "date": str(i.get("endedAt") or "")[:10], "condition": str(i.get("condition") or "")[:40],
+                              "title": name[:120], "url": url[:300] if url.startswith("https://www.ebay.com/") else ""})
+            left = r.headers.get("x-usage-remaining", "")
+            out = {"status": "ok" if sales else "none", "by": "isbn" if isbn else "title", "count": len(sales), "ignored": len(items) - len(sales),
+                   "left": int(left) if left.isdigit() else None}
+            if sales:
+                t = [x["total"] for x in sales]
+                out |= {"typical": round(statistics.median(t), 2), "low": min(t), "high": max(t),
+                        "sales": sorted(sales, key=lambda x: x["date"], reverse=True)[:6]}
+            self.sales_seen.put(k, out)
+            return out

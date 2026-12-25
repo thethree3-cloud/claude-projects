@@ -101,6 +101,7 @@ nav a[aria-current]{color:var(--ink);border-top-color:var(--or)}
     <div class="two"><a class="btn" id="l-sold" target="_blank" rel="noopener">eBay sold</a><a class="btn" id="l-live" target="_blank" rel="noopener">eBay for sale</a>
       <a class="btn" target="_blank" rel="noopener" href="https://bookscouter.com/">BookScouter</a><button id="copyOne">Copy ISBN</button></div>
     <div class="two"><label for="b-sold">Sold for on eBay, $<input id="b-sold" data-b="sold" type="number" inputmode="decimal" min="0" step="0.01"></label><label for="b-offer">Best trade-in offer, $<input id="b-offer" data-b="offer" type="number" inputmode="decimal" min="0" step="0.01"></label><label for="b-paid">Store price, $<input id="b-paid" data-b="paid" type="number" inputmode="decimal" min="0" step="0.01"></label></div>
+    <button class="wide" id="soldGo"></button><p id="sales" role="status" style="margin:12px 0 0"></p><ul id="saleL"></ul>
     <p class="dim" id="web"></p><div id="verdict" role="status"></div><button class="wide main" id="add">Add to cart</button>
   </div>
 </section>
@@ -318,6 +319,27 @@ function drawBr() {
   const o = cur?.br; $('brGo').hidden = !cur?.isbn || !!o || brMsg.startsWith('Checking');
   $('br').textContent = brMsg || (!o ? '' : o.none ? "BooksRun doesn't list this ISBN." : o.g > 0 ? `BooksRun pays ${usd(o.g)} for this edition in Good condition, ${usd(o.a)} in Average, ${usd(o.n)} in New.` : "BooksRun isn't paying for this edition right now.");
 }
+let soldMsg = '';
+const soldBy = () => cur.isbn && !(cur.sc && cur.sc.by === 'isbn' && !cur.sc.n) ? 'isbn' : 'title';   // no sales under the ISBN: offer the title
+async function fetchSold(c) {              // one SoldComps search; only ever on a tap
+  if (!c) return; const by = soldBy(); soldMsg = 'Looking up eBay sales'; drawSold(); let msg = '';
+  try {
+    const r = await askServer('value_sold', by === 'isbn' ? { isbn: c.isbn } : { title: c.t, author: c.a || '' });
+    if (r.status !== 'ok' && r.status !== 'none') throw { say: `Sold prices could not be checked. ${String(r.message || '').slice(0, 80)}.` };
+    if (cur !== c) return; const was = c.sc?.m;
+    c.sc = { by, n: num(r.count), m: num(r.typical), lo: num(r.low), hi: num(r.high), left: r.left ?? null, s: (Array.isArray(r.sales) ? r.sales : []).slice(0, 6).map(x => ({ p: num(x.total), d: String(x.date || '').slice(0, 10), c: String(x.condition || '').slice(0, 40), t: String(x.title || '').slice(0, 120), u: /^https:\/\/www\.ebay\.com\//.test(x.url) ? x.url : '' })) };
+    if (c.sc.m > 0 && (!given(c.sold) || num(c.sold) === was)) c.sold = c.sc.m.toFixed(2);
+    touch();
+  } catch (e) { msg = ['blocked_by_policy', 'not_in_manifest', 'bad_request'].includes(e?.code) ? `Claude doesn't offer sold prices to this page yet. Disconnect and reconnect ${SRV} in Claude's connector settings, then reload.` : e?.say || MERR[e?.code] || 'Sold prices could not be checked. Try again.'; }
+  if (cur === c) { soldMsg = msg; drawBook(); }
+}
+function drawSold() {
+  const s = cur?.sc, by = cur && soldBy(), wait = soldMsg.startsWith('Looking'); $('soldGo').hidden = !cur || wait || !!s && (s.n > 0 || s.by === 'title');
+  $('soldGo').textContent = by === 'isbn' ? 'Check eBay sold prices' : cur?.isbn ? 'Search sold prices by title' : 'Check eBay sold prices by title'; $('soldGo').disabled = by === 'title' && !cur?.t.trim();
+  $('sales').textContent = soldMsg || (!s ? '' : [s.n ? `${plural(s.n, 'recent eBay sale')}: typically ${usd(s.m)}${s.n > 1 ? `, from ${usd(s.lo)} to ${usd(s.hi)}` : ''}, with shipping when eBay showed it.` : `No recent eBay sales found by ${s.by === 'isbn' ? 'ISBN' : 'title'}. That doesn't mean it's worthless.`,
+    s.n && s.n < 3 ? 'With so few sales, treat this as a rough guide.' : '', s.n && s.by === 'title' ? 'Found by title, so editions may be mixed.' : '', s.left === null ? '' : `${plural(s.left, 'free search').replace('searchs', 'searches')} left this month.`].filter(Boolean).join(' '));
+  $('saleL').innerHTML = !s || soldMsg ? '' : s.s.map(x => `<li class="two2"><div><b>${x.u ? `<a href="${esc(x.u)}" target="_blank" rel="noopener" style="color:inherit">${esc(x.t)}</a>` : esc(x.t)}</b><small>${[x.d, x.c].filter(Boolean).map(esc).join('. ')}</small></div><div class="val">${usd(x.p)}</div></li>`).join('');
+}
 let queue = [], busy = false, ctl = null, lock = null, total = 0, doneN = 0;
 function status(id, text, bad) { const s = $(id); s.hidden = !text; s.className = 'status' + (bad ? ' err' : ''); s.firstElementChild.textContent = text || ''; }
 async function shot(file, crops, max) {  // JPEG blobs of the given crops (fractions), long side at most max
@@ -485,7 +507,7 @@ function name(t, a) {
 function open(isbn, t, a) {
   const old = isbn && Object.entries(S.cart).find(([, c]) => c.isbn === isbn);
   cur = old ? { ...clone(old[1]), id: old[0] } : { id: uid(), isbn, t: '', a: '', sold: '', offer: '', paid: S.rules.cost, at: Date.now() };
-  brMsg = ''; drawBook(); if (!old && t) name(t, a); if (old) toast('This ISBN is already in your cart.'); $('bk').scrollIntoView({ block: 'start' }); if (!cur.br) fetchOffer(cur);
+  brMsg = soldMsg = ''; drawBook(); if (!old && t) name(t, a); if (old) toast('This ISBN is already in your cart.'); $('bk').scrollIntoView({ block: 'start' }); if (!cur.br) fetchOffer(cur);
 }
 function choose(v) {                     // link the scanned book to a pull-list entry
   const [id, i] = v.split('/'), b = S.shelves[id]?.books[i]; if (!b) { cur.src = ''; return; }
@@ -496,7 +518,7 @@ function touch() { if (cur && S.cart[cur.id]) { put('cart', cur.id, record(cur))
 function drawBook() {
   $('bk').hidden = !cur; if (!cur) return;
   const used = new Set(Object.entries(S.cart).filter(([id]) => id !== cur.id).map(([, c]) => c.src));
-  $('b-isbn').textContent = cur.isbn || 'None'; drawBr();
+  $('b-isbn').textContent = cur.isbn || 'None'; drawBr(); drawSold();
   $('b-pick').innerHTML = '<option value="">Not on my pull list</option>' + picks().filter(p => !used.has(p.id + '/' + p.i)).map(p => `<option value="${esc(p.id)}/${p.i}">${esc(p.b.t)}</option>`).join(''); $('b-pick').value = cur.src || ''; if ($('b-pick').selectedIndex < 0) $('b-pick').value = '';
   for (const k of ['t', 'sold', 'offer', 'paid']) if (document.activeElement !== $('b-' + k)) $('b-' + k).value = cur[k] ?? '';
   $('readCover').hidden = !coverFile; $('copyOne').disabled = !cur.isbn; links();
@@ -509,7 +531,7 @@ function links() {
 }
 function drawVerdict() {
   const v = judge(cur, S.rules), p = []; if (v.e !== null) p.push(`eBay profit ${usd(v.e)}`); if (v.t !== null) p.push(`trade-in profit ${usd(v.t)}`);
-  $('verdict').className = 'verdict ' + v.k; $('verdict').innerHTML = `<strong>${v.w}</strong>${p.length ? p.join(', ') + ' after costs.' : 'Open eBay sold, then type in a typical price.'}`;
+  $('verdict').className = 'verdict ' + v.k; $('verdict').innerHTML = `<strong>${v.w}</strong>${p.length ? p.join(', ') + ' after costs.' : 'Check the eBay sold prices to decide.'}`;
 }
 
 // ---------- cart ----------
@@ -546,7 +568,7 @@ document.addEventListener('click', e => {
   else if (d.skip) { const i = +d.skip, was = S.shelves[sid].books[i].st; setBook(sid, i, { st: 'skip' }); draw(); toast('Skipped ' + S.shelves[sid].books[i].t, () => S.shelves[sid] && setBook(sid, i, { st: was })); }
   else if (d.pull) { const i = +d.pull, was = S.shelves[sid].books[i].st; setBook(sid, i, { st: 'pull', hand: 1 }); draw(); toast('Added to your pull list', () => S.shelves[sid] && setBook(sid, i, { st: was, hand: 0 })); }
   else if (d.ok) { const t = $('fx-' + d.ok).value.trim(); if (t) { const fresh = t !== S.shelves[view].books[+d.ok].t; setBook(view, +d.ok, { t, u: 0, ...(fresh ? { o: undefined, v: undefined } : {}) }); draw(); if (fresh) checkOffers(); } }
-  else if (d.edit) { coverRun++; coverFile = null; status('backSt', ''); brMsg = ''; cur = { ...clone(S.cart[d.edit]), id: d.edit }; drawBook(); location.hash = 'barcode'; }
+  else if (d.edit) { coverRun++; coverFile = null; status('backSt', ''); brMsg = soldMsg = ''; cur = { ...clone(S.cart[d.edit]), id: d.edit }; drawBook(); location.hash = 'barcode'; }
   else if (d.rm) { const was = S.cart[d.rm]; put('cart', d.rm, null); draw(); toast('Removed ' + (was.t || was.isbn), () => put('cart', d.rm, was)); }
   else if (d.part) { const F = chunk(isbns(), Math.max(1, Math.floor(num(S.rules.batch)) || 300)); save(`isbns-${day()}${F.length > 1 ? '-' + (+d.part + 1) : ''}.csv`, F[d.part].join('\r\n') + '\r\n'); }
   else if (b.id === 'saveAll') save(`book-cart-${day()}.csv`, [['Title', 'Author', 'ISBN', 'Store price', 'eBay sold for', 'Trade-in offer', 'Decision', 'Profit'], ...cartL().map(([, c]) => { const v = judge(c, S.rules); return [c.t, c.a, c.isbn, c.paid, c.sold, c.offer, v.w, v.p === null ? '' : v.p.toFixed(2)]; })].map(r => r.map(cell).join(',')).join('\r\n') + '\r\n');
@@ -554,6 +576,7 @@ document.addEventListener('click', e => {
   else if (b.id === 'copyOne') copyText(cur.isbn, 'ISBN copied');
   else if (b.id === 'offers') checkOffers();
   else if (b.id === 'brGo') fetchOffer(cur);
+  else if (b.id === 'soldGo') fetchSold(cur);
   else if (b.id === 'price') checkPrices();
   else if (b.id === 'priceStop') priceCtl?.abort();
   else if (b.id === 'stop') { queue = []; ctl?.abort(); }
@@ -566,7 +589,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('input', e => {
   const t = e.target, d = t.dataset;
-  if (d.b && cur) { cur[d.b] = t.value; if (d.b === 't') links(); drawVerdict(); touch(); }
+  if (d.b && cur) { cur[d.b] = t.value; if (d.b === 't') { links(); drawSold(); } drawVerdict(); touch(); }
   else if (d.r) { put('rules', 'main', { ...S.rules, [d.r]: t.value }); drawCart(); drawShelf(); drawPull(); drawPrice(); if (cur) drawVerdict(); }
   else if (t.id === 'find') drawRest();
 });

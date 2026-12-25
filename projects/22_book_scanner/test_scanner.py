@@ -46,6 +46,7 @@ const mcp = { callTool: async (srv, tool, input) => {
   if (window.__mcpFail) { const e = __mcpFail; if (e.once) window.__mcpFail = null; throw e; }
   const say = p => ({ content: [{ type: 'text', text: JSON.stringify(p) }], payload: p });
   if (tool === 'value_isbn') return say(input.isbn === '0' ? { status: 'bad_isbn' } : window.__isbn || { status: 'no_offer', isbn: input.isbn, title: '', author: '', year: '' });
+  if (tool === 'value_sold') return say(window.__sold);
   return say({ results: input.books.map(b => (window.__offers || {})[b.title] || { status: 'no_match' }) }); } };
 window.claude = { use: async n => ({ sample, mcp, db: { doc, collection: c => ({ doc: i => doc(c + '/' + i), onSnapshot: cb => { const f = () => cb(colSnap(c)); __subs.push(f); setTimeout(f, 20); } }) }, downloads: { save: async f => { __saved.push(f); } } })[n] || null };
 """
@@ -343,6 +344,38 @@ def main():
         g.click("#brGo")
         g.wait_for_function("document.querySelector('#br').textContent.includes('paying')")
         check("retry works, zero offer explained", g.input_value("#b-offer") == "")
+        g.fill("#isbnIn", "9780531100585")
+        n0 = js("__mcp.filter(c=>c[1]==='value_sold').length")
+        g.click("#typed button")
+        g.wait_for_timeout(150)
+        check("no sold search until asked", n0 == 0 and js("__mcp.filter(c=>c[1]==='value_sold').length") == 0 and g.inner_text("#soldGo") == "Check eBay sold prices")
+        js("window.__sold={status:'none',by:'isbn',count:0,ignored:0,left:91}")
+        g.click("#soldGo")
+        g.wait_for_function("document.querySelector('#sales').textContent.includes('No recent')")
+        check("no sales is not called worthless", "91 free searches left" in g.inner_text("#sales") and g.input_value("#b-sold") == "" and g.inner_text("#soldGo") == "Search sold prices by title")
+        g.fill("#b-t", "Cookie Cookbook")
+        js("window.__sold={status:'ok',by:'title',count:2,ignored:3,left:1,typical:14.93,low:13.85,high:16,sales:[{total:16,date:'2026-12-11',condition:'Good',title:'<i>Cookie</i> Cookbook',url:'https://www.ebay.com/itm/1'},{total:13.85,date:'2026-11-18',condition:'',title:'Cookie',url:'javascript:alert(1)'}]}")
+        g.click("#soldGo")
+        g.wait_for_function("document.querySelector('#sales').textContent.includes('$14.93')")
+        s = g.inner_text("#sales")
+        check("sold prices fill in and decide", g.input_value("#b-sold") == "14.93" and "List on eBay" in g.inner_text("#verdict") and "rough guide" in s and "1 free search left" in s and not g.is_visible("#soldGo"), s)
+        check("second search is by title", js("__mcp.at(-1)[2]") == {"title": "Cookie Cookbook", "author": ""})
+        check("sales listed safely", g.locator("#saleL li").count() == 2 and g.locator("#saleL a").count() == 1 and "<i>" in g.inner_text("#saleL"))
+        if a.shots:
+            g.locator("#bk").screenshot(path=f"{a.shots}/sold.png")
+        g.fill("#isbnIn", "9780531100592")
+        g.click("#typed button")
+        check("sales cleared for the next book", g.inner_text("#sales") == "" and g.locator("#saleL li").count() == 0)
+        g.fill("#b-sold", "5")
+        g.click("#soldGo")
+        g.wait_for_function("document.querySelector('#sales').textContent.includes('$14.93')")
+        check("typed price is kept", g.input_value("#b-sold") == "5")
+        g.fill("#isbnIn", "9780804429573")
+        g.click("#typed button")
+        js("window.__sold={status:'error',message:'The monthly SoldComps searches are used up'}")
+        g.click("#soldGo")
+        g.wait_for_function("document.querySelector('#sales').textContent.includes('used up')")
+        check("used-up searches reported", g.is_visible("#soldGo"))
         for code, text in (("server_not_connected", 'Add the "Book prices" connector'), ("needs_reauth", "Reconnect Book prices"), ("not_in_manifest", "allowed to use Book prices")):
             js(f"window.__mcpFail={{code:'{code}'}}")
             g.fill("#isbnIn", "9780134093413")

@@ -3,6 +3,7 @@
     python app.py          # reads the settings below from the environment
 
 GOOGLE_BOOKS_API_KEY, BOOKSRUN_API_KEY   the services it looks books up in
+SOLDCOMPS_API_KEY                       eBay sold prices; optional
 BOOK_SERVER_PASSWORD, BOOK_SERVER_SECRET the sign-in password (12+) and signing secret (32+)
 PUBLIC_URL                               this server's https address, without a trailing slash
 """
@@ -61,6 +62,16 @@ def build(prices, base_url, password, secret, port=8000, callbacks=CALLBACKS):
         """
         return await prices.by_isbn(isbn[:40])
 
+    @mcp.tool(annotations=look, structured_output=False)
+    async def value_sold(isbn: str = "", title: str = "", author: str = "") -> dict:
+        """Recent eBay sales of one book, by ISBN or, without an ISBN, by title and author.
+
+        Each new search uses one of a small monthly allowance (left), so ask for single books only.
+        Returns status (ok, none, bad_isbn, no_title or error), by, count, ignored and left. ok adds typical (the median),
+        low, high and up to 6 sales; all are dollars the buyer paid, with shipping when eBay showed it.
+        """
+        return await prices.sold(isbn[:40], title, author)
+
     mcp.custom_route("/login", methods=["GET", "POST"])(login.login)
 
     @mcp.custom_route("/health", methods=["GET"])
@@ -75,7 +86,7 @@ def main():
     if missing := [n for n in need if not os.environ.get(n)]:
         raise SystemExit("Missing settings: " + ", ".join(missing))
     g, b, password, secret, url = (os.environ[n].strip() for n in need)
-    build(Prices(g, b), url.rstrip("/"), password, secret, int(os.environ.get("PORT", 8000))).run(transport="streamable-http")
+    build(Prices(g, b, sold_key=os.environ.get("SOLDCOMPS_API_KEY", "").strip()), url.rstrip("/"), password, secret, int(os.environ.get("PORT", 8000))).run(transport="streamable-http")
 
 
 if __name__ == "__main__":
