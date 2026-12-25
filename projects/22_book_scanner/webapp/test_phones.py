@@ -93,7 +93,7 @@ def main():
         check("and after a reload", True)
         check("5 images sent", len(claude.calls[0]["messages"][0]["content"]) == 6)
         check("no web-search error", text(A, "#offerSt", "") and not A.is_visible("#priceSt") and not A.is_visible("#price"))
-        check("spending updated", text(A, "#use", "$0.14"), A.inner_text("#use"))
+        check("spending updated", text(A, "#use", "$0.07"), A.inner_text("#use"))
         # both tick at the same moment, before either has heard from the other
         tab(A, "pull")
         tab(B, "pull")
@@ -195,7 +195,7 @@ def main():
         A.click("#stop")
         check("stop keeps what was read", text(A, "#scanSt", "Stopped. The books read so far were kept."), A.inner_text("#scanSt"))
         time.sleep(1)
-        check("a stopped photo still counts", len(claude.calls) == n + 1 and web.Budget(tmp + "/data", 10).spent() > .3)
+        check("a stopped photo still counts", len(claude.calls) == n + 1 and web.Budget(tmp + "/data", 10).spent() > .1)
         check("no page errors", not errs, errs)
         if a.shots:
             B.screenshot(path=f"{a.shots}/web_cart.png")

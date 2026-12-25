@@ -492,12 +492,12 @@ function drawSold() {
 let queue = [], busy = false, ctl = null, lock = null, total = 0, doneN = 0;
 function status(id, text, bad) { const s = $(id); s.hidden = !text; s.className = 'status' + (bad ? ' err' : ''); s.firstElementChild.textContent = text || '';
   const twin = { scanSt: 'dayScan', offerSt: 'dayOffer' }[id]; if (twin) { status(twin, text, bad); $('dayStop').hidden = $('stop').hidden; } }
-async function shot(file, crops, max, q = .9) {  // JPEG blobs of the given crops (fractions), long side at most max
+async function shot(file, crops, max, q = .9, up = 1) {  // JPEG blobs of the given crops (fractions), long side at most max. up: how much a small picture may be enlarged
   const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }), out = [];
   for (const [x, y, w, h] of crops) {
-    const sw = bmp.width * w, sh = bmp.height * h, k = Math.min(1, max / Math.max(sw, sh)), cv = document.createElement('canvas');
+    const sw = bmp.width * w, sh = bmp.height * h, k = Math.min(up, max / Math.max(sw, sh)), cv = document.createElement('canvas');
     cv.width = Math.round(sw * k); cv.height = Math.round(sh * k);
-    cv.getContext('2d').drawImage(bmp, bmp.width * x, bmp.height * y, sw, sh, 0, 0, cv.width, cv.height);
+    const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(bmp, bmp.width * x, bmp.height * y, sw, sh, 0, 0, cv.width, cv.height);
     out.push(await new Promise(r => cv.toBlob(r, 'image/jpeg', q))); cv.width = cv.height = 0;
   }
   bmp.close?.(); return out;
@@ -512,7 +512,7 @@ async function run() {
     const label = () => `Photo ${doneN} of ${total}`; let text = '';
     $('stop').hidden = false; status('scanSt', `${label()}: Claude is looking at the shelf`);
     try {
-      let imgs; try { imgs = await shot(file, [[0, 0, 1, 1], [0, 0, .56, .56], [.44, 0, .56, .56], [0, .44, .56, .56], [.44, .44, .56, .56]], 1600); } catch { throw { code: 'image_rejected' }; }
+      let imgs; try { imgs = await shot(file, [[0, 0, 1, 1], [0, 0, .56, .56], [.44, 0, .56, .56], [0, .44, .56, .56], [.44, .44, .56, .56]], 1600, .9, 3); } catch { throw { code: 'image_rejected' }; }
       const whole = imgs[0]; if (lim.images.maxCount < 5) imgs = [whole];
       ctl = new AbortController(); let cut = false;
       try { const r = await sample(SHELF_PROMPT, { images: imgs, signal: ctl.signal, onText: u => { warm(); text = u.text; status('scanSt', `${label()}: ${plural(parseShelf(text).books.length, 'book')} read so far`); } }); text = r.text; cut = r.truncated; }
@@ -1008,7 +1008,7 @@ addEventListener('hashchange', route); addEventListener('online', flush);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (busy) wake(); flush(); } else if (cam) stopCam(); });
 setInterval(() => { if (Object.keys(S.dirty).length) flush(); }, 15000);   // a weak signal: keep trying
 $('live').hidden = !navigator.mediaDevices?.getUserMedia; if (!$('live').hidden) $('backBtn').classList.remove('main'); else $('backBtn').classList.add('main');
-if (WEB) WEB.show = () => { const u = WEB.use; $('use').textContent = u ? ` and costs about 20 cents. Used ${usd(u.spent)} of this month's ${usd(u.limit)}` : ' and costs about 20 cents'; }; else $('ver').textContent = ' (test version)'; WEB?.show();
+if (WEB) WEB.show = () => { const u = WEB.use; $('use').textContent = u ? ` and costs about 6 cents. Used ${usd(u.spent)} of this month's ${usd(u.limit)}` : ' and costs about 6 cents'; }; else $('ver').textContent = ' (test version)'; WEB?.show();
 const hot = window.claude?.hot, start = d => { if (d?.cur) cur = d.cur; if (d?.view) view = d.view; $('stop').hidden = $('priceStop').hidden = true; fillRules(); draw(); drawPrice(); route(); connect(); };
 hot?.snapshot?.(() => ({ cur, view })); hot?.ready ? hot.ready(start) : start(hot?.data);
 }

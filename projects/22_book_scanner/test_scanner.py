@@ -9,6 +9,7 @@ import functools
 import http.server
 import io
 import json
+import re
 import threading
 from pathlib import Path
 
@@ -156,6 +157,11 @@ def main():
         g.set_input_files("#shelfFile", [photo])
         g.wait_for_selector("#shelfOne:not([hidden])")
         check("5 images sent", js("__images") == 5)
+        src = re.search(r"^async function shot\(.*?^}", (HERE / "index.html").read_text(encoding="utf-8"), re.S | re.M).group(0)
+        size = "async ([w, h, up]) => { " + src + """ const c = new OffscreenCanvas(w, h); c.getContext('2d').fillRect(0, 0, w, h);
+          const [b] = await shot(await c.convertToBlob(), [[0, 0, 1, 1]], 1600, .9, up), i = await createImageBitmap(b); return [i.width, i.height]; }"""
+        check("small photos are enlarged, large ones shrunk", [g.evaluate(size, a) for a in ([600, 800, 3], [300, 400, 3], [3000, 4000, 3], [600, 800, 1])]
+              == [[1200, 1600], [900, 1200], [1200, 1600], [600, 800]])
         check("counts", [g.inner_text(x) for x in ("#c-all", "#c-pull", "#c-fix")] == ["6", "3", "1"])
         check("markup shown as text", js("window.pwned") is None and "<b>markup</b>" in g.inner_text("#look"))
         g.wait_for_function("document.querySelector('#look').innerText.includes('No price found') && document.querySelector('#priceSt').hidden")

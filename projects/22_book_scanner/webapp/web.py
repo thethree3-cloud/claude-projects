@@ -35,9 +35,9 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "server"))
 from prices import MAX_BOOKS, Prices  # noqa: E402
 
-MODEL = "claude-opus-5-5"            # the model eval_shelf.py measured on real shelves
-PRICE_IN, PRICE_OUT = 4 / 1e6, 20 / 1e6
-KINDS = {"shelf": (32000, .75), "cover": (4000, .12)}      # most tokens to write, and the most one photo could cost
+MODEL = "claude-sonnet-5-6"          # read 75 of 79 hand-checked titles, against 70-73 for Opus 5.5 at three times the cost
+PRICE_IN, PRICE_OUT = 2 / 1e6, 10 / 1e6
+KINDS = {"shelf": (32000, .38), "cover": (4000, .06)}      # most tokens to write, and the most one photo could cost
 COOKIE, STAY = "scanner", 180 * 86400
 MAX_FAILS, FAIL_WINDOW = 8, 900
 MAX_DOC, MAX_DOCS, MAX_IMAGE = 1_000_000, 3000, 5_000_000

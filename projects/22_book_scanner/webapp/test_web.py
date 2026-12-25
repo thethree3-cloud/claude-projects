@@ -180,17 +180,17 @@ class Web(unittest.TestCase):
         c = self.app(k)
         r, out = self.read(c, files=[("image", (f"{i}.jpg", JPG, "image/jpeg")) for i in range(5)])
         self.assertEqual("".join(x.get("t", "") for x in out), k.text)
-        self.assertEqual((out[-1]["end"], out[-1]["use"]), ("ok", {"spent": .14, "limit": 10.0}))
+        self.assertEqual((out[-1]["end"], out[-1]["use"]), ("ok", {"spent": .07, "limit": 10.0}))
         sent = k.calls[0]["messages"][0]["content"]
         self.assertEqual([x["type"] for x in sent], ["image"] * 5 + ["text"])
         self.assertTrue(sent[-1]["text"].startswith("Image 1 is a photo of bookshelves"))
 
     def test_limit_is_never_passed(self):
         k = Claude(tokens=(5000, 32000))                    # as dear as a photo can get
-        c = self.app(k, limit=2.0)
+        c = self.app(k, limit=1.0)
         codes = [self.read(c)[0].status_code for _ in range(5)]
         self.assertEqual(codes, [200, 200, 402, 402, 402])
-        self.assertLessEqual(c.app.state.budget.spent(), 2.0)
+        self.assertLessEqual(c.app.state.budget.spent(), 1.0)
         self.assertEqual(len(k.calls), 2)
         self.assertIn("photo limit", self.read(c)[1]["say"])
 
