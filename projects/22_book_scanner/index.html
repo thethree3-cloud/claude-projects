@@ -619,29 +619,35 @@ function drawShelf() {
   $('seen').innerHTML = old.map(({ b, i }) => `<li class="two2"><div><b>${esc(b.t)}</b><small>${[b.a, place(b), seenNote(b), b.o?.g > 0 ? `BooksRun pays ${usd(b.o.g)} at most` : ''].filter(Boolean).map(esc).join('. ')}</small></div><button data-pull="${i}" aria-label="Pull ${esc(b.t)}">Pull</button></li>`).join('');
   $('c-buy').textContent = pk.filter(({ b }) => buy(b) || tradeSure(b, S.rules)).length;
   const best = b => Math.max(gain(b, S.rules) ?? -1e9, trade(b, S.rules) ?? -1e9), rank = b => buy(b) || tradeOk(b, S.rules) ? 0 : b.v === undefined ? 1 : buy(b) === null ? 2 : 3;
-  $('look').innerHTML = pk.map((x, n) => ({ ...x, n })).sort((x, y) => rank(x.b) - rank(y.b) || best(y.b) - best(x.b) || x.n - y.n).map(({ b, i, n }) => `<li id="l-${i}"><span class="n">${n + 1}</span><div><b>${esc(b.t)}</b><small>${[b.a, place(b), b.why, seenNote(b)].filter(Boolean).map(esc).join('. ')}</small>${tradeTag(b)}${worth(b)}</div><button data-skip="${i}" aria-label="Skip ${esc(b.t)}">Skip</button></li>`).join('') || '<li class="one">Nothing stood out on this shelf.</li>';
+  $('look').innerHTML = pk.map((x, n) => ({ ...x, n })).sort((x, y) => rank(x.b) - rank(y.b) || best(y.b) - best(x.b) || x.n - y.n).map(({ b, i, n }) => `<li id="l-${i}"><span class="n">${n + 1}</span><div><b>${esc(b.t)}</b><small>${[b.a, place(b), b.why, seenNote(b)].filter(Boolean).map(esc).join('. ')}</small>${pill(b)}${tradeTag(b)}${worth(b)}</div><button data-skip="${i}" aria-label="Skip ${esc(b.t)}">Skip</button></li>`).join('') || '<li class="one">Nothing stood out on this shelf.</li>';
   $('fixBox').hidden = !fx.length; $('fixN').textContent = fx.length;
   if (!document.activeElement?.matches('#fix input')) $('fix').innerHTML = fx.map(({ b, i }) => `<li class="two2"><label for="fx-${i}">${esc(place(b))}${b.a ? ', ' + esc(b.a) : ''}<input id="fx-${i}" data-fix="${i}" value="${esc(b.t)}"></label><button data-ok="${i}" style="align-self:end">Done</button></li>`).join('');
   drawRest(); drawPrice(); drawOffers();
 }
+// The large print is one simple word: green to get, green outline to check, red to leave. The small print has the rest.
+const word = (cls, w) => `<span class="tag ${cls}">${w}</span>`;
+function pill(b, scanned) {
+  if (buy(b) || tradeSure(b, S.rules) || scanned && scanned === b.bs?.i && b.bs.p - num(S.rules.cost) >= tmin(S.rules)) return word('trade', 'Buy');
+  return tradeOk(b, S.rules) ? word('trade maybe', 'Maybe') : buy(b) === false ? word('no', 'Leave') : '';
+}
 function scoutTag(b, scanned) {          // scanned: the ISBN read from this copy's barcode
   const q = b.bs, by = q?.w ? ` from ${esc(q.w)}` : ''; if (!q) return ''; if (!(q.p > 0)) return '<small>BookScouter: no buyer for this edition</small>';
   const p = q.p - num(S.rules.cost); if (p < tmin(S.rules)) return `<small>BookScouter: ${usd(q.p)} at most</small>`;
-  if (scanned && scanned === q.i) return `<span class="tag trade">Trade in, makes ${usd(p)}</span> <small>BookScouter: ${usd(q.p)}${by}</small>`;
-  return `<span class="tag trade maybe">Trade in, up to ${usd(q.p)}</span> <small>BookScouter price${by} for the likely edition. Scan the barcode.</small>`;
+  if (scanned && scanned === q.i) return `<small>Trade in, makes ${usd(p)}. BookScouter: ${usd(q.p)}${by}</small>`;
+  return `<small>Trade in, up to ${usd(q.p)}. BookScouter price${by} for the likely edition. Scan the barcode.</small>`;
 }
 const tradeTag = (b, scanned) => scoutTag(b, scanned) + runTag(b);
 function runTag(b) {
   const o = b.o; if (!o) return ''; if (!(o.g > 0)) return `<small>${o.s === 'no_isbn' ? 'No ISBN found, so no BooksRun offer' : o.s === 'no_match' ? 'BooksRun: title not matched' : 'No BooksRun offer'}</small>`;
   if (o.g - num(S.rules.cost) < tmin(S.rules)) return `<small>BooksRun pays ${usd(o.g)} at most</small>`;
-  if (tradeSure(b, S.rules)) return `<span class="tag trade">Trade in, makes ${usd(o.lo - num(S.rules.cost))} or more</span>`;
-  return `<span class="tag trade maybe">Trade in, up to ${usd(o.g)}</span> <small>${o.y ? `That is the ${esc(o.y)} edition. ` : ''}Another can be as low as ${usd(o.lo)}.${b.u ? ' Title unsure, so check the spine first.' : ''}${o.un ? ' Several books share this title.' : ''} Scan the barcode.</small>`;
+  if (tradeSure(b, S.rules)) return `<small>Trade in, makes ${usd(o.lo - num(S.rules.cost))} or more</small>`;
+  return `<small>Trade in, up to ${usd(o.g)}. ${o.y ? `That is the ${esc(o.y)} edition. ` : ''}Another can be as low as ${usd(o.lo)}.${b.u ? ' Title unsure, so check the spine first.' : ''}${o.un ? ' Several books share this title.' : ''} Scan the barcode.</small>`;
 }
 function worth(b) {
   if (b.v === undefined) return '';
-  if (!b.v) return '<span class="tag">No price found</span>';
+  if (!b.v) return '<small>No price found</small>';
   const g = gain(b, S.rules), ok = buy(b), w = `${b.sold ? 'sold' : 'asking'} about ${usd(b.v)}`;
-  return `<span class="tag ${ok ? 'ebay' : 'no'}">${ok ? 'Buy' : 'Leave'}, ${g < 0 ? 'loses ' + usd(-g) : 'makes ' + usd(g)}</span> <small style="display:inline">${b.url ? `<a href="${esc(b.url)}" target="_blank" rel="noopener" style="color:inherit">${w}</a>` : w}</small>`;
+  return `<small>eBay ${g < 0 ? 'loses ' + usd(-g) : 'makes ' + usd(g)}, ${b.url ? `<a href="${esc(b.url)}" target="_blank" rel="noopener" style="color:inherit">${w}</a>` : w}</small>`;
 }
 const unpriced = () => WEB ? [] : picks().filter(({ b }) => b.v === undefined && (b.why !== undefined || b.hand));
 function drawPrice() {
@@ -698,7 +704,7 @@ function drawDay() {
   const sure = F.filter(x => x.exact).length, none = R.filter(x => !x.isbn && !x.b.dup && x.b.st !== 'skip').length;
   $('dayNote').textContent = !F.length ? 'ISBNs show up here once the titles are checked.' : `${plural(F.length, 'ISBN')}, best prospects first${files.length > 1 ? `, split into ${files.length} files of up to ${per}` : ''}. ${sure} scanned from a barcode; the other ${F.length - sure} are likely editions, since a spine doesn't show which one it is.${none ? ` ${plural(none, 'book')} left out because no ISBN was found.` : ''}${R.some(x => x.b.seen && !x.b.seen.now) ? ` ${plural(R.filter(x => x.b.seen && !x.b.seen.now).length, 'book')} seen on an earlier day.` : ''}`;
   $('dayParts').innerHTML = files.map((f, n) => `<button class="main" data-daypart="${n}">Save ${files.length > 1 ? `file ${n + 1}, ` : ''}${plural(f.length, 'ISBN')}</button>`).join(''); $('dayKey').hidden = !R.length;
-  $('dayLook').innerHTML = L.map(({ id, i, b, where, isbn, exact }) => `<li class="two2"><div><b>${esc(b.t)}</b><small>${[where, b.a, b.why, seenNote(b)].filter(Boolean).map(esc).join('. ')}</small>${tradeTag(b, exact && isbn)}${worth(b)}</div><button data-skip="${i}" data-s="${esc(id)}" aria-label="Skip ${esc(b.t)}">Skip</button></li>`).join('') || '<li class="one">Nothing stands out so far.</li>';
+  $('dayLook').innerHTML = L.map(({ id, i, b, where, isbn, exact }) => `<li class="two2"><div><b>${esc(b.t)}</b><small>${[where, b.a, b.why, seenNote(b)].filter(Boolean).map(esc).join('. ')}</small>${pill(b, exact && isbn)}${tradeTag(b, exact && isbn)}${worth(b)}</div><button data-skip="${i}" data-s="${esc(id)}" aria-label="Skip ${esc(b.t)}">Skip</button></li>`).join('') || '<li class="one">Nothing stands out so far.</li>';
 }
 // ---------- BookScouter results ----------
 let scoutText = '';
@@ -810,7 +816,7 @@ async function fastCheck(x) {
 function drawStack() {
   $('stack').hidden = !stack.length; $('live').textContent = fast ? 'Scan the stack' : 'Scan with the camera'; if (!stack.length) return;
   $('stackN').textContent = `${plural(stack.length, 'book')} scanned, ${stack.filter(x => S.cart[x.c.id]).length} in your cart`;
-  $('stackL').innerHTML = stack.map(x => { const c = S.cart[x.c.id] || x.c, v = judge(c, S.rules), t = v.k ? `<span class="tag ${v.k}">${v.w}, makes ${usd(v.p)}</span>` : x.st === 'wait' ? '<span class="tag">Checking</span>' : x.st === 'err' ? `<small>${esc(x.msg)}</small>` : `<span class="tag no">${v.w === 'Leave it' ? 'Leave it' : 'No trade-in profit'}</span>${v.w === 'Leave it' ? '' : ' <small>It could still sell on eBay. Open it to check.</small>'}`;
+  $('stackL').innerHTML = stack.map(x => { const c = S.cart[x.c.id] || x.c, v = judge(c, S.rules), t = v.k ? `${word(v.k, 'Buy')}<small>${v.w}, makes ${usd(v.p)}</small>` : x.st === 'wait' ? '<span class="tag">Checking</span>' : x.st === 'err' ? `<small>${esc(x.msg)}</small>` : `${word('no', 'Leave')}${v.w === 'Leave it' ? '' : '<small>No trade-in profit. It could still sell on eBay. Open it to check.</small>'}`;
     return `<li class="two2"><div><b>${esc(c.t || c.isbn)}</b><small>${esc(c.t ? c.isbn : '')}${S.cart[x.c.id] ? `${c.t ? '. ' : ''}In your cart` : ''}</small>${t}</div>${x.st === 'err' ? `<button data-again="${esc(x.c.id)}">Try again</button>` : `<button data-stack="${esc(x.c.id)}" aria-label="Open ${esc(c.t || c.isbn)}">Open</button>`}</li>`; }).join('');
 }
 function name(t, a) {
@@ -848,7 +854,7 @@ function drawVerdict() {
   // BooksRun has answered and it isn't enough: say so, and what eBay would have to bring.
   const known = !sure && !wait && (!!cur.br || v.t !== null), keepPart = 1 - num(S.rules.fee) / 100, needs = keepPart > 0 ? Math.ceil((num(cur.paid) + num(S.rules.min) + num(S.rules.ship)) / keepPart * 100 - 1e-6) / 100 : 0;
   const more = sure ? '' : wait ? 'Asking BooksRun.' : cur.sc && !cur.sc.n ? 'No recent eBay sales found. Type a price if you know one.' : `${known ? (num(cur.offer) > 0 ? `The ${usd(num(cur.offer))} offer is too low. ` : cur.br?.none ? "BooksRun doesn't list this book. " : "BooksRun isn't buying it right now. ") : ''}${needs > 0 ? `Only worth buying if it sells on eBay for ${usd(needs)} or more. ` : ''}Tap Check eBay sold prices to find out.`;
-  $('verdict').className = 'verdict ' + shade(v); $('verdict').innerHTML = `<span class="big">${v.k ? 'BUY' : sure ? 'LEAVE' : wait ? 'CHECKING' : known && (!cur.br?.none || v.t !== null) ? 'NO TRADE-IN' : 'NOT SURE YET'}</span>${v.k ? `<strong>${v.w}, makes ${usd(v.p)}</strong>` : ''}${p.length ? p.join(', ') + ' after costs. ' : ''}${more}`;
+  $('verdict').className = 'verdict ' + shade(v); $('verdict').innerHTML = `<span class="big">${v.k ? 'BUY' : sure ? 'LEAVE' : wait ? 'CHECKING' : known && (!cur.br?.none || v.t !== null) ? 'NOT YET' : 'NOT SURE YET'}</span>${v.k ? `${v.w}, makes ${usd(v.p)}. ` : ''}${p.length ? p.join(', ') + ' after costs. ' : ''}${more}`;
   $('b-math').hidden = v.p === null; $('b-math').lastElementChild.innerHTML = v.p === null ? '' : mathHtml(cur);
 }
 
@@ -863,7 +869,7 @@ function mathHtml(d) {
   const m = steps(d, S.rules), T = (cap, rows) => rows ? `<table class="math"><caption>${cap}</caption><tbody>${rows.map(([l, n], i) => `<tr${i === rows.length - 1 ? ' class="sum"' : ''}><td>${esc(l)}</td><td>${usd(Math.abs(n) < .005 ? 0 : n)}</td></tr>`).join('')}</tbody></table>` : '';
   const none = (cap, why, least, goal) => `<table class="math"><caption>${cap}</caption></table><p class="dim">${why}${least === null ? '' : ` It takes at least ${usd(least)} to make your ${usd(goal)} minimum.`}</p>`;
   const whyT = d.br?.none || d.o?.s ? 'BooksRun has no offer for this book.' : d.br || d.o ? "BooksRun isn't paying for this book right now." : 'No trade-in offer yet. Scan the barcode or type one in.';
-  return (m.e ? T('Sell on eBay', m.e) : none('Sell on eBay', 'No eBay price yet.', needed({ ...S.rules, cost: num(d.paid) }), num(S.rules.min))) + (m.t ? T('Trade in', m.t) : none('Trade in', whyT, num(d.paid) + tmin(S.rules), tmin(S.rules))) + `<div class="verdict ${shade(m.v)}"><strong>${m.v.w}</strong>${esc(reason(m, S.rules))}</div>`;
+  return (m.e ? T('Sell on eBay', m.e) : none('Sell on eBay', 'No eBay price yet.', needed({ ...S.rules, cost: num(d.paid) }), num(S.rules.min))) + (m.t ? T('Trade in', m.t) : none('Trade in', whyT, num(d.paid) + tmin(S.rules), tmin(S.rules))) + `<div class="verdict ${shade(m.v)}"><strong>${m.v.k ? 'Buy' : m.v.w === 'Leave it' ? 'Leave' : 'Not sure'}</strong>${esc(reason(m, S.rules))}</div>`;
 }
 function drawProfit() {
   const was = $('m-pick').value, opt = (v, t) => `<option value="${esc(v)}">${esc(t)}</option>`, C = [...cartL(), ...ownL()], P = picks().filter(({ b }) => b.v > 0 || offerTop(b) > 0);
@@ -885,7 +891,7 @@ function drawOwn() {
   const O = ownL(), D = soldL().reverse(), n = cartL().length, tile = x => `<div><b>${x[0]}</b><span>${x[1]}</span></div>`, sum = L => L.reduce((t, [, c]) => t + made(c), 0);
   $('bought').hidden = !n; $('bought').textContent = n === 1 ? 'I bought this book' : `I bought these ${n} books`; $('saveAll').hidden = !Object.keys(S.cart).length;
   $('ownBox').hidden = !O.length; $('ownT').textContent = `Bought, not sold yet (${O.length})`; $('ownNote').textContent = `You have ${usd(O.reduce((t, [, c]) => t + num(c.paid), 0))} in these books.`;
-  $('own').innerHTML = O.map(([id, c]) => { const v = judge(c, S.rules); return `<li class="two2"><div><b>${esc(c.t || c.isbn || 'Untitled book')}</b><small>${esc(c.isbn || 'No ISBN')}</small><span class="tag ${shade(v)}">${v.w}</span></div><div class="val">${v.p === null ? '' : usd(v.p)}</div><div class="acts"><button data-sell="${esc(id)}">Record the sale</button><button data-edit="${esc(id)}" aria-label="Edit ${esc(c.t)}">Edit</button><button data-rm="${esc(id)}" aria-label="Remove ${esc(c.t)}">Remove</button></div></li>`; }).join('');
+  $('own').innerHTML = O.map(([id, c]) => { const v = judge(c, S.rules); return `<li class="two2"><div><b>${esc(c.t || c.isbn || 'Untitled book')}</b><small>${esc(c.isbn || 'No ISBN')}</small>${v.k ? word(v.k, 'Sell') : ''}<small>${v.w}</small></div><div class="val">${v.p === null ? '' : usd(v.p)}</div><div class="acts"><button data-sell="${esc(id)}">Record the sale</button><button data-edit="${esc(id)}" aria-label="Edit ${esc(c.t)}">Edit</button><button data-rm="${esc(id)}" aria-label="Remove ${esc(c.t)}">Remove</button></div></li>`; }).join('');
   if (selling && !S.cart[selling]) selling = null; $('sell').hidden = !selling;
   $('soldBox').hidden = !D.length; const now = new Date(), month = D.filter(([, c]) => { const d = new Date(num(c.sale.at)); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); });
   $('soldTot').innerHTML = [[D.length, D.length === 1 ? 'book sold' : 'books sold'], [usd(sum(D)), 'real profit'], [usd(sum(month)), 'this month']].map(tile).join('');
@@ -908,7 +914,7 @@ const isbns = () => [...new Set(cartL().map(([, c]) => c.isbn).filter(Boolean))]
 function drawCart() {
   const C = cartL().map(([id, d]) => ({ id, d, v: judge(d, S.rules) })), I = isbns(), miss = C.filter(c => !c.d.isbn).length, per = Math.max(1, Math.floor(num(S.rules.batch)) || 300);
   $('tot').innerHTML = [[C.length, C.length === 1 ? 'book' : 'books'], [usd(C.reduce((s, c) => s + num(c.d.paid), 0)), 'to spend'], [usd(C.reduce((s, c) => s + (c.v.k ? c.v.p : 0), 0)), 'expected profit']].map(x => `<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
-  $('cart').innerHTML = C.map(({ id, d, v }) => `<li class="two2"><div><b>${esc(d.t || 'Untitled book')}</b><small>${esc(d.isbn || 'No ISBN')}</small><span class="tag ${shade(v)}">${v.w}</span></div><div class="val">${v.p === null ? '' : usd(v.p)}</div><button data-edit="${esc(id)}" aria-label="Edit ${esc(d.t)}">Edit</button><button data-rm="${esc(id)}" aria-label="Remove ${esc(d.t)}">Remove</button>${v.p === null ? '' : `<details><summary>Show the math</summary>${mathHtml(d)}</details>`}</li>`).join('') || '<li class="one">Your cart is empty. Scan a back cover to add a book.</li>';
+  $('cart').innerHTML = C.map(({ id, d, v }) => `<li class="two2"><div><b>${esc(d.t || 'Untitled book')}</b><small>${esc(d.isbn || 'No ISBN')}</small>${word(shade(v), v.k ? 'Buy' : v.w === 'Leave it' ? 'Leave' : 'Not sure')}${v.w === 'Leave it' ? '' : `<small>${v.w}</small>`}</div><div class="val">${v.p === null ? '' : usd(v.p)}</div><button data-edit="${esc(id)}" aria-label="Edit ${esc(d.t)}">Edit</button><button data-rm="${esc(id)}" aria-label="Remove ${esc(d.t)}">Remove</button>${v.p === null ? '' : `<details><summary>Show the math</summary>${mathHtml(d)}</details>`}</li>`).join('') || '<li class="one">Your cart is empty. Scan a back cover to add a book.</li>';
   drawOwn(); $('exp').hidden = !C.length; $('copy').disabled = !I.length; const F = chunk(I, per);
   $('expNote').textContent = `${plural(I.length, 'ISBN')} ready${F.length > 1 ? `, split into ${F.length} files of up to ${per}` : ''}.${miss ? ` ${miss} without an ISBN left out.` : ''} Upload the file on BookScouter yourself.`;
   $('parts').innerHTML = F.map((f, n) => `<button class="main" data-part="${n}">Save ${F.length > 1 ? `file ${n + 1}` : 'ISBN file'}</button>`).join('');
