@@ -27,17 +27,20 @@ REPLY = """1|The Growth of Cities|Hanmer|S|33,48 Older school nonfiction, few co
 2|Swallows & Martins|Angela Turner|S|86.5,40 Specialist bird guide
 END|7"""
 
-MOCK = """
+MOCK = r"""
 window.__docs = {}; window.__saved = []; window.__subs = []; window.__reply = %s; window.__cover = {title:'SWALLOWS AND MARTINS', author:'Turner', isbn:'0-531-10056-1'};
 const snap = (p) => ({ id: p.split('/').pop(), exists: p in __docs, data: () => __docs[p], metadata: { fromCache: false } });
 const colSnap = (c) => ({ docs: Object.keys(__docs).filter(p => p.startsWith(c + '/')).map(snap), metadata: { fromCache: false } });
 const fire = () => __subs.forEach(f => f());
 const doc = (p) => ({ set: async v => { if (window.__failWrites) throw { code: 'x' }; __docs[p] = JSON.parse(JSON.stringify(v)); fire(); }, delete: async () => { delete __docs[p]; fire(); }, onSnapshot: cb => { const f = () => cb(snap(p)); __subs.push(f); setTimeout(f, 20); } });
-const sample = async (prompt, o) => { window.__images = o.images.length; if (window.__fail) throw { code: window.__fail };
+const sample = async (prompt, o) => {
+  if (o.webSearch) { window.__priceCalls = (window.__priceCalls || 0) + 1; if (window.__priceFail) throw { code: 'upstream_error' }; await new Promise(r => setTimeout(r, 20));
+    return { text: prompt.split('\n').filter(l => /^\d+\. /.test(l)).map(l => { const n = parseInt(l); return l.includes('Growth') ? n + '|$8.00|14.00|ASKING|https://example.com/a"b' : l.includes('Swallows') ? n + '|9.33|9.33|SOLD|javascript:alert(1)' : n + '|NONE|NONE|ASKING|'; }).join('\n') }; }
+  window.__images = o.images.length; if (window.__fail) throw { code: window.__fail };
   const half = __reply.slice(0, __reply.length >> 1); o.onText({ text: half, delta: half });
   if (window.__hang) await new Promise((_, no) => o.signal.addEventListener('abort', () => no({ code: 'cancelled', text: half })));
   await new Promise(r => setTimeout(r, 30)); return { text: __reply, truncated: false }; };
-sample.limits = async () => ({ images: { maxCount: 10 } }); sample.json = async () => __cover;
+sample.limits = async () => ({ images: { maxCount: 10 }, webSearch: true }); sample.json = async () => __cover;
 window.claude = { use: async n => ({ sample, db: { doc, collection: c => ({ doc: i => doc(c + '/' + i), onSnapshot: cb => { const f = () => cb(colSnap(c)); __subs.push(f); setTimeout(f, 20); } }) }, downloads: { save: async f => { __saved.push(f); } } })[n] || null };
 """
 
@@ -136,6 +139,16 @@ def main():
         check("5 images sent", js("__images") == 5)
         check("counts", [g.inner_text(x) for x in ("#c-all", "#c-pull", "#c-fix")] == ["6", "3", "1"])
         check("markup shown as text", js("window.pwned") is None and "<b>markup</b>" in g.inner_text("#look"))
+        g.wait_for_function("document.querySelector('#look').innerText.includes('No price found') && document.querySelector('#priceSt').hidden")
+        look = g.inner_text("#look")
+        check("prices: buy, leave, none", "Buy, makes $4.40" in look and "Leave, makes $0.43" in look and g.inner_text("#c-buy") == "1", look)
+        check("best buy listed first", "Growth" in g.inner_text("#look li >> nth=0"))
+        check("only https price links", g.locator("#look a").count() == 1)
+        check("price needed", "$11.18" in g.inner_text("#need"), g.inner_text("#need"))
+        g.fill("#r-cost", "5")
+        check("store price changes the result", g.inner_text("#c-buy") == "0" and "$14.71" in g.inner_text("#need"))
+        g.fill("#r-cost", "2")
+        check("price parsing", js("parsePrices('1|$1,200.50|NONE|SOLD|http://x.com\\n2|abc|~5|ASKING|\\n9|1|1|SOLD|',2)") == {"0": {"v": 1200.5, "lo": 1200.5, "sold": 1, "url": ""}, "1": {"v": None, "lo": None, "sold": 0, "url": ""}})
         check("pins", g.locator(".pin").count() == 3)
         g.click("#fixBox summary")
         g.fill("#fix input", "The Ladies of Willow Creek")
@@ -150,6 +163,13 @@ def main():
         check("find a title", g.locator("#rest li").count() == 1)
         g.click("#rest [data-pull]")
         check("pull by hand", g.inner_text("#c-pull") == "4")
+        js("window.__priceFail=1")
+        g.click("#price")
+        g.wait_for_selector("#priceSt.err")
+        check("price failure is reported and can be retried", g.is_visible("#price"))
+        js("window.__priceFail=0")
+        g.click("#price")
+        g.wait_for_function("document.querySelector('#price').hidden && document.querySelector('#priceSt').hidden")
         g.fill("#find", "")
         g.set_input_files("#shelfFile", [photo])
         g.wait_for_function("document.querySelectorAll('#which option').length===2")
@@ -170,7 +190,7 @@ def main():
             g.click("#delShelf")
         check("delete shelves", g.locator("#which option").count() == 1)
         tab(g, "pull")
-        check("pull list", g.locator("#pull li").count() == 4)
+        check("pull list leaves out poor profit", g.locator("#pull li").count() == 3 and "Swallows" not in g.inner_text("#pull"), g.inner_text("#pull"))
         g.check("#pull input >> nth=0")
         check("tick", g.locator("#pull li.done").count() == 1)
 
