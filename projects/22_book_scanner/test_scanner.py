@@ -366,6 +366,39 @@ def main():
         check("pull list leaves out old carts", "old" not in g.inner_text("#pull"), g.inner_text("#pull"))
         g.close()
 
+        # the same store shelf again on a later day
+        ca = b.new_context(viewport={"width": 390, "height": 844})
+        g = page(ca, reply="1|Dull Old Novel|Ann Smith|S|\n1|Good Textbook|Bredekamp|S|\n1|Left Behind Once|Sam Jones|S|40,40 Regional history\n2|Fre Trads Oils|Lee|U|\n2|Brand New Arrival|Kim|S|\n2|Never Checked Pick|Fox|S|60,60 Field guide\n2|Dull Old Novel|Someone Else|S|\nEND|0")
+        g.evaluate("""()=>{const D=864e5,at=Date.now()-D*3,o=(g,i)=>({g,lo:.2,y:'2020',i,n:2,c:2});
+          __docs['shelves/sun']={at,name:'Sunday',unread:0,cut:0,books:[{r:1,n:1,t:'Dull Old Novel',a:'Ann Smith',u:0,st:'',o:o(.3,'9780878576135')},{r:1,n:2,t:'Good Textbook',a:'Bredekamp',u:0,st:'',o:o(50,'9780138049546')},
+            {r:1,n:3,t:'Left Behind Once',a:'Sam Jones',u:0,st:'skip',why:'x'},{r:1,n:4,t:'Free Trade Oil',was:'Fre Trads Oils',a:'Lee',u:0,st:'',o:{s:'no_match'}},{r:1,n:5,t:'Never Checked Pick',a:'Fox',u:0,st:'pull',why:'x'},{r:1,n:6,t:'Taken Home',a:'Q',u:0,st:'got',why:'x'}]};
+          __subs.forEach(f=>f())}""")
+        tab(g, "pull")
+        check("again: Sunday's pull list, without books already taken", "Good Textbook" in g.inner_text("#pull") and "Never Checked Pick" in g.inner_text("#pull") and "Taken Home" not in g.inner_text("#pull"), g.inner_text("#pull"))
+        tab(g, "shelf")
+        g.set_input_files("#shelfFile", [photo])
+        g.wait_for_function("document.querySelector('#c-all').textContent==='7' && document.querySelector('#offerSt').hidden")
+        g.evaluate("document.querySelectorAll('details').forEach(d=>d.open=true)")
+        sb, look, rest = g.inner_text("#seen"), g.inner_text("#look"), g.inner_text("#rest")
+        check("again: repeats are tucked away", "3 of these 7 books were seen before" in g.inner_text("#missed") and all(t in sb for t in ("Dull Old Novel", "Left Behind Once", "Free Trade Oil")) and g.inner_text("#seenN") == "3", sb)
+        check("again: a repeat still worth buying stays in view", "Good Textbook" in look and "up to $50.00" in look and "Never Checked Pick" in look and "Left Behind" not in look, look)
+        check("again: new books and same-title books by others stay", "Brand New Arrival" in rest and "Someone Else" in rest and "Ann Smith" not in rest, rest)
+        check("again: a title corrected before isn't asked about again", not g.is_visible("#fixBox"))
+        tab(g, "pull")
+        check("again: listed once, where it is now", g.inner_text("#pull").count("Good Textbook") == 1 and g.inner_text("#pull").count("Never Checked Pick") == 1 and "Sunday" not in g.inner_text("#pull"), g.inner_text("#pull"))
+        sent = [x["title"] for m in g.evaluate("__mcp") if m[1] == "value_titles" for x in m[2]["books"]]
+        check("again: known books cost no lookups", "Good Textbook" not in sent and "Free Trade Oil" not in sent and "Brand New Arrival" in sent, sent)
+        tab(g, "shelf")
+        g.click("#seen [data-pull] >> nth=0")
+        check("again: a tucked book can still be pulled", "Dull Old Novel" in g.inner_text("#look") and g.inner_text("#seenN") == "2")
+        g.wait_for_function("Object.keys(__docs).some(k=>k.startsWith('shelves/')&&k!=='shelves/sun')")
+        old = g.evaluate("()=>{const k=Object.keys(__docs).find(k=>k.startsWith('shelves/')&&k!=='shelves/sun');return __docs[k].books.map(b=>b.od)}")
+        check("again: prices keep their real age", old[1] == g.evaluate("__docs['shelves/sun'].at") and old[4] is None, old)
+        if a.shots:
+            g.evaluate("document.querySelector('#toast').hidden=true")
+            g.screenshot(path=f"{a.shots}/again.png", full_page=True)
+        g.close()
+
         # shelf photos and their numbers are still there after a reload
         c9 = b.new_context(viewport={"width": 390, "height": 844})
         g = page(c9)

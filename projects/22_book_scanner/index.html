@@ -86,6 +86,7 @@ nav a[aria-current]{color:var(--ink);border-top-color:var(--main)}
     <div class="status" id="offerSt" role="status" hidden><span></span></div><button class="wide" id="price" style="margin-bottom:12px"></button>
     <div class="status" id="priceSt" role="status" hidden><span></span><button id="priceStop">Stop</button></div><ul id="look"></ul>
     <details id="fixBox"><summary>Titles to check (<span id="fixN"></span>)</summary><p class="dim">Partly covered or hard to read. Correct any that matter.</p><ul id="fix"></ul></details>
+    <details id="seenBox"><summary>Seen before (<span id="seenN"></span>)</summary><p class="dim">Also on the shelves on an earlier day, and either skipped or not worth a look.</p><ul id="seen"></ul></details>
     <details id="restBox"><summary>Everything else (<span id="restN"></span>)</summary><label for="find">Find a title<input id="find" type="search" autocomplete="off"></label><ul id="rest" style="margin-top:12px"></ul></details>
     <button class="wide" id="delShelf" style="margin-top:20px">Delete this shelf</button>
   </div>
@@ -431,7 +432,7 @@ async function checkOffers(tries = 0) {
         const x = results[k]; if (x?.status === 'error') { problem = `Some offers could not be checked. ${String(x.message || '').slice(0, 80)}.`; continue; }
         const s = next[p.id] ??= S.shelves[p.id] && clone(S.shelves[p.id]), b = s?.books[p.i]; if (b?.t !== p.b.t) continue;
         b.o = offerOf(b.t, x);
-        if (!b.st && tradeOk(b, S.rules) && picks().some(q => q.id !== p.id && (!s.day || q.s.day === s.day) && key(q.b.t) === key(b.t))) b.dup = 1;
+        if (!b.st && tradeOk(b, S.rules) && picks().some(q => q.id !== p.id && q.s.day === s.day && dayOf(q.s.at) === dayOf(s.at) && key(q.b.t) === key(b.t))) b.dup = 1;
       }
       for (const id in next) if (next[id]) put('shelves', id, next[id]);
       done += job.length; say(); drawShelf(); drawDay(); drawPull();
@@ -551,7 +552,7 @@ function drawPhoto() {
 }
 function keep(text, cut, blob, side) {
   const { books, unread } = parseShelf(text); if (!books.length) return false;
-  const had = new Set(Object.values(S.shelves).filter(s => side ? s.day === day() : current(s)).flatMap(s => s.books.filter(on).map(b => key(b.t))));
+  const had = new Set(Object.values(S.shelves).filter(s => side ? s.day === day() : !s.day && dayOf(s.at) === dayOf(Date.now())).flatMap(s => s.books.filter(on).map(b => key(b.t))));
   recall(books);
   for (const b of books) if (b.st === 'pull' && had.has(key(b.t))) { b.st = ''; b.dup = 1; }
   const id = uid(), at = Date.now(); photos[id] = URL.createObjectURL(blob);
@@ -559,13 +560,16 @@ function keep(text, cut, blob, side) {
   view = id; draw(); savePhoto(id, blob); return true;
 }
 // Books read on an earlier day: say so, and reuse what was found then instead of looking it up again.
+const dayOf = at => new Date(at).setHours(0, 0, 0, 0);
 function recall(books) {
-  const today = new Date().setHours(0, 0, 0, 0), past = new Map(), inCart = new Set(Object.values(S.cart).map(c => c.src));
-  for (const [id, s] of shelves()) if (s.at < today) s.books.forEach((b, i) => { const k = key(b.t); if (!b.u && !past.has(k)) past.set(k, { b, at: s.at, got: b.st === 'got' || inCart.has(id + '/' + i) }); });
+  const today = dayOf(Date.now()), past = new Map(), inCart = new Set(Object.values(S.cart).map(c => c.src));
+  for (const [id, s] of shelves()) if (s.at < today) s.books.forEach((b, i) => { for (const k of new Set([key(b.t), key(b.was || b.t)])) if (!past.has(k)) past.set(k, { b, at: s.at, got: b.st === 'got' || inCart.has(id + '/' + i) }); });
   for (const b of books) {
-    const p = !b.u && past.get(key(b.t)), A = words(b.a); if (!p || (!A.length && words(b.t).length < 2) || (A.length && p.b.a && !words(p.b.a).some(w => A.includes(w)))) continue;
+    const p = past.get(key(b.t)), A = words(b.a); if (!p || ((b.u || !A.length) && words(b.t).length < 2) || (A.length && p.b.a && !words(p.b.a).some(w => A.includes(w)))) continue;
     b.seen = { d: new Date(p.at).toLocaleDateString([], { month: 'short', day: 'numeric' }), got: p.got ? 1 : 0 };
-    if (Date.now() - p.at < 2592e6) for (const k of ['o', 'v', 'lo', 'sold', 'url', 'bs']) if (p.b[k] !== undefined && p.b[k] !== null) b[k] = clone(p.b[k]);
+    if (b.u && !p.b.u) { b.t = p.b.t; b.u = 0; }                 // read the same way as a title you corrected before
+    const od = p.b.od || p.at;                                  // when the prices were really looked up
+    if (Date.now() - od < 2592e6) { b.od = od; for (const k of ['o', 'v', 'lo', 'sold', 'url', 'bs']) if (p.b[k] !== undefined && p.b[k] !== null) b[k] = clone(p.b[k]); }
     if (p.b.st === 'skip' && !p.got) b.st = 'skip';
   }
 }
@@ -576,18 +580,25 @@ const picks = () => shelves().filter(([, s]) => current(s)).reverse().flatMap(([
 const on = b => b.st === 'pull' || b.st === 'got' || !b.st && !b.dup && tradeOk(b, S.rules);   // on the pull list
 const isPick = b => b.why !== undefined && !b.dup && b.st !== 'skip' || on(b);
 const buy = b => { const g = gain(b, S.rules); return g === null ? null : g >= num(S.rules.min); };
-const pulls = () => picks().filter(({ b }) => b.st === 'got' || b.hand || buy(b) !== false || tradeOk(b, S.rules));
+// A book seen again on a later day is listed once, where it is now. Books picked up on an earlier day are done.
+function pulls() {
+  const today = dayOf(Date.now()), later = new Map(); for (const [, s] of shelves()) for (const b of s.books) if (b.seen && !later.has(key(b.t))) later.set(key(b.t), dayOf(s.at));
+  return picks().filter(({ b, s }) => (b.st === 'got' ? dayOf(s.at) === today : b.hand || buy(b) !== false || tradeOk(b, S.rules)) && !(later.get(key(b.t)) > dayOf(s.at)));
+}
+const tucked = b => b.seen && !isPick(b);       // seen before and still nothing to do
 function setBook(id, i, ch) { const s = clone(S.shelves[id]); Object.assign(s.books[i], ch); put('shelves', id, s); }
 const place = b => `Row ${b.r}, book ${b.n}`;
 function drawShelf() {
   const L = shelves(); if (!S.shelves[view]) view = L[0]?.[0] || null;
   $('shelfNone').hidden = !!view; $('shelfOne').hidden = !view; if (!view) return;
-  const s = S.shelves[view], all = s.books.map((b, i) => ({ b, i })), pk = all.filter(({ b }) => isPick(b)), fx = all.filter(({ b }) => b.u);
+  const s = S.shelves[view], all = s.books.map((b, i) => ({ b, i })), pk = all.filter(({ b }) => isPick(b)), fx = all.filter(({ b }) => b.u && !tucked(b)), old = all.filter(({ b }) => tucked(b));
   $('which').innerHTML = L.map(([id, x]) => `<option value="${esc(id)}">${esc(x.name)}, ${plural(x.books.length, 'book')}</option>`).join(''); $('which').value = view;
   drawPhoto();
   $('pins').innerHTML = pk.map(({ b, i }, n) => b.x ? `<button class="pin" style="left:${+b.x}%;top:${+b.y}%" data-go="${i}" aria-label="${esc(b.t)}">${n + 1}</button>` : '').join('');
   $('c-all').textContent = all.length; $('c-pull').textContent = pk.length; $('c-fix').textContent = fx.length;
-  $('missed').textContent = [s.cut ? 'The reading stopped early, so some books are missing.' : '', s.unread ? `About ${plural(s.unread, 'spine')} could not be read.` : ''].filter(Boolean).join(' ');
+  $('missed').textContent = [s.cut ? 'The reading stopped early, so some books are missing.' : '', s.unread ? `About ${plural(s.unread, 'spine')} could not be read.` : '', old.length ? `${old.length} of these ${plural(all.length, 'book')} ${old.length === 1 ? 'was' : 'were'} seen before and ${old.length === 1 ? 'is' : 'are'} tucked away below.` : ''].filter(Boolean).join(' ');
+  $('seenBox').hidden = !old.length; $('seenN').textContent = old.length;
+  $('seen').innerHTML = old.map(({ b, i }) => `<li class="two2"><div><b>${esc(b.t)}</b><small>${[b.a, place(b), seenNote(b), b.o?.g > 0 ? `BooksRun pays ${usd(b.o.g)} at most` : ''].filter(Boolean).map(esc).join('. ')}</small></div><button data-pull="${i}" aria-label="Pull ${esc(b.t)}">Pull</button></li>`).join('');
   $('c-buy').textContent = pk.filter(({ b }) => buy(b) || tradeSure(b, S.rules)).length;
   const best = b => Math.max(gain(b, S.rules) ?? -1e9, trade(b, S.rules) ?? -1e9), rank = b => buy(b) || tradeOk(b, S.rules) ? 0 : b.v === undefined ? 1 : buy(b) === null ? 2 : 3;
   $('look').innerHTML = pk.map((x, n) => ({ ...x, n })).sort((x, y) => rank(x.b) - rank(y.b) || best(y.b) - best(x.b) || x.n - y.n).map(({ b, i, n }) => `<li id="l-${i}"><span class="n">${n + 1}</span><div><b>${esc(b.t)}</b><small>${[b.a, place(b), b.why, seenNote(b)].filter(Boolean).map(esc).join('. ')}</small>${tradeTag(b)}${worth(b)}</div><button data-skip="${i}" aria-label="Skip ${esc(b.t)}">Skip</button></li>`).join('') || '<li class="one">Nothing stood out on this shelf.</li>';
@@ -641,7 +652,7 @@ async function checkPrices() {
   pricing = false; $('priceStop').hidden = true; status('priceSt', problem, !!problem); if (!busy) { lock?.release?.().catch?.(() => {}); lock = null; } drawPrice();
 }
 function drawRest() {
-  if (!view) return; const q = $('find').value.trim().toLowerCase(), R = S.shelves[view].books.map((b, i) => ({ b, i })).filter(({ b }) => (b.st === '' || b.st === 'skip') && !isPick(b));
+  if (!view) return; const q = $('find').value.trim().toLowerCase(), R = S.shelves[view].books.map((b, i) => ({ b, i })).filter(({ b }) => (b.st === '' || b.st === 'skip') && !isPick(b) && !b.seen);
   $('restN').textContent = R.length; $('restBox').hidden = !R.length;
   $('rest').innerHTML = R.filter(({ b }) => !q || (b.t + ' ' + b.a).toLowerCase().includes(q)).map(({ b, i }) => `<li class="two2"><div><b>${esc(b.t)}</b><small>${[b.a, place(b), b.dup ? 'Already on your pull list' : '', seenNote(b), b.o?.g > 0 ? `BooksRun pays ${usd(b.o.g)} at most` : ''].filter(Boolean).map(esc).join('. ')}</small></div><button data-pull="${i}" aria-label="Pull ${esc(b.t)}">Pull</button></li>`).join('') || '<li class="one">No title matches.</li>';
 }
@@ -912,7 +923,7 @@ document.addEventListener('click', e => {
   else if (b.id === 'dayKey') save(`book-cart-list-${day()}.csv`, [['ISBN', 'ISBN from', 'Title', 'Author', 'Where', 'BooksRun, Good', 'Web price'], ...dayRows().map(x => [x.isbn, x.isbn ? x.exact ? 'barcode' : 'likely edition' : 'none found', x.b.t, x.b.a, x.where, x.b.o?.g ?? '', x.b.v ?? ''])].map(q => q.map(cell).join(',')).join('\r\n') + '\r\n');
   else if (b.id === 'dayCheck') checkOffers();
   else if (d.pull) { const i = +d.pull, was = S.shelves[sid].books[i].st; setBook(sid, i, { st: 'pull', hand: 1 }); draw(); toast('Added to your pull list', () => S.shelves[sid] && setBook(sid, i, { st: was, hand: 0 })); }
-  else if (d.ok) { const t = $('fx-' + d.ok).value.trim(); if (t) { const fresh = t !== S.shelves[view].books[+d.ok].t; setBook(view, +d.ok, { t, u: 0, ...(fresh ? { o: undefined, v: undefined } : {}) }); draw(); if (fresh) checkOffers(); } }
+  else if (d.ok) { const t = $('fx-' + d.ok).value.trim(); if (t) { const fresh = t !== S.shelves[view].books[+d.ok].t; const old = S.shelves[view].books[+d.ok]; setBook(view, +d.ok, { t, u: 0, ...(fresh ? { was: old.was || old.t, o: undefined, v: undefined } : {}) }); draw(); if (fresh) checkOffers(); } }
   else if (b.id === 'scoutGo') { if ($('scoutText').value.trim()) loadScout($('scoutText').value); }
   else if (d.stack) { const x = stack.find(q => q.c.id === d.stack); setFast(false); coverRun++; coverFile = null; brMsg = soldMsg = ''; cur = { ...clone(S.cart[d.stack] || x.c), id: d.stack }; drawBook(); $('bk').scrollIntoView({ block: 'start' }); }
   else if (d.again) fastCheck(stack.find(q => q.c.id === d.again));
