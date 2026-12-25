@@ -51,6 +51,12 @@ if q containerapp list -g "$RG" --query "[].name" | grep -qx "$APP"; then DO=upd
 "$AZ" containerapp $DO -n "$APP" -g "$RG" --yaml "$SPEC" --only-show-errors -o none
 
 URL="https://$APP.$DOMAIN"
+# The old version keeps answering until the new one is ready, so wait for the switch before checking.
+for _ in $(seq 1 30); do
+  READY=$(q containerapp show -n "$APP" -g "$RG" --query "properties.latestReadyRevisionName==properties.latestRevisionName")
+  [ "$READY" = true ] && break; sleep 5
+done
+[ "$READY" = true ] || { echo "The new version isn't ready; the old one is still running."; exit 1; }
 for _ in $(seq 1 20); do curl -fsS -m 10 "$URL/health" 2>/dev/null | grep -q ok && break; sleep 4; done
 curl -fsS -m 10 "$URL/health" >/dev/null || { echo "Not answering yet: $URL/health"; exit 1; }
 code=$(curl -s -o /dev/null -w '%{http_code}' -m 10 "$URL/api/data")
