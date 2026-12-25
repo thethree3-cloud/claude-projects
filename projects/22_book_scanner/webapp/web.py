@@ -41,6 +41,7 @@ KINDS = {"shelf": (32000, .75), "cover": (4000, .12)}      # most tokens to writ
 COOKIE, STAY = "scanner", 180 * 86400
 MAX_FAILS, FAIL_WINDOW = 8, 900
 MAX_DOC, MAX_DOCS, MAX_IMAGE = 1_000_000, 3000, 5_000_000
+MAX_PHOTO, MAX_PHOTOS = 1_500_000, 2500       # saved shelf photos; the storage share holds 5 GB
 PATH = re.compile(r"(shelves|cart)/[a-z0-9]{1,40}|settings/main")
 log = logging.getLogger("scanner")
 
@@ -255,6 +256,41 @@ def build(prices, claude, folder, password, secret, limit=10.0, https=True, page
             raise Say(400, "bad_request", "That request was not understood.")
         return {"results": await asyncio.gather(*(prices.by_title(text(b, "title", 300), text(b, "author", 200)) for b in books))}
 
+    photos, photo_id = Path(folder) / "photos", re.compile(r"[0-9a-f]{32}")
+
+    async def add_photo(request):
+        if int(request.headers.get("content-length") or MAX_PHOTO + 1) > MAX_PHOTO:
+            raise Say(413, "too_large", "That photo is too large to save.")
+        b = await request.body()
+        if len(b) > MAX_PHOTO or picture_type(b) != "image/jpeg":
+            raise Say(400, "unsupported_type", "That photo could not be saved.")
+
+        def put():
+            photos.mkdir(parents=True, exist_ok=True)
+            if sum(1 for _ in photos.glob("*.jpg")) >= MAX_PHOTOS:
+                raise Say(507, "quota_or_state", "Photo storage is full. Delete old shelves.")
+            name = secrets.token_hex(16)
+            (photos / f"{name}.jpg").write_bytes(b)
+            return {"id": name}
+        return await asyncio.to_thread(put)
+
+    async def drop_photo(request):
+        name = request.path_params["id"]
+        if not photo_id.fullmatch(name):
+            raise Say(404, "bad_request", "There is nothing there.")
+        await asyncio.to_thread((photos / f"{name}.jpg").unlink, True)
+        return {"deleted": True}
+
+    async def show_photo(request):           # an <img> can't send the X-Scanner header; this only reads, and needs the sign-in
+        if not door.ok(request):
+            return PlainTextResponse("Sign in again.", 401)
+        name = request.path_params["id"]
+        f = photos / f"{name}.jpg"
+        b = await asyncio.to_thread(lambda: f.read_bytes() if f.is_file() else None) if photo_id.fullmatch(name) else None
+        if b is None:
+            return PlainTextResponse("Not found", 404)
+        return Response(b, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff"})
+
     async def use(_):
         return budget.show()
 
@@ -332,6 +368,7 @@ def build(prices, claude, folder, password, secret, limit=10.0, https=True, page
         Route("/web.js", file(HERE / "web.js", "text/javascript")), Route("/zxing_reader.js", file(page.parent / "zxing_reader.js", "text/javascript")),
         Route("/api/data", answer(data)), Route("/api/data/{path:path}", answer(write), methods=["POST"]),
         Route("/api/prices/{tool}", answer(price), methods=["POST"]),
+        Route("/api/photos", answer(add_photo), methods=["POST"]), Route("/api/photos/{id}", answer(drop_photo), methods=["DELETE"]), Route("/_blob/{id}", show_photo),
         Route("/api/use", answer(use)), Route("/api/read/{kind}", answer(read), methods=["POST"])])
     app.state.store, app.state.budget, app.state.door = store, budget, door
     return app

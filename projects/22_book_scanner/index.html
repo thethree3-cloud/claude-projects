@@ -25,8 +25,8 @@ button:disabled{opacity:.45;cursor:default}
 .wide{width:100%}#add.main{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .pick{position:relative;overflow:hidden}.pick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;padding:0}
 .pick:focus-within,:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
-input,select{font:16px Cabin,sans-serif;min-height:46px;width:100%;padding:8px 10px;border:1.5px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink)}
-label{display:block;font-size:14px;color:var(--dim)}label.btn{display:flex;color:var(--ink);font-size:16px}label.btn.main{color:var(--on)}label>input,label>select{margin-top:4px;color:var(--ink)}
+input,select,textarea{font:16px Cabin,sans-serif;min-height:46px;width:100%;padding:8px 10px;border:1.5px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink)}
+label{display:block;font-size:14px;color:var(--dim)}label.btn{display:flex;color:var(--ink);font-size:16px}label.btn.main{color:var(--on)}label>input,label>select,label>textarea{margin-top:4px;color:var(--ink)}
 .status{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--soft);border-radius:8px;padding:10px 14px;margin:12px 0}
 .status.err{border:1.5px solid #c8321e}
 .photo{position:relative;margin:14px -16px 0;overflow:auto;max-height:62vh}
@@ -63,6 +63,8 @@ nav a{flex:1;max-width:180px;min-height:60px;display:grid;place-content:center;j
 nav a[aria-current]{color:var(--ink);border-top-color:var(--main)}
 #toast{position:fixed;z-index:3;left:16px;right:16px;bottom:76px;max-width:460px;margin:auto;background:var(--ink);color:var(--bg);border-radius:8px;padding:8px 8px 8px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px}
 #toast button{border:0;color:inherit;text-decoration:underline}
+.tickl{display:flex;gap:12px;align-items:center;color:var(--ink);font-size:16px;margin:0 0 12px}.tickl input{flex:none;margin:0!important}
+.acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}.acts button{flex:1;padding:10px 12px}
 </style></head><body>
 <header><div class="in"><h1>Book scanner<span id="ver"></span></h1><p id="sync" role="status">Loading your books</p></div></header>
 <main>
@@ -76,7 +78,8 @@ nav a[aria-current]{color:var(--ink);border-top-color:var(--main)}
   <div id="shelfNone" class="empty">No shelves yet. Take a photo, and the books worth a look will show up here.</div>
   <div id="shelfOne" hidden>
     <label for="which" style="margin-top:18px">Shelf photo<select id="which"></select></label>
-    <div class="photo" id="photo" tabindex="0" aria-label="Shelf photo" hidden><div><img id="photoImg" alt="Your shelf photo"><span id="pins"></span></div></div><p class="dim" id="near" style="margin:8px 0 0">Markers can be a few books off. Go by the title. Photos show for this visit only.</p>
+    <div class="photo" id="photo" tabindex="0" aria-label="Shelf photo" hidden><div><img id="photoImg" alt="Your shelf photo"><span id="pins"></span></div></div><p class="dim" id="near" style="margin:8px 0 0">Markers can be a few books off. Go by the title.</p>
+    <div id="noPhoto" class="empty" hidden><p id="noPhotoT"></p><label class="btn wide pick">Add the photo back<input id="photoAgain" type="file" accept="image/*"></label></div>
     <div class="count"><div><b id="c-all"></b><span>books read</span></div><div><b id="c-buy"></b><span>worth buying</span></div><div><b id="c-pull"></b><span>worth a look</span></div><div><b id="c-fix"></b><span>to check</span></div></div>
     <p class="dim" id="missed"></p>
     <h3>Worth a look</h3><p class="dim">Claude's picks, plus any title BooksRun may buy at a profit. A spine doesn't show the edition, so scan the barcode before you buy. Web prices are mostly asking prices.</p><button class="wide" id="offers" style="margin-bottom:12px"></button>
@@ -98,6 +101,15 @@ nav a[aria-current]{color:var(--ink);border-top-color:var(--main)}
     <button class="wide" id="dayCheck" style="margin-bottom:12px"></button>
     <h3>BookScouter file</h3><p class="dim" id="dayNote"></p>
     <div class="two" id="dayParts"></div><button class="wide" id="dayKey">Save list with titles and shelves</button>
+  </div>
+  <div id="scoutBox" hidden>
+    <h3>BookScouter results</h3><p class="dim">After BookScouter prices your file, load its results here. Each price goes to its book, so you know what to pull and where it is.</p>
+    <label class="btn wide pick">Load a results file<input id="scoutFile" type="file" accept=".csv,.tsv,.txt,text/csv,text/plain"></label>
+    <details id="scoutPaste" style="margin-top:12px"><summary>No file? Paste the results</summary><label for="scoutText">Copy the results on BookScouter, then paste them here<textarea id="scoutText" rows="5"></textarea></label><button class="wide" id="scoutGo" style="margin-top:12px">Use these results</button></details>
+    <label for="scoutCol" id="scoutColL" style="margin-top:12px" hidden>Which price to use<select id="scoutCol"></select></label>
+    <p id="scoutNote" role="status" style="margin:12px 0 0"></p>
+  </div>
+  <div id="dayPull" hidden>
     <h3>Pull these to check</h3><p class="dim">Best first. Scan each barcode and add the book to your cart, and its exact ISBN replaces the likely one in the file.</p>
     <ul id="dayLook"></ul>
     <a class="btn wide" href="#barcode" style="margin-top:14px">Scan the barcodes</a>
@@ -110,12 +122,14 @@ nav a[aria-current]{color:var(--ink);border-top-color:var(--main)}
 </section>
 <section id="v-barcode" hidden>
   <h2>Scan the back cover</h2><p class="dim">Hold the barcode flat and in focus, one book at a time.</p>
+  <label class="tickl" for="fast"><input type="checkbox" id="fast"><span>Scan a stack: keep scanning, and good trade-ins go in the cart by themselves</span></label>
   <button class="main wide" id="live" hidden>Scan with the camera</button>
   <div id="cam" hidden><video id="vid" playsinline muted></video><i></i><button id="camStop">Stop</button></div><p id="camNote" role="status" style="margin:8px 0"></p>
   <label class="btn wide pick" id="backBtn">Photograph a back cover<input id="backFile" type="file" accept="image/*"></label>
   <form class="row" id="typed" style="margin-top:12px"><label for="isbnIn">Or type the ISBN<input id="isbnIn" inputmode="text" autocomplete="off" placeholder="13 or 10 digits"></label><button>Use</button></form>
   <button class="wide" id="noIsbn" style="margin-top:12px">This book has no ISBN</button>
   <div class="status" id="backSt" role="status" hidden><span></span><button id="ask" hidden>Ask Claude</button></div>
+  <div id="stack" hidden><h3 id="stackN" role="status"></h3><ul id="stackL"></ul><button class="wide" id="stackClear" style="margin-top:12px">Clear this list</button></div>
   <div id="bk" hidden>
     <div id="verdict" role="status"></div><button class="wide" id="again" hidden>Scan the next book</button>
     <div class="book"><div><span class="dim">ISBN</span><div class="isbn" id="b-isbn"></div></div>
@@ -132,20 +146,32 @@ nav a[aria-current]{color:var(--ink);border-top-color:var(--main)}
 </section>
 <section id="v-cart" hidden>
   <h2>Cart</h2><div class="count" id="tot"></div><ul id="cart"></ul>
+  <button class="main wide" id="bought" style="margin-top:12px" hidden></button>
   <div id="exp"><h3>Compare on BookScouter</h3><p class="dim" id="expNote"></p>
-  <div class="two" id="parts"></div><div class="two"><button id="copy">Copy ISBNs</button><button id="saveAll">Save full cart</button></div></div>
+  <div class="two" id="parts"></div><button class="wide" id="copy">Copy ISBNs</button></div>
+  <div id="sell" class="book" hidden><h3 style="margin:0" id="sellT"></h3>
+    <label for="s-how">How did it go?<select id="s-how"><option value="ebay">Sold on eBay</option><option value="trade">Traded in</option></select></label>
+    <label for="s-got">Money you received, after fees and shipping, $<input id="s-got" type="number" inputmode="decimal" min="0" step="0.01"></label>
+    <label for="s-kind">Kind of book<select id="s-kind"></select></label>
+    <div class="row"><button class="main" id="sellGo" style="flex:1">Save</button><button id="sellNo">Cancel</button></div></div>
+  <div id="ownBox" hidden><h3 id="ownT"></h3><p class="dim" id="ownNote"></p><ul id="own"></ul></div>
+  <div id="soldBox" hidden><h3>What you really made</h3><div class="count" id="soldTot"></div><table class="math" id="soldBy"></table><details><summary>Sold books</summary><ul id="sold"></ul></details></div>
+  <button class="wide" id="saveAll" style="margin-top:20px" hidden>Save every book as a file</button>
   <a class="btn wide" href="#profit" style="margin-top:20px">Change costs and profit</a>
 </section>
 <section id="v-profit" hidden>
   <h2>Costs and profit</h2><p class="dim">Every buy or leave answer uses these numbers. The fees and shipping are starting guesses, so set them to what you really pay.</p>
-  <div class="two"><label for="p-cost">Store price per book, $<input id="p-cost" data-r="cost" type="number" inputmode="decimal" min="0" step="0.01"></label><label for="p-min">Smallest profit worth it, $<input id="p-min" data-r="min" type="number" inputmode="decimal" min="0" step="0.01"></label>
+  <div class="two"><label for="p-cost">Store price per book, $<input id="p-cost" data-r="cost" type="number" inputmode="decimal" min="0" step="0.01"></label><label for="p-min">Smallest eBay profit worth it, $<input id="p-min" data-r="min" type="number" inputmode="decimal" min="0" step="0.01"></label>
   <label for="r-fee">eBay fees, %<input id="r-fee" data-r="fee" type="number" inputmode="decimal" min="0" step="0.01"></label><label for="r-ship">Shipping and mailer, $<input id="r-ship" data-r="ship" type="number" inputmode="decimal" min="0" step="0.01"></label>
+  <label for="p-tmin">Smallest trade-in profit worth it, $<input id="p-tmin" data-r="tmin" type="number" inputmode="decimal" min="0" step="0.01"></label>
   <label for="r-extra">eBay must beat trade-in by, $<input id="r-extra" data-r="extra" type="number" inputmode="decimal" min="0" step="0.01"></label><label for="r-batch">ISBNs per BookScouter file<input id="r-batch" data-r="batch" type="number" inputmode="numeric" min="1" step="1"></label></div>
   <h3>See the math</h3>
   <label for="m-pick">Book<select id="m-pick"></select></label>
   <div class="two" id="m-own"><label for="m-sold">Sells for on eBay, $<input id="m-sold" type="number" inputmode="decimal" min="0" step="0.01" value="15"></label><label for="m-offer">Trade-in offer, $<input id="m-offer" type="number" inputmode="decimal" min="0" step="0.01" value="5"></label></div>
   <p class="dim" id="m-note"></p><div id="m-out" role="status"></div>
   <h3>What a book has to bring in</h3><table class="math" id="m-table"></table>
+  <h3>Backup</h3><p class="dim">Saves your shelves, cart and sales in one file. Restoring adds back what is missing and never replaces or deletes anything.</p>
+  <div class="two"><button id="backup">Save a backup</button><label class="btn pick">Restore<input id="restore" type="file" accept=".json,application/json"></label></div><p id="backNote" role="status"></p>
 </section>
 </main>
 <div id="toast" role="status" hidden><span></span><button>Undo</button></div>
@@ -216,11 +242,12 @@ function isbn13(raw) {
   return null;
 }
 const num = v => Math.max(0, parseFloat(v) || 0), given = v => String(v ?? '').trim() !== '';
+const tmin = r => given(r.tmin) ? num(r.tmin) : num(r.min);      // trade-ins can have a smaller minimum
 function judge(d, r) {
-  const paid = num(d.paid), min = num(r.min);
+  const paid = num(d.paid), min = num(r.min), least = tmin(r);
   const e = num(d.sold) > 0 ? num(d.sold) * (1 - num(r.fee) / 100) - num(r.ship) - paid : null, t = num(d.offer) > 0 ? num(d.offer) - paid : null;
-  if (e !== null && e >= min && (t === null || t < min || e >= t + num(r.extra))) return { k: 'ebay', w: 'List on eBay', p: e, e, t };
-  if (t !== null && t >= min) return { k: 'trade', w: 'Trade in', p: t, e, t };
+  if (e !== null && e >= min && (t === null || t < least || e >= t + num(r.extra))) return { k: 'ebay', w: 'List on eBay', p: e, e, t };
+  if (t !== null && t >= least) return { k: 'trade', w: 'Trade in', p: t, e, t };
   if (e === null && !given(d.sold)) return { k: '', w: 'Check prices', p: null, e, t };
   return { k: '', w: 'Leave it', p: e === null && t === null ? null : Math.max(e ?? -1e9, t ?? -1e9), e, t };
 }
@@ -228,15 +255,17 @@ const shade = v => v.k || (v.w === 'Leave it' ? 'no' : '');      // the color of
 // Profit at the web price after fees, shipping and the store price; null without a price.
 const gain = (b, r) => b.v > 0 ? b.v * (1 - num(r.fee) / 100) - num(r.ship) - num(r.cost) : null;
 // BooksRun: b.o is {g, lo, y, i, n} for the best edition found, or {s: why there is none}.
-const trade = (b, r) => b.o?.g > 0 ? b.o.g - num(r.cost) : null;
-const tradeOk = (b, r) => { const t = trade(b, r); return t !== null && t >= num(r.min); };
+// b.bs is {p, w, i}: BookScouter's best price, who pays it, and the ISBN it is for.
+const offerTop = b => Math.max(num(b.o?.g), num(b.bs?.p));
+const trade = (b, r) => offerTop(b) > 0 ? offerTop(b) - num(r.cost) : null;
+const tradeOk = (b, r) => { const t = trade(b, r); return t !== null && t >= tmin(r); };
 // One ISBN per book for a BookScouter file, best prospects first: scanned ones, then likely ones; no repeats.
 // rows: {isbn, exact, b (the shelf book), where}
 function fileRows(rows, r) {
-  const worthIt = x => (x.exact ? 4 : 0) + (tradeOk(x.b, r) || (gain(x.b, r) ?? -1) >= num(r.min) ? 2 : 0) + (x.b.why !== undefined ? 1 : 0) - (x.b.u ? .5 : 0), seen = new Set();
+  const worthIt = x => (x.exact ? 4 : 0) + (tradeOk(x.b, r) || (gain(x.b, r) ?? -1) >= num(r.min) ? 2 : 0) + (x.b.why !== undefined ? 1 : 0) - (x.b.u ? .5 : 0) - (x.b.seen && x.b.bs ? 9 : 0), seen = new Set();
   return rows.filter(x => x.isbn && x.b.st !== 'skip').sort((x, y) => worthIt(y) - worthIt(x) || (y.b.o?.g || 0) - (x.b.o?.g || 0)).filter(x => !seen.has(x.isbn) && seen.add(x.isbn));
 }
-const tradeSure = (b, r) => tradeOk(b, r) && !b.u && !b.o.un && b.o.n <= b.o.c && b.o.lo - num(r.cost) >= num(r.min);
+const tradeSure = (b, r) => b.o?.g > 0 && !b.u && !b.o.un && b.o.n <= b.o.c && b.o.lo - num(r.cost) >= tmin(r);
 const asked = b => b.t.replace(/\.{2,}|…/g, ' ').replace(/\s+/g, ' ').trim();      // the readable part of a title
 const askable = b => !b.u || words(asked(b)).length > 1;       // one word of a half-read title would match anything
 function offerOf(t, x) {                  // one value_titles result, checked and trimmed for saving
@@ -268,6 +297,48 @@ function applyTo(doc, ops) {
   }
   return d;
 }
+// ---- BookScouter results: their layout isn't documented, so find the ISBN and price columns by what is in them.
+function table(text) {                   // tab, comma or semicolon rows, with quotes
+  const n = c => text.slice(0, 20000).split(c).length, sep = n('\t') > 1 ? '\t' : n(',') >= n(';') ? ',' : ';', rows = [[]]; let c = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const x = text[i];
+    if (q) { if (x !== '"') c += x; else if (text[i + 1] === '"') { c += x; i++; } else q = false; }
+    else if (x === '"' && !c.trim()) { q = true; c = ''; } else if (x === sep) { rows.at(-1).push(c.trim()); c = ''; }
+    else if (x === '\n') { rows.at(-1).push(c.trim()); c = ''; rows.push([]); } else if (x !== '\r') c += x;
+  }
+  rows.at(-1).push(c.trim()); return rows.filter(r => r.some(Boolean));
+}
+const priceIn = c => { const m = /^(?:US)?\s*\$?\s*(\d[\d,]*(?:\.\d{1,2})?)\s*(?:USD)?$/i.exec(c), v = m ? parseFloat(m[1].replace(/,/g, '')) : null; return v !== null && v < 5000 ? v : null; };
+function readScout(text, pick) {         // {map: isbn -> {p, w}, cols: [{i, name}], col}; col 'max' = the highest price column
+  text = String(text).replace(/^\uFEFF/, ''); const R = table(text), at = r => r.findIndex(c => c.length <= 24 && isbn13(c)), data = R.filter(r => at(r) >= 0), map = new Map();
+  const add = (i, p, w) => { const o = map.get(i); if (!o || p > o.p) map.set(i, { p, w: String(w || '').slice(0, 60) }); };
+  const k = R.findIndex(r => at(r) >= 0), H = k > 0 ? R[k - 1] : [], wide = Math.max(0, ...data.map(r => r.length));
+  const cols = [...Array(wide).keys()].filter(i => !/isbn|ean|upc|rank|year|date|page|weight|qty|quantity|count|edition|condition|#/i.test(H[i] || '') && data.some(r => i !== at(r) && priceIn(r[i] || '') !== null));
+  if (!cols.length) {                    // pasted text without columns: the highest dollar amount after each ISBN
+    let isbn = null; for (const [m] of text.matchAll(/\b97[89][\d-]{10,14}\b|\b\d{9}[\dXx]\b|\$\s?\d[\d,]*(?:\.\d{1,2})?/g)) { if (m[0] === '$') { const p = priceIn(m); if (isbn && p !== null) add(isbn, p); } else { const i = isbn13(m); if (i) { isbn = i; add(i, 0); } } }
+    return { map, cols: [], col: null, lost: !map.size && /\d\.\d+E\+\d+/i.test(text) };
+  }
+  const score = i => { const h = H[i] || ''; if (!h) return data.some(r => /\$|\.\d\d$/.test(r[i] || '')) ? 1 : 0;
+    if (/list|retail|amazon|ebay|msrp|rent|retail/i.test(h)) return 0;
+    return /(best|highest|top|max)/i.test(h) && /offer|price|quote|buy|value|payout|trade/i.test(h) || /(buy ?-?back|trade).*(price|offer|value)/i.test(h) ? 3 : /buy ?-?back|offer|quote|trade|payout|pays/i.test(h) ? 2 : /price|amount|value|cash/i.test(h) ? 1 : 0; };
+  const top = [...cols].sort((a, b) => score(b) - score(a))[0], known = pick === 'max' || cols.includes(+pick), col = known && pick !== undefined && pick !== '' ? (pick === 'max' ? 'max' : +pick) : score(top) || cols.length === 1 ? top : 'max';
+  const wi = H.findIndex((h, i) => !cols.includes(i) && /vendor|buyer|company|merchant|store/i.test(h));
+  for (const r of data) { const ps = (col === 'max' ? cols : [col]).map(i => [priceIn(r[i] || '') ?? 0, i]).sort((a, b) => b[0] - a[0])[0]; add(isbn13(r[at(r)]), ps[0], wi >= 0 ? r[wi] : col === 'max' ? H[ps[1]] : ''); }
+  return { map, col, cols: cols.map(i => ({ i, name: `${H[i] || 'Column ' + (i + 1)}, such as ${data.map(r => r[i]).find(c => priceIn(c || '') > 0) || data.map(r => r[i]).find(Boolean)}` })), lost: false };
+}
+// ---- backups: only the shapes this page writes, and only https links
+function cleanCopy(v, d = 0) {
+  if (typeof v === 'string') return v.slice(0, 2000); if (!v || typeof v !== 'object') return v; if (d > 8) return null;
+  if (Array.isArray(v)) return v.slice(0, 2000).map(x => cleanCopy(x, d + 1));
+  return Object.fromEntries(Object.entries(v).filter(([k]) => k !== '__proto__').map(([k, x]) => [k, (k === 'url' || k === 'u') && typeof x === 'string' && !x.startsWith('https://') ? '' : cleanCopy(x, d + 1)]));
+}
+function readBackup(text) {              // {shelves, cart, rules} or null
+  let o; try { o = JSON.parse(text); } catch { return null; } if (o?.app !== 'book-scanner' || typeof o.shelves !== 'object' || typeof o.cart !== 'object') return null;
+  const take = (m, ok) => Object.fromEntries(Object.entries(m || {}).filter(([id, x]) => /^[a-z0-9]{1,40}$/.test(id) && x && typeof x === 'object' && !Array.isArray(x) && ok(x)).map(([id, x]) => [id, cleanCopy(x)]));
+  const shelves = take(o.shelves, x => Array.isArray(x.books)); for (const x of Object.values(shelves)) { x.at = num(x.at); x.unread = num(x.unread); x.name = String(x.name || 'Shelf'); x.books = x.books.filter(b => b && typeof b.t === 'string').map(b => ({ ...b, a: String(b.a || ''), r: num(b.r), n: num(b.n), st: String(b.st || '') })); }
+  const cart = take(o.cart, x => 'isbn' in x || 't' in x); for (const x of Object.values(cart)) { x.at = num(x.at); x.t = String(x.t || ''); x.a = String(x.a || ''); x.isbn = isbn13(x.isbn || '') || ''; }
+  return { shelves, cart, rules: o.rules && typeof o.rules === 'object' ? cleanCopy(o.rules) : null };
+}
 const cell = v => { let s = String(v ?? ''); if (/^[=+\-@\t]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 const chunk = (a, n) => { const o = []; for (let i = 0; i < a.length; i += n) o.push(a.slice(i, i + n)); return o; };
 </script>
@@ -279,7 +350,8 @@ const $ = i => document.getElementById(i), esc = s => String(s ?? '').replace(/[
 const RULES = { fee: 15, ship: 5.5, min: 2, extra: 3, batch: 300, cost: 2 };
 const use = n => (window.claude?.use ? window.claude.use(n) : Promise.resolve(null)).catch(() => null);
 const WEB = window.claude?.web || null, ACCT = WEB ? 'your shared list' : 'your account';   // the web app (webapp/) supplies window.claude itself
-const photos = {};                       // shelf id -> blob URL, this visit only
+const photos = {}, lost = {};            // shelf id -> blob URL while this visit lasts; the saved copy is s.img. lost: could not be shown or saved
+const BOOK_KINDS = ['Textbook', 'Professional or technical', 'History', 'Cookbook', 'Crafts and hobbies', 'Religion', 'Children\'s', 'Fiction', 'Other nonfiction', 'Not sure'];
 let S = { shelves: {}, cart: {}, rules: { ...RULES }, dirty: {}, base: {} }, cur = null, view = null, coverFile = null, undo = null, toastT;
 
 // ---------- saving: this browser at once, the account behind it ----------
@@ -301,7 +373,7 @@ async function flush() {
       const base = S.base[k]; let kept = true;
       if (v === undefined) await ref.delete(); else if (base && ref.merge) kept = await ref.merge(clone(v), clone(base)); else await ref.set(clone(v));
       if (kept === false && kind === 'rules') kept = await ref.set(clone(v));     // nobody has saved settings yet
-      if (kept === false) { delete S[kind][id]; delete S.dirty[k]; delete S.base[k]; local(); draw(); continue; }   // the other phone deleted it
+      if (kept === false) { const x = S[kind][id]; toast(`The other phone removed ${x?.t || x?.name || 'that book'}, so your last change to it wasn't kept.`); delete S[kind][id]; delete S.dirty[k]; delete S.base[k]; local(); draw(); continue; }   // the other phone deleted it
       if (S.dirty[k] === mark) { delete S.dirty[k]; delete S.base[k]; } else if (v) S.base[k] = v; else delete S.base[k]; local();
     }
     note(`Saved to ${ACCT}`);
@@ -373,14 +445,18 @@ async function checkOffers(tries = 0) {
   offering = false; status('offerSt', problem, !!problem); drawOffers(); drawDay();
 }
 let brMsg = '';
+function takeOffer(c, r) {               // BooksRun's answer for one ISBN, or BookScouter's price if that is higher
+  c.br = r.status === 'ok' && r.offer ? { a: num(r.offer.average), g: num(r.offer.good), n: num(r.offer.new) } : { none: 1 };
+  const q = scoutFor(c.isbn), g = Math.max(num(c.br[c.cond || 'g']), num(q?.p)); if (q) c.bs = clone(q);
+  if (g > 0 && !given(c.offer)) c.offer = g.toFixed(2);
+}
 async function fetchOffer(c) {
   if (!c?.isbn) return; brMsg = 'Checking the BooksRun offer. This can take up to a minute if the server was asleep.'; drawBr(); drawVerdict(); $('brGo').hidden = true; let msg = '';
   try {
     const r = await askServer('value_isbn', { isbn: c.isbn });
     if (r.status === 'error') throw { say: `BooksRun could not be checked. ${String(r.message || '').slice(0, 80)}.` };
     if (cur !== c) return;
-    c.br = r.status === 'ok' && r.offer ? { a: num(r.offer.average), g: num(r.offer.good), n: num(r.offer.new) } : { none: 1 };
-    if (c.br[c.cond || 'g'] > 0 && !given(c.offer)) c.offer = c.br[c.cond || 'g'].toFixed(2);
+    takeOffer(c, r);
     if (!c.t.trim() && r.title) name(String(r.title).slice(0, 160), String(r.author || '').slice(0, 100));
     touch();
   } catch (e) { msg = offerErr(e); }
@@ -389,7 +465,7 @@ async function fetchOffer(c) {
 function drawBr() {
   const o = cur?.br; $('brGo').hidden = !cur?.isbn || !!o || brMsg.startsWith('Checking');
   $('condL').hidden = !(o?.g > 0 || o?.a > 0 || o?.n > 0); $('b-cond').value = cur?.cond || 'g';
-  $('br').textContent = brMsg || (!o ? '' : o.none ? "BooksRun doesn't list this ISBN." : o.g > 0 ? `BooksRun pays ${usd(o.g)} for this edition in Good condition, ${usd(o.a)} in Average, ${usd(o.n)} in New.` : "BooksRun isn't paying for this edition right now.");
+  $('br').textContent = brMsg || (!o ? '' : o.none ? "BooksRun doesn't list this ISBN." : o.g > 0 ? `BooksRun pays ${usd(o.g)} for this edition in Good condition, ${usd(o.a)} in Average, ${usd(o.n)} in New.` : "BooksRun isn't paying for this edition right now.") + (cur?.bs?.p > 0 ? ` BookScouter's best was ${usd(cur.bs.p)}${cur.bs.w ? ` from ${cur.bs.w}` : ''}.` : '');
 }
 let soldMsg = '';
 const soldBy = () => cur.isbn && !(cur.sc && cur.sc.by === 'isbn' && !cur.sc.n) ? 'isbn' : 'title';   // no sales under the ISBN: offer the title
@@ -415,13 +491,13 @@ function drawSold() {
 let queue = [], busy = false, ctl = null, lock = null, total = 0, doneN = 0;
 function status(id, text, bad) { const s = $(id); s.hidden = !text; s.className = 'status' + (bad ? ' err' : ''); s.firstElementChild.textContent = text || '';
   const twin = { scanSt: 'dayScan', offerSt: 'dayOffer' }[id]; if (twin) { status(twin, text, bad); $('dayStop').hidden = $('stop').hidden; } }
-async function shot(file, crops, max) {  // JPEG blobs of the given crops (fractions), long side at most max
+async function shot(file, crops, max, q = .9) {  // JPEG blobs of the given crops (fractions), long side at most max
   const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }), out = [];
   for (const [x, y, w, h] of crops) {
     const sw = bmp.width * w, sh = bmp.height * h, k = Math.min(1, max / Math.max(sw, sh)), cv = document.createElement('canvas');
     cv.width = Math.round(sw * k); cv.height = Math.round(sh * k);
     cv.getContext('2d').drawImage(bmp, bmp.width * x, bmp.height * y, sw, sh, 0, 0, cv.width, cv.height);
-    out.push(await new Promise(r => cv.toBlob(r, 'image/jpeg', .9))); cv.width = cv.height = 0;
+    out.push(await new Promise(r => cv.toBlob(r, 'image/jpeg', q))); cv.width = cv.height = 0;
   }
   bmp.close?.(); return out;
 }
@@ -450,14 +526,50 @@ async function run() {
   busy = false; total = doneN = 0; lock?.release?.().catch?.(() => {}); lock = null; $('stop').hidden = true; status('scanSt', problem, !!problem && !problem.startsWith('Stopped'));
   drawDay(); if (S.shelves[view]) { checkOffers(); checkPrices(); }
 }
+// A smaller copy of each shelf photo is kept with its shelf, so the picture and its numbers are there next time.
+async function savePhoto(id, blob) {
+  for (let tries = 0; ; tries++) try {
+    const store = await use('assets'); if (!store) throw { code: 'no_store' };
+    const [small] = await shot(blob, [[0, 0, 1, 1]], 1400, .7), { id: img } = await store.upload(small, { type: 'image/jpeg' });
+    if (!S.shelves[id]) { store.delete(img).catch(() => {}); return; } const old = S.shelves[id].img;
+    put('shelves', id, { ...S.shelves[id], img }); delete lost[id]; if (old) store.delete(old).catch(() => {}); drawPhoto(); return;
+  } catch (e) {
+    if (tries < 2 && (e?.retryable || ['store_unavailable', 'upstream_error', 'offline'].includes(e?.code))) { await new Promise(ok => setTimeout(ok, 4000)); continue; }
+    lost[id] = e?.code === 'quota_or_state' ? 'Photo storage is full, so this photo shows for this visit only. Delete old shelves to make room.' : 'This photo could not be saved, so it shows for this visit only.'; drawPhoto(); return;
+  }
+}
+// Deleting a shelf deletes its saved photo too, once the time to undo has passed.
+function dropShelf(id, msg, back) {
+  const was = S.shelves[id]; put('shelves', id, null); draw(); toast(msg, () => { put('shelves', id, was); back?.(); });
+  if (was.img) setTimeout(async () => { if (!S.shelves[id]) (await use('assets'))?.delete(was.img).catch(() => {}); }, window.dropWait || 12000);
+}
+function drawPhoto() {
+  const s = S.shelves[view]; if (!s) return; const saved = /^[\w-]{8,64}$/.test(s.img || '') && lost[view] !== 'gone' ? '/_blob/' + s.img : '', src = photos[view] || saved, el = $('photoImg');
+  $('photo').hidden = $('near').hidden = !src; $('noPhoto').hidden = !!src; if (src && el.getAttribute('src') !== src) { el.dataset.for = view; el.src = src; }
+  $('noPhotoT').textContent = lost[view] === 'gone' ? "The saved photo couldn't be loaded." : "This shelf's photo wasn't saved. Pick the same photo to see the numbers on it again. It won't be read again, so it costs nothing.";
+  $('near').textContent = 'Markers can be a few books off. Go by the title.' + (photos[view] && lost[view] ? ' ' + lost[view] : '');
+}
 function keep(text, cut, blob, side) {
   const { books, unread } = parseShelf(text); if (!books.length) return false;
   const had = new Set(Object.values(S.shelves).filter(s => side ? s.day === day() : current(s)).flatMap(s => s.books.filter(on).map(b => key(b.t))));
+  recall(books);
   for (const b of books) if (b.st === 'pull' && had.has(key(b.t))) { b.st = ''; b.dup = 1; }
   const id = uid(), at = Date.now(); photos[id] = URL.createObjectURL(blob);
   put('shelves', id, { at, ...(side ? { day: day(), side } : {}), name: (side ? `Side ${side}, ` : '') + new Date(at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }), books, unread, cut: cut ? 1 : 0 });
-  view = id; draw(); return true;
+  view = id; draw(); savePhoto(id, blob); return true;
 }
+// Books read on an earlier day: say so, and reuse what was found then instead of looking it up again.
+function recall(books) {
+  const today = new Date().setHours(0, 0, 0, 0), past = new Map(), inCart = new Set(Object.values(S.cart).map(c => c.src));
+  for (const [id, s] of shelves()) if (s.at < today) s.books.forEach((b, i) => { const k = key(b.t); if (!b.u && !past.has(k)) past.set(k, { b, at: s.at, got: b.st === 'got' || inCart.has(id + '/' + i) }); });
+  for (const b of books) {
+    const p = !b.u && past.get(key(b.t)), A = words(b.a); if (!p || (!A.length && words(b.t).length < 2) || (A.length && p.b.a && !words(p.b.a).some(w => A.includes(w)))) continue;
+    b.seen = { d: new Date(p.at).toLocaleDateString([], { month: 'short', day: 'numeric' }), got: p.got ? 1 : 0 };
+    if (Date.now() - p.at < 2592e6) for (const k of ['o', 'v', 'lo', 'sold', 'url', 'bs']) if (p.b[k] !== undefined && p.b[k] !== null) b[k] = clone(p.b[k]);
+    if (p.b.st === 'skip' && !p.got) b.st = 'skip';
+  }
+}
+const seenNote = b => b.seen ? `Seen ${b.seen.d}, ${b.seen.got ? 'picked one up' : 'left it'}` : '';
 const shelves = () => Object.entries(S.shelves).sort((a, b) => b[1].at - a[1].at);
 const current = s => !s.day || s.day === day();        // yesterday's cart is gone from the store
 const picks = () => shelves().filter(([, s]) => current(s)).reverse().flatMap(([id, s]) => s.books.map((b, i) => ({ id, i, b, s })).filter(p => on(p.b)));
@@ -472,20 +584,27 @@ function drawShelf() {
   $('shelfNone').hidden = !!view; $('shelfOne').hidden = !view; if (!view) return;
   const s = S.shelves[view], all = s.books.map((b, i) => ({ b, i })), pk = all.filter(({ b }) => isPick(b)), fx = all.filter(({ b }) => b.u);
   $('which').innerHTML = L.map(([id, x]) => `<option value="${esc(id)}">${esc(x.name)}, ${plural(x.books.length, 'book')}</option>`).join(''); $('which').value = view;
-  $('photo').hidden = $('near').hidden = !photos[view]; if (photos[view] && $('photoImg').src !== photos[view]) $('photoImg').src = photos[view];
+  drawPhoto();
   $('pins').innerHTML = pk.map(({ b, i }, n) => b.x ? `<button class="pin" style="left:${+b.x}%;top:${+b.y}%" data-go="${i}" aria-label="${esc(b.t)}">${n + 1}</button>` : '').join('');
   $('c-all').textContent = all.length; $('c-pull').textContent = pk.length; $('c-fix').textContent = fx.length;
   $('missed').textContent = [s.cut ? 'The reading stopped early, so some books are missing.' : '', s.unread ? `About ${plural(s.unread, 'spine')} could not be read.` : ''].filter(Boolean).join(' ');
   $('c-buy').textContent = pk.filter(({ b }) => buy(b) || tradeSure(b, S.rules)).length;
   const best = b => Math.max(gain(b, S.rules) ?? -1e9, trade(b, S.rules) ?? -1e9), rank = b => buy(b) || tradeOk(b, S.rules) ? 0 : b.v === undefined ? 1 : buy(b) === null ? 2 : 3;
-  $('look').innerHTML = pk.map((x, n) => ({ ...x, n })).sort((x, y) => rank(x.b) - rank(y.b) || best(y.b) - best(x.b) || x.n - y.n).map(({ b, i, n }) => `<li id="l-${i}"><span class="n">${n + 1}</span><div><b>${esc(b.t)}</b><small>${[b.a, place(b), b.why].filter(Boolean).map(esc).join('. ')}</small>${tradeTag(b)}${worth(b)}</div><button data-skip="${i}" aria-label="Skip ${esc(b.t)}">Skip</button></li>`).join('') || '<li class="one">Nothing stood out on this shelf.</li>';
+  $('look').innerHTML = pk.map((x, n) => ({ ...x, n })).sort((x, y) => rank(x.b) - rank(y.b) || best(y.b) - best(x.b) || x.n - y.n).map(({ b, i, n }) => `<li id="l-${i}"><span class="n">${n + 1}</span><div><b>${esc(b.t)}</b><small>${[b.a, place(b), b.why, seenNote(b)].filter(Boolean).map(esc).join('. ')}</small>${tradeTag(b)}${worth(b)}</div><button data-skip="${i}" aria-label="Skip ${esc(b.t)}">Skip</button></li>`).join('') || '<li class="one">Nothing stood out on this shelf.</li>';
   $('fixBox').hidden = !fx.length; $('fixN').textContent = fx.length;
   if (!document.activeElement?.matches('#fix input')) $('fix').innerHTML = fx.map(({ b, i }) => `<li class="two2"><label for="fx-${i}">${esc(place(b))}${b.a ? ', ' + esc(b.a) : ''}<input id="fx-${i}" data-fix="${i}" value="${esc(b.t)}"></label><button data-ok="${i}" style="align-self:end">Done</button></li>`).join('');
   drawRest(); drawPrice(); drawOffers();
 }
-function tradeTag(b) {
+function scoutTag(b, scanned) {          // scanned: the ISBN read from this copy's barcode
+  const q = b.bs, by = q?.w ? ` from ${esc(q.w)}` : ''; if (!q) return ''; if (!(q.p > 0)) return '<small>BookScouter: no buyer for this edition</small>';
+  const p = q.p - num(S.rules.cost); if (p < tmin(S.rules)) return `<small>BookScouter: ${usd(q.p)} at most</small>`;
+  if (scanned && scanned === q.i) return `<span class="tag trade">Trade in, makes ${usd(p)}</span> <small>BookScouter: ${usd(q.p)}${by}</small>`;
+  return `<span class="tag trade maybe">Trade in, up to ${usd(q.p)}</span> <small>BookScouter price${by} for the likely edition. Scan the barcode.</small>`;
+}
+const tradeTag = (b, scanned) => scoutTag(b, scanned) + runTag(b);
+function runTag(b) {
   const o = b.o; if (!o) return ''; if (!(o.g > 0)) return `<small>${o.s === 'no_isbn' ? 'No ISBN found, so no BooksRun offer' : o.s === 'no_match' ? 'BooksRun: title not matched' : 'No BooksRun offer'}</small>`;
-  if (!tradeOk(b, S.rules)) return `<small>BooksRun pays ${usd(o.g)} at most</small>`;
+  if (o.g - num(S.rules.cost) < tmin(S.rules)) return `<small>BooksRun pays ${usd(o.g)} at most</small>`;
   if (tradeSure(b, S.rules)) return `<span class="tag trade">Trade in, makes ${usd(o.lo - num(S.rules.cost))} or more</span>`;
   return `<span class="tag trade maybe">Trade in, up to ${usd(o.g)}</span> <small>${o.y ? `That is the ${esc(o.y)} edition. ` : ''}Another can be as low as ${usd(o.lo)}.${b.u ? ' Title unsure, so check the spine first.' : ''}${o.un ? ' Several books share this title.' : ''} Scan the barcode.</small>`;
 }
@@ -498,7 +617,7 @@ function worth(b) {
 const unpriced = () => WEB ? [] : picks().filter(({ b }) => b.v === undefined && (b.why !== undefined || b.hand));
 function drawPrice() {
   const n = unpriced().length, x = needed(S.rules); $('price').hidden = !n || pricing; $('price').textContent = `Check ${plural(n, 'price')}`;
-  $('need').textContent = x === null ? 'Fees are 100% or more, so nothing can make a profit.' : `At these numbers a book has to sell for about ${usd(x)} on eBay after fees and shipping, or trade in for ${usd(num(S.rules.min) + num(S.rules.cost))}. The Profit tab shows the math.`;
+  $('need').textContent = x === null ? 'Fees are 100% or more, so nothing can make a profit.' : `At these numbers a book has to sell for about ${usd(x)} on eBay after fees and shipping, or trade in for ${usd(tmin(S.rules) + num(S.rules.cost))}. The Profit tab shows the math.`;
 }
 let pricing = false, priceCtl = null;
 async function checkPrices() {
@@ -524,7 +643,7 @@ async function checkPrices() {
 function drawRest() {
   if (!view) return; const q = $('find').value.trim().toLowerCase(), R = S.shelves[view].books.map((b, i) => ({ b, i })).filter(({ b }) => (b.st === '' || b.st === 'skip') && !isPick(b));
   $('restN').textContent = R.length; $('restBox').hidden = !R.length;
-  $('rest').innerHTML = R.filter(({ b }) => !q || (b.t + ' ' + b.a).toLowerCase().includes(q)).map(({ b, i }) => `<li class="two2"><div><b>${esc(b.t)}</b><small>${[b.a, place(b), b.dup ? 'Already on your pull list' : '', b.o?.g > 0 ? `BooksRun pays ${usd(b.o.g)} at most` : ''].filter(Boolean).map(esc).join('. ')}</small></div><button data-pull="${i}" aria-label="Pull ${esc(b.t)}">Pull</button></li>`).join('') || '<li class="one">No title matches.</li>';
+  $('rest').innerHTML = R.filter(({ b }) => !q || (b.t + ' ' + b.a).toLowerCase().includes(q)).map(({ b, i }) => `<li class="two2"><div><b>${esc(b.t)}</b><small>${[b.a, place(b), b.dup ? 'Already on your pull list' : '', seenNote(b), b.o?.g > 0 ? `BooksRun pays ${usd(b.o.g)} at most` : ''].filter(Boolean).map(esc).join('. ')}</small></div><button data-pull="${i}" aria-label="Pull ${esc(b.t)}">Pull</button></li>`).join('') || '<li class="one">No title matches.</li>';
 }
 const daily = () => shelves().filter(([, s]) => s.day === day()).reverse();
 // Photos of one side are taken top to bottom, so shelves are numbered on from the photo above.
@@ -535,22 +654,38 @@ function dayPlace(id, s) {
   return { at: b => ok ? `Side ${s.side}, shelf ${from + (+b.r || 1)}, book ${b.n}` : `Side ${s.side}, photo ${n + 1}, row ${b.r}, book ${b.n}`,
     label: ok ? rows(s) > 1 ? `Shelves ${from + 1} to ${from + rows(s)}` : `Shelf ${from + 1}` : `Photo ${n + 1}` };
 }
+const exactIsbns = () => { const o = {}; for (const c of Object.values(S.cart)) if (c.src && c.isbn) o[c.src] = c.isbn; return o; };
 function dayRows() {
-  const exact = {}; for (const c of Object.values(S.cart)) if (c.src && c.isbn) exact[c.src] = c.isbn;
+  const exact = exactIsbns();
   return daily().flatMap(([id, s]) => { const place = dayPlace(id, s);
     return s.books.map((b, i) => ({ id, i, b, isbn: exact[id + '/' + i] || b.o?.i || '', exact: !!exact[id + '/' + i], where: place.at(b) })); });
 }
 function drawDay() {
   const D = daily(), R = dayRows(), F = fileRows(R, S.rules), per = Math.max(1, Math.floor(num(S.rules.batch)) || 300), files = chunk(F, per);
   const best = b => Math.max(gain(b, S.rules) ?? -1e9, trade(b, S.rules) ?? -1e9), L = R.filter(x => (isPick(x.b) && (buy(x.b) !== false || tradeOk(x.b, S.rules)))).sort((x, y) => best(y.b) - best(x.b));
-  $('dayOut').hidden = !D.length; $('d-all').textContent = R.length; $('d-isbn').textContent = F.length; $('d-look').textContent = L.length;
+  $('dayOut').hidden = $('dayPull').hidden = !D.length; $('scoutBox').hidden = !shelves().length && !Object.keys(S.cart).length; $('d-all').textContent = R.length; $('d-isbn').textContent = F.length; $('d-look').textContent = L.length;
   $('dayPhotos').innerHTML = D.map(([id, s]) => `<li><div><b>${esc(s.name)}</b><small>${dayPlace(id, s).label}. ${plural(s.books.length, 'book')}${s.unread ? `, ${s.unread} not readable` : ''}${s.cut ? '. Stopped early' : ''}</small></div><button data-open="${esc(id)}" aria-label="Open ${esc(s.name)}">Open</button><button data-drop="${esc(id)}" aria-label="Delete ${esc(s.name)}">Delete</button></li>`).join('');
   const left = unoffered().filter(p => S.shelves[p.id].day === day()).length; $('dayCheck').hidden = !left || offering || busy; $('dayCheck').textContent = `Check ${plural(left, 'title')} with BooksRun`;
   const sure = F.filter(x => x.exact).length, none = R.filter(x => !x.isbn && !x.b.dup && x.b.st !== 'skip').length;
-  $('dayNote').textContent = !F.length ? 'ISBNs show up here once the titles are checked.' : `${plural(F.length, 'ISBN')}, best prospects first${files.length > 1 ? `, split into ${files.length} files of up to ${per}` : ''}. ${sure} scanned from a barcode; the other ${F.length - sure} are likely editions, since a spine doesn't show which one it is.${none ? ` ${plural(none, 'book')} left out because no ISBN was found.` : ''}`;
+  $('dayNote').textContent = !F.length ? 'ISBNs show up here once the titles are checked.' : `${plural(F.length, 'ISBN')}, best prospects first${files.length > 1 ? `, split into ${files.length} files of up to ${per}` : ''}. ${sure} scanned from a barcode; the other ${F.length - sure} are likely editions, since a spine doesn't show which one it is.${none ? ` ${plural(none, 'book')} left out because no ISBN was found.` : ''}${R.some(x => x.b.seen) ? ` ${plural(R.filter(x => x.b.seen).length, 'book')} seen on an earlier day.` : ''}`;
   $('dayParts').innerHTML = files.map((f, n) => `<button class="main" data-daypart="${n}">Save ${files.length > 1 ? `file ${n + 1}, ` : ''}${plural(f.length, 'ISBN')}</button>`).join(''); $('dayKey').hidden = !R.length;
-  $('dayLook').innerHTML = L.map(({ id, i, b, where }) => `<li class="two2"><div><b>${esc(b.t)}</b><small>${[where, b.a, b.why].filter(Boolean).map(esc).join('. ')}</small>${tradeTag(b)}${worth(b)}</div><button data-skip="${i}" data-s="${esc(id)}" aria-label="Skip ${esc(b.t)}">Skip</button></li>`).join('') || '<li class="one">Nothing stands out so far.</li>';
+  $('dayLook').innerHTML = L.map(({ id, i, b, where, isbn, exact }) => `<li class="two2"><div><b>${esc(b.t)}</b><small>${[where, b.a, b.why, seenNote(b)].filter(Boolean).map(esc).join('. ')}</small>${tradeTag(b, exact && isbn)}${worth(b)}</div><button data-skip="${i}" data-s="${esc(id)}" aria-label="Skip ${esc(b.t)}">Skip</button></li>`).join('') || '<li class="one">Nothing stands out so far.</li>';
 }
+// ---------- BookScouter results ----------
+let scoutText = '';
+function loadScout(text, pick) {
+  const say = t => $('scoutNote').textContent = t; $('scoutColL').hidden = true;
+  if (/^PK\x03\x04/.test(text)) { say('That is an Excel file. Open it, save it as CSV, then load that.'); return; }
+  const R = readScout(text, pick); scoutText = text;
+  if (!R.map.size) { say(R.lost ? 'The ISBNs in that file were shortened by a spreadsheet, like 9.78E+12. Load the file as BookScouter saved it, without opening it first.' : 'No ISBNs were found there.'); return; }
+  $('scoutColL').hidden = R.cols.length < 2; $('scoutCol').innerHTML = R.cols.map(c => `<option value="${c.i}">${esc(c.name)}</option>`).join('') + '<option value="max">The highest of these</option>'; $('scoutCol').value = String(R.col);
+  const exact = exactIsbns(), hit = new Set(), mark = (x, isbn) => { const q = isbn && R.map.get(isbn); if (!q) return false; hit.add(isbn); x.bs = { p: q.p, w: q.w, i: isbn }; return true; };
+  for (const [id, s] of shelves()) if (Date.now() - s.at < 12096e5) { const n = clone(s); if (n.books.filter((b, i) => mark(b, exact[id + '/' + i] || b.o?.i)).length) put('shelves', id, n); }
+  for (const [id, c] of [...cartL(), ...ownL()]) { const n = clone(c), was = num(c.bs?.p); if (mark(n, c.isbn)) { if (!given(n.offer) || num(n.offer) === was || n.bs.p > num(n.offer)) n.offer = Math.max(n.bs.p, num(n.br?.[n.cond || 'g'])).toFixed(2); put('cart', id, n); if (cur?.id === id) Object.assign(cur, clone(n)); } }
+  draw(); const paid = [...hit].filter(i => R.map.get(i).p > 0).length;
+  say(`${plural(R.map.size, 'ISBN')} read, ${hit.size} matched to your books, ${paid} with a buyer.${hit.size < R.map.size ? ` ${R.map.size - hit.size} didn't match a book from the last two weeks.` : ''} Compare one or two prices with BookScouter before you rely on them.`);
+}
+const scoutFor = isbn => { for (const [, s] of shelves()) if (Date.now() - s.at < 12096e5) for (const b of s.books) if (b.bs?.i === isbn) return b.bs; return null; };
 function drawPull() {
   const P = pulls(), many = new Set(P.map(p => p.id)).size > 1; let last = '';
   $('pull').innerHTML = P.map(({ id, i, b, s }) => { const h = many && last !== id ? `<li class="one"><b>${esc(s.name)}</b></li>` : ''; last = id;
@@ -581,7 +716,7 @@ async function findIsbn(file) {          // a Bookland ISBN, 'other' for a diffe
 let coverRun = 0, cam = null, tone = null;
 function stopCam() { const c = cam; cam = null; c?.stream?.getTracks().forEach(t => t.stop()); $('vid').srcObject = null; $('cam').hidden = true; if (navigator.mediaDevices?.getUserMedia && !camOff) $('live').hidden = false; }
 let camOff = false;
-function beep() { try { const o = tone.createOscillator(), g = tone.createGain(); o.frequency.value = 1500; g.gain.value = .25; o.connect(g).connect(tone.destination); o.start(); o.stop(tone.currentTime + .12); } catch {} navigator.vibrate?.(80); }
+function beep(hz = 1500) { try { const o = tone.createOscillator(), g = tone.createGain(); o.frequency.value = hz; g.gain.value = .25; o.connect(g).connect(tone.destination); o.start(); o.stop(tone.currentTime + .12); } catch {} navigator.vibrate?.(80); }
 async function liveScan() {              // point at a barcode; the same ISBN twice in a row counts
   if (cam) return; const me = cam = {}, say = t => $('camNote').textContent = t; $('live').hidden = true; status('backSt', ''); say('Starting the camera');
   try { tone ??= new AudioContext(); tone.resume?.(); } catch {}
@@ -594,7 +729,8 @@ async function liveScan() {              // point at a barcode; the same ISBN tw
       const k = Math.min(1, 1280 / Math.max(v.videoWidth, v.videoHeight, 1)); cv.width = Math.round(v.videoWidth * k) || 1; cv.height = Math.round(v.videoHeight * k) || 1; g.drawImage(v, 0, 0, cv.width, cv.height);
       const f = await ZXingWASM.readBarcodes(g.getImageData(0, 0, cv.width, cv.height), { formats: ['EAN-13', 'UPC-A'], tryHarder: true, maxNumberOfSymbols: 4 }), hit = f.map(x => isbn13(x.text)).find(Boolean);
       if (cam !== me) return;
-      if (hit && hit === last) { beep(); stopCam(); say(''); coverRun++; coverFile = null; open(hit); return; }
+      if (hit && hit === last && fast) { if (hit !== me.done) { me.done = hit; beep(); say('Got it. Point at the next barcode'); fastAdd(hit); } }
+      else if (hit && hit === last) { beep(); stopCam(); say(''); coverRun++; coverFile = null; open(hit); return; }
       last = hit || ''; if (f.length && !hit) say('That is a store or price code. Find the barcode that starts with 978.');
       await new Promise(ok => setTimeout(ok, 90));
     }
@@ -607,7 +743,7 @@ async function scanBack(file) {
   const run = ++coverRun; coverFile = file; $('ask').hidden = true; status('backSt', 'Looking for the barcode'); let r;
   try { r = await findIsbn(file); } catch (e) { if (run === coverRun) { const bad = e?.code === 'image_rejected'; $('ask').hidden = bad; status('backSt', bad ? ERR.image_rejected : "The barcode reader didn't load. Claude can read the printed number.", true); } return; }
   if (run !== coverRun) return;
-  if (r && r !== 'other') { status('backSt', ''); open(r); return; }
+  if (r && r !== 'other') { status('backSt', ''); landed(r); return; }
   $('ask').hidden = false; status('backSt', r === 'other' ? 'That barcode is a store or price code, not an ISBN. Claude can look for a printed one.' : 'No barcode found. Try closer, or let Claude read the printed number.', true);
 }
 async function readCover(wantIsbn) {
@@ -617,10 +753,36 @@ async function readCover(wantIsbn) {
     const r = await sample.json(COVER_PROMPT, { images: await shot(coverFile, [[0, 0, 1, 1]], 1600) });
     if (run !== coverRun || (!wantIsbn && cur !== target)) return;
     const t = String(r?.title || '').slice(0, 160), a = String(r?.author || '').slice(0, 100), i = isbn13(r?.isbn || '');
-    if (wantIsbn) { if (!i) { status('backSt', r?.isbn ? `Claude read ${String(r.isbn).slice(0, 20)}, which fails the ISBN check. Compare it with the book and type it.` : 'No ISBN is printed there. Type it, or mark the book as having none.', true); return; } status('backSt', "Claude read this number, so compare it with the book."); open(i, t, a); }
+    if (wantIsbn) { if (!i) { status('backSt', r?.isbn ? `Claude read ${String(r.isbn).slice(0, 20)}, which fails the ISBN check. Compare it with the book and type it.` : 'No ISBN is printed there. Type it, or mark the book as having none.', true); return; } status('backSt', "Claude read this number, so compare it with the book."); landed(i, t, a); }
     else if (t) { status('backSt', ''); name(t, a); } else status('backSt', 'No title is readable on that photo. Type it below.', true);
   } catch (e) { if (run === coverRun) status('backSt', errText(e), true); }
   finally { $('readCover').disabled = false; }
+}
+// ---------- a stack of books, one scan after another ----------
+let fast = false, stack = [];            // stack: {c: the book, st: wait | done | err | had, msg}
+const landed = (isbn, t, a) => fast ? fastAdd(isbn) : open(isbn, t, a);
+function fastAdd(isbn) {
+  if (stack.some(x => x.c.isbn === isbn)) { status('backSt', 'Already in this stack.'); return; } status('backSt', '');
+  const old = cartL().find(([, c]) => c.isbn === isbn), x = old ? { c: { ...clone(old[1]), id: old[0] }, st: 'had' } : { c: { id: uid(), isbn, t: '', a: '', sold: '', offer: '', paid: S.rules.cost, at: Date.now() }, st: 'wait' };
+  stack.unshift(x); drawStack(); if (!old) fastCheck(x);
+}
+async function fastCheck(x) {
+  const c = x.c; x.st = 'wait'; x.msg = ''; drawStack();
+  try {
+    const r = await askServer('value_isbn', { isbn: c.isbn }); if (r.status === 'error') throw { say: `Not checked. ${String(r.message || '').slice(0, 80)}.` };
+    takeOffer(c, r); c.t = String(r.title || '').slice(0, 160); c.a = String(r.author || '').slice(0, 100);
+    const used = new Set(Object.values(S.cart).map(q => q.src)), row = dayRows().find(q => q.isbn === c.isbn && !used.has(q.id + '/' + q.i)) || c.t && picks().filter(q => !used.has(q.id + '/' + q.i) && alike(c.t, q.b.t) >= .8)[0];
+    if (row) { c.src = row.id + '/' + row.i; c.t ||= row.b.t; c.a ||= row.b.a; }
+    x.st = 'done'; const ok = judge(c, S.rules).k;
+    if (ok) { put('cart', c.id, record(c)); if (row) setBook(row.id, row.i, { st: 'got' }); draw(); beep(1900); } else beep(500);
+  } catch (e) { x.st = 'err'; x.msg = offerErr(e); }
+  drawStack();
+}
+function drawStack() {
+  $('stack').hidden = !stack.length; $('live').textContent = fast ? 'Scan the stack' : 'Scan with the camera'; if (!stack.length) return;
+  $('stackN').textContent = `${plural(stack.length, 'book')} scanned, ${stack.filter(x => S.cart[x.c.id]).length} in your cart`;
+  $('stackL').innerHTML = stack.map(x => { const c = S.cart[x.c.id] || x.c, v = judge(c, S.rules), t = v.k ? `<span class="tag ${v.k}">${v.w}, makes ${usd(v.p)}</span>` : x.st === 'wait' ? '<span class="tag">Checking</span>' : x.st === 'err' ? `<small>${esc(x.msg)}</small>` : `<span class="tag no">${v.w === 'Leave it' ? 'Leave it' : 'No trade-in profit'}</span>${v.w === 'Leave it' ? '' : ' <small>It could still sell on eBay. Open it to check.</small>'}`;
+    return `<li class="two2"><div><b>${esc(c.t || c.isbn)}</b><small>${esc(c.t ? c.isbn : '')}${S.cart[x.c.id] ? `${c.t ? '. ' : ''}In your cart` : ''}</small>${t}</div>${x.st === 'err' ? `<button data-again="${esc(x.c.id)}">Try again</button>` : `<button data-stack="${esc(x.c.id)}" aria-label="Open ${esc(c.t || c.isbn)}">Open</button>`}</li>`; }).join('');
 }
 function name(t, a) {
   const m = picks().map(p => ({ p, s: alike(t, p.b.t) })).sort((x, y) => y.s - x.s)[0];
@@ -628,9 +790,9 @@ function name(t, a) {
   drawBook();
 }
 function open(isbn, t, a) {
-  const old = isbn && Object.entries(S.cart).find(([, c]) => c.isbn === isbn);
+  const old = isbn && cartL().find(([, c]) => c.isbn === isbn), before = isbn && !old && Object.values(S.cart).some(c => c.isbn === isbn);
   cur = old ? { ...clone(old[1]), id: old[0] } : { id: uid(), isbn, t: '', a: '', sold: '', offer: '', paid: S.rules.cost, at: Date.now() };
-  brMsg = soldMsg = ''; drawBook(); if (!old && t) name(t, a); if (old) toast('This ISBN is already in your cart.'); $('bk').scrollIntoView({ block: 'start' }); if (!cur.br) fetchOffer(cur);
+  brMsg = soldMsg = ''; drawBook(); if (!old && t) name(t, a); if (old) toast('This ISBN is already in your cart.'); else if (before) toast('You have bought this book before.'); $('bk').scrollIntoView({ block: 'start' }); if (!cur.br) fetchOffer(cur);
 }
 function choose(v) {                     // link the scanned book to a pull-list entry
   const [id, i] = v.split('/'), b = S.shelves[id]?.books[i]; if (!b) { cur.src = ''; return; }
@@ -639,7 +801,7 @@ function choose(v) {                     // link the scanned book to a pull-list
 const record = c => { const { id, ...r } = c; return r; };
 function touch() { if (cur && S.cart[cur.id]) { put('cart', cur.id, record(cur)); drawCart(); } }
 function drawBook() {
-  $('bk').hidden = !cur; if (!cur) return;
+  $('bk').hidden = !cur || fast; if (!cur) return;
   const used = new Set(Object.entries(S.cart).filter(([id]) => id !== cur.id).map(([, c]) => c.src));
   $('b-isbn').textContent = cur.isbn || 'None'; drawBr(); drawSold();
   $('b-pick').innerHTML = '<option value="">Not on my pull list</option>' + picks().filter(p => !used.has(p.id + '/' + p.i)).map(p => `<option value="${esc(p.id)}/${p.i}">${esc(p.b.t)}</option>`).join(''); $('b-pick').value = cur.src || ''; if ($('b-pick').selectedIndex < 0) $('b-pick').value = '';
@@ -661,37 +823,62 @@ function drawVerdict() {
 
 // ---------- the math ----------
 function reason({ v }, r) {
-  const min = num(r.min), M = usd(min), x = num(r.extra);
-  if (v.k === 'ebay') return `eBay makes at least your ${M} minimum${v.t !== null && v.t >= min ? ` and beats trade-in by ${usd(v.e - v.t)}` : ''}.`;
-  if (v.k === 'trade') return `Trade-in makes at least your ${M} minimum${v.e !== null && v.e >= min ? `, and eBay doesn't beat it by ${usd(x)} or more` : ''}.`;
-  return v.p === null ? 'There is no price to work with yet.' : `The best profit here is ${usd(v.p)}, below your ${M} minimum.${v.e === null ? ' There is no eBay price yet.' : ''}`;
+  const min = num(r.min), least = tmin(r), M = usd(min), T = usd(least), x = num(r.extra);
+  if (v.k === 'ebay') return `eBay makes at least your ${M} minimum${v.t !== null && v.t >= least ? ` and beats trade-in by ${usd(v.e - v.t)}` : ''}.`;
+  if (v.k === 'trade') return `Trade-in makes at least your ${T} minimum${v.e !== null && v.e >= min ? `, and eBay doesn't beat it by ${usd(x)} or more` : ''}.`;
+  return v.p === null ? 'There is no price to work with yet.' : `The best profit here is ${usd(v.p)}, below your ${min === least ? `${M} minimum` : `minimum of ${M} on eBay or ${T} for a trade-in`}.${v.e === null ? ' There is no eBay price yet.' : ''}`;
 }
 function mathHtml(d) {
   const m = steps(d, S.rules), T = (cap, rows) => rows ? `<table class="math"><caption>${cap}</caption><tbody>${rows.map(([l, n], i) => `<tr${i === rows.length - 1 ? ' class="sum"' : ''}><td>${esc(l)}</td><td>${usd(Math.abs(n) < .005 ? 0 : n)}</td></tr>`).join('')}</tbody></table>` : '';
-  const none = (cap, why, least) => `<table class="math"><caption>${cap}</caption></table><p class="dim">${why}${least === null ? '' : ` It takes at least ${usd(least)} to make your ${usd(num(S.rules.min))} minimum.`}</p>`;
+  const none = (cap, why, least, goal) => `<table class="math"><caption>${cap}</caption></table><p class="dim">${why}${least === null ? '' : ` It takes at least ${usd(least)} to make your ${usd(goal)} minimum.`}</p>`;
   const whyT = d.br?.none || d.o?.s ? 'BooksRun has no offer for this book.' : d.br || d.o ? "BooksRun isn't paying for this book right now." : 'No trade-in offer yet. Scan the barcode or type one in.';
-  return (m.e ? T('Sell on eBay', m.e) : none('Sell on eBay', 'No eBay price yet.', needed({ ...S.rules, cost: num(d.paid) }))) + (m.t ? T('Trade in', m.t) : none('Trade in', whyT, num(d.paid) + num(S.rules.min))) + `<div class="verdict ${shade(m.v)}"><strong>${m.v.w}</strong>${esc(reason(m, S.rules))}</div>`;
+  return (m.e ? T('Sell on eBay', m.e) : none('Sell on eBay', 'No eBay price yet.', needed({ ...S.rules, cost: num(d.paid) }), num(S.rules.min))) + (m.t ? T('Trade in', m.t) : none('Trade in', whyT, num(d.paid) + tmin(S.rules), tmin(S.rules))) + `<div class="verdict ${shade(m.v)}"><strong>${m.v.w}</strong>${esc(reason(m, S.rules))}</div>`;
 }
 function drawProfit() {
-  const was = $('m-pick').value, opt = (v, t) => `<option value="${esc(v)}">${esc(t)}</option>`, C = cartL(), P = picks().filter(({ b }) => b.v > 0 || b.o?.g > 0);
+  const was = $('m-pick').value, opt = (v, t) => `<option value="${esc(v)}">${esc(t)}</option>`, C = [...cartL(), ...ownL()], P = picks().filter(({ b }) => b.v > 0 || offerTop(b) > 0);
   $('m-pick').innerHTML = opt('', 'Try your own numbers') + (C.length ? `<optgroup label="Cart">${C.map(([id, c]) => opt('cart/' + id, c.t || c.isbn || 'Untitled book')).join('')}</optgroup>` : '') + (P.length ? `<optgroup label="Shelves">${P.map(p => opt(`shelf/${p.id}/${p.i}`, p.b.t)).join('')}</optgroup>` : '');
   $('m-pick').value = was; if ($('m-pick').selectedIndex < 0) $('m-pick').value = '';
   const [kind, id, i] = $('m-pick').value.split('/'), b = kind === 'shelf' && S.shelves[id].books[i];
-  const d = kind === 'cart' ? S.cart[id] : b ? { sold: b.v || '', offer: b.o?.g || '', o: b.o, paid: S.rules.cost } : { sold: $('m-sold').value, offer: $('m-offer').value, paid: S.rules.cost };
-  $('m-own').hidden = !!kind; $('m-note').textContent = kind === 'cart' ? 'Uses the prices saved with this book in your cart, including the store price you paid.' : b ? `${b.v ? `Uses the ${b.sold ? 'sold' : 'asking'} price found on the web` : 'No web price yet'}${b.o?.g > 0 ? `${b.v ? ' and' : '. Uses'} the best BooksRun edition, which may not be yours` : ''}.` : 'These are example prices. Type your own.';
+  const d = kind === 'cart' ? S.cart[id] : b ? { sold: b.v || '', offer: offerTop(b) || '', o: b.o, paid: S.rules.cost } : { sold: $('m-sold').value, offer: $('m-offer').value, paid: S.rules.cost };
+  $('m-own').hidden = !!kind; $('m-note').textContent = kind === 'cart' ? 'Uses the prices saved with this book in your cart, including the store price you paid.' : b ? `${b.v ? `Uses the ${b.sold ? 'sold' : 'asking'} price found on the web` : 'No web price yet'}${offerTop(b) > 0 ? `${b.v ? ' and' : '. Uses'} the best ${num(b.bs?.p) > num(b.o?.g) ? 'BookScouter price' : 'BooksRun edition'}, which may not be for your edition` : ''}.` : 'These are example prices. Type your own.';
   $('m-out').innerHTML = mathHtml(d);
   const costs = [...new Set([1, 2, 3, 5, num(S.rules.cost)])].sort((x, y) => x - y);
-  $('m-table').innerHTML = '<thead><tr><th scope="col">Store price</th><th scope="col">eBay sale of</th><th scope="col">Trade-in of</th></tr></thead><tbody>' + costs.map(c => { const n = needed({ ...S.rules, cost: c }); return `<tr${c === num(S.rules.cost) ? ' style="font-weight:700"' : ''}><td>${usd(c)}</td><td>${n === null ? 'None' : usd(n)}</td><td>${usd(c + num(S.rules.min))}</td></tr>`; }).join('') + '</tbody>';
+  $('m-table').innerHTML = '<thead><tr><th scope="col">Store price</th><th scope="col">eBay sale of</th><th scope="col">Trade-in of</th></tr></thead><tbody>' + costs.map(c => { const n = needed({ ...S.rules, cost: c }); return `<tr${c === num(S.rules.cost) ? ' style="font-weight:700"' : ''}><td>${usd(c)}</td><td>${n === null ? 'None' : usd(n)}</td><td>${usd(c + tmin(S.rules))}</td></tr>`; }).join('') + '</tbody>';
 }
 
 // ---------- cart ----------
-const cartL = () => Object.entries(S.cart).sort((a, b) => a[1].at - b[1].at);
+const allBooks = () => Object.entries(S.cart).sort((a, b) => a[1].at - b[1].at);
+const cartL = () => allBooks().filter(([, c]) => !c.own && !c.sale), ownL = () => allBooks().filter(([, c]) => c.own && !c.sale), soldL = () => allBooks().filter(([, c]) => c.sale);
+const made = c => num(c.sale.got) - num(c.paid), HOW = { ebay: 'Sold on eBay', trade: 'Traded in' }; let selling = null;
+function drawOwn() {
+  const O = ownL(), D = soldL().reverse(), n = cartL().length, tile = x => `<div><b>${x[0]}</b><span>${x[1]}</span></div>`, sum = L => L.reduce((t, [, c]) => t + made(c), 0);
+  $('bought').hidden = !n; $('bought').textContent = n === 1 ? 'I bought this book' : `I bought these ${n} books`; $('saveAll').hidden = !Object.keys(S.cart).length;
+  $('ownBox').hidden = !O.length; $('ownT').textContent = `Bought, not sold yet (${O.length})`; $('ownNote').textContent = `You have ${usd(O.reduce((t, [, c]) => t + num(c.paid), 0))} in these books.`;
+  $('own').innerHTML = O.map(([id, c]) => { const v = judge(c, S.rules); return `<li class="two2"><div><b>${esc(c.t || c.isbn || 'Untitled book')}</b><small>${esc(c.isbn || 'No ISBN')}</small><span class="tag ${shade(v)}">${v.w}</span></div><div class="val">${v.p === null ? '' : usd(v.p)}</div><div class="acts"><button data-sell="${esc(id)}">Record the sale</button><button data-edit="${esc(id)}" aria-label="Edit ${esc(c.t)}">Edit</button><button data-rm="${esc(id)}" aria-label="Remove ${esc(c.t)}">Remove</button></div></li>`; }).join('');
+  if (selling && !S.cart[selling]) selling = null; $('sell').hidden = !selling;
+  $('soldBox').hidden = !D.length; const now = new Date(), month = D.filter(([, c]) => { const d = new Date(num(c.sale.at)); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); });
+  $('soldTot').innerHTML = [[D.length, D.length === 1 ? 'book sold' : 'books sold'], [usd(sum(D)), 'real profit'], [usd(sum(month)), 'this month']].map(tile).join('');
+  const by = f => { const m = {}; for (const e of D) (m[f(e[1].sale)] ??= []).push(e); return Object.entries(m).sort((a, b) => sum(b[1]) - sum(a[1])); };
+  $('soldBy').innerHTML = '<thead><tr><th scope="col">What sold</th><th scope="col">Books</th><th scope="col">Profit</th><th scope="col">Each</th></tr></thead><tbody>' + [...by(x => HOW[x.k] || HOW.ebay), ...by(x => x.kind || 'Not sure')].map(([k, L]) => `<tr><td>${esc(k)}</td><td>${L.length}</td><td>${usd(sum(L))}</td><td>${usd(sum(L) / L.length)}</td></tr>`).join('') + '</tbody>';
+  $('sold').innerHTML = D.map(([id, c]) => `<li class="two2"><div><b>${esc(c.t || c.isbn || 'Untitled book')}</b><small>${esc(HOW[c.sale.k] || HOW.ebay)} for ${usd(num(c.sale.got))}, paid ${usd(num(c.paid))}</small></div><div class="val">${usd(made(c))}</div><div class="acts"><button data-sell="${esc(id)}">Change</button><button data-unsell="${esc(id)}">Not sold after all</button></div></li>`).join('');
+}
+function startSale(id) {
+  const c = S.cart[id]; selling = id; $('sellT').textContent = c.t || c.isbn || 'Untitled book'; $('s-how').value = c.sale?.k || (judge(c, S.rules).k === 'trade' ? 'trade' : 'ebay'); $('s-got').value = c.sale?.got ?? '';
+  $('s-kind').innerHTML = BOOK_KINDS.map(k => `<option>${esc(k)}</option>`).join(''); $('s-kind').value = c.sale?.kind || 'Not sure'; $('sell').hidden = false; $('sell').scrollIntoView({ block: 'center' }); $('s-got').focus({ preventScroll: true });
+}
+function backup() { save(`book-scanner-backup-${day()}.json`, JSON.stringify({ app: 'book-scanner', v: 1, saved: new Date().toISOString(), shelves: S.shelves, cart: S.cart, rules: S.rules })); }
+async function restore(file) {
+  const B = readBackup(await file.text().catch(() => '')); if (!B) { $('backNote').textContent = "That isn't a book scanner backup."; return; } let n = 0, m = 0;
+  for (const kind of ['shelves', 'cart']) for (const [id, x] of Object.entries(B[kind])) if (!S[kind][id]) { put(kind, id, x); kind === 'cart' ? m++ : n++; }
+  const plain = Object.keys(RULES).every(k => String(S.rules[k]) === String(RULES[k])) && !given(S.rules.tmin); if (B.rules && plain) { put('rules', 'main', { ...RULES, ...Object.fromEntries([...Object.keys(RULES), 'tmin'].filter(k => given(B.rules[k])).map(k => [k, num(B.rules[k])])) }); fillRules(); }
+  draw(); $('backNote').textContent = n + m ? `Added back ${plural(n, 'shelf photo')} and ${plural(m, 'book')}.` : 'Nothing was missing, so nothing changed.';
+}
 const isbns = () => [...new Set(cartL().map(([, c]) => c.isbn).filter(Boolean))];
 function drawCart() {
   const C = cartL().map(([id, d]) => ({ id, d, v: judge(d, S.rules) })), I = isbns(), miss = C.filter(c => !c.d.isbn).length, per = Math.max(1, Math.floor(num(S.rules.batch)) || 300);
   $('tot').innerHTML = [[C.length, C.length === 1 ? 'book' : 'books'], [usd(C.reduce((s, c) => s + num(c.d.paid), 0)), 'to spend'], [usd(C.reduce((s, c) => s + (c.v.k ? c.v.p : 0), 0)), 'expected profit']].map(x => `<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
   $('cart').innerHTML = C.map(({ id, d, v }) => `<li class="two2"><div><b>${esc(d.t || 'Untitled book')}</b><small>${esc(d.isbn || 'No ISBN')}</small><span class="tag ${shade(v)}">${v.w}</span></div><div class="val">${v.p === null ? '' : usd(v.p)}</div><button data-edit="${esc(id)}" aria-label="Edit ${esc(d.t)}">Edit</button><button data-rm="${esc(id)}" aria-label="Remove ${esc(d.t)}">Remove</button>${v.p === null ? '' : `<details><summary>Show the math</summary>${mathHtml(d)}</details>`}</li>`).join('') || '<li class="one">Your cart is empty. Scan a back cover to add a book.</li>';
-  $('exp').hidden = !C.length; $('copy').disabled = !I.length; const F = chunk(I, per);
+  drawOwn(); $('exp').hidden = !C.length; $('copy').disabled = !I.length; const F = chunk(I, per);
   $('expNote').textContent = `${plural(I.length, 'ISBN')} ready${F.length > 1 ? `, split into ${F.length} files of up to ${per}` : ''}.${miss ? ` ${miss} without an ISBN left out.` : ''} Upload the file on BookScouter yourself.`;
   $('parts').innerHTML = F.map((f, n) => `<button class="main" data-part="${n}">Save ${F.length > 1 ? `file ${n + 1}` : 'ISBN file'}</button>`).join('');
 }
@@ -702,31 +889,42 @@ async function save(filename, data) {
 }
 const day = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-'); };
 const copyText = (t, m) => navigator.clipboard.writeText(t).then(() => toast(m), () => toast('Copying was blocked in this view.'));
-const fillRules = () => { for (const i of document.querySelectorAll('[data-r]')) if (document.activeElement !== i) i.value = S.rules[i.dataset.r]; };
+const fillRules = () => { for (const i of document.querySelectorAll('[data-r]')) if (document.activeElement !== i) i.value = S.rules[i.dataset.r] ?? (i.dataset.r === 'tmin' ? S.rules.min : ''); };
 
 // ---------- wiring ----------
-function draw() { drawShelf(); drawDay(); drawPull(); drawCart(); drawProfit(); if (cur) drawBook(); }
+function draw() { drawShelf(); drawDay(); drawPull(); drawCart(); drawStack(); drawProfit(); if (cur) drawBook(); }
 function route() {
   if (cam) { stopCam(); $('camNote').textContent = ''; } const h = location.hash.slice(1), v = ['shelf', 'daily', 'pull', 'barcode', 'cart', 'profit'].includes(h) ? h : 'shelf'; if (v === 'profit') drawProfit();
   for (const s of document.querySelectorAll('main>section')) s.hidden = s.id !== 'v-' + v;
   for (const a of document.querySelectorAll('nav a')) a.hash === '#' + v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); scrollTo(0, 0);
 }
+function setFast(on) { fast = on; $('fast').checked = on; if (cam) { stopCam(); $('camNote').textContent = ''; } drawStack(); drawBook(); }
 function toast(m, u) { undo = u || null; $('toast').firstElementChild.textContent = m; $('toast').lastElementChild.hidden = !u; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => $('toast').hidden = true, 8000); }
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset, sid = d.s || view;
   if (d.go) $('l-' + d.go)?.scrollIntoView({ block: 'center' });
   else if (d.skip) { const i = +d.skip, was = S.shelves[sid].books[i].st; setBook(sid, i, { st: 'skip' }); draw(); toast('Skipped ' + S.shelves[sid].books[i].t, () => S.shelves[sid] && setBook(sid, i, { st: was })); }
   else if (d.open) { view = d.open; drawShelf(); location.hash = 'shelf'; }
-  else if (d.drop) { const id = d.drop, was = S.shelves[id]; put('shelves', id, null); draw(); toast('Photo deleted', () => put('shelves', id, was)); }
+  else if (d.drop) dropShelf(d.drop, 'Photo deleted');
   else if (d.daypart) { const F = chunk(fileRows(dayRows(), S.rules), Math.max(1, Math.floor(num(S.rules.batch)) || 300)); save(`bookscouter-${day()}${F.length > 1 ? '-' + (+d.daypart + 1) : ''}.csv`, F[d.daypart].map(x => x.isbn).join('\r\n') + '\r\n'); }
   else if (b.id === 'dayKey') save(`book-cart-list-${day()}.csv`, [['ISBN', 'ISBN from', 'Title', 'Author', 'Where', 'BooksRun, Good', 'Web price'], ...dayRows().map(x => [x.isbn, x.isbn ? x.exact ? 'barcode' : 'likely edition' : 'none found', x.b.t, x.b.a, x.where, x.b.o?.g ?? '', x.b.v ?? ''])].map(q => q.map(cell).join(',')).join('\r\n') + '\r\n');
   else if (b.id === 'dayCheck') checkOffers();
   else if (d.pull) { const i = +d.pull, was = S.shelves[sid].books[i].st; setBook(sid, i, { st: 'pull', hand: 1 }); draw(); toast('Added to your pull list', () => S.shelves[sid] && setBook(sid, i, { st: was, hand: 0 })); }
   else if (d.ok) { const t = $('fx-' + d.ok).value.trim(); if (t) { const fresh = t !== S.shelves[view].books[+d.ok].t; setBook(view, +d.ok, { t, u: 0, ...(fresh ? { o: undefined, v: undefined } : {}) }); draw(); if (fresh) checkOffers(); } }
-  else if (d.edit) { coverRun++; coverFile = null; status('backSt', ''); brMsg = soldMsg = ''; cur = { ...clone(S.cart[d.edit]), id: d.edit }; drawBook(); location.hash = 'barcode'; }
+  else if (b.id === 'scoutGo') { if ($('scoutText').value.trim()) loadScout($('scoutText').value); }
+  else if (d.stack) { const x = stack.find(q => q.c.id === d.stack); setFast(false); coverRun++; coverFile = null; brMsg = soldMsg = ''; cur = { ...clone(S.cart[d.stack] || x.c), id: d.stack }; drawBook(); $('bk').scrollIntoView({ block: 'start' }); }
+  else if (d.again) fastCheck(stack.find(q => q.c.id === d.again));
+  else if (b.id === 'stackClear') { stack = []; drawStack(); }
+  else if (b.id === 'bought') { const L = cartL(); for (const [id, c] of L) put('cart', id, { ...c, own: Date.now() }); draw(); toast(`${plural(L.length, 'book')} moved to Bought`, () => { for (const [id, c] of L) if (S.cart[id]) put('cart', id, c); }); }
+  else if (d.sell) startSale(d.sell);
+  else if (b.id === 'sellNo') { selling = null; drawOwn(); }
+  else if (b.id === 'sellGo') { if (!given($('s-got').value)) { toast('Type the money you received. Use 0 if you got nothing.'); return; } const id = selling, c = S.cart[id]; selling = null; if (c) put('cart', id, { ...c, sale: { k: $('s-how').value, got: num($('s-got').value), kind: $('s-kind').value, at: c.sale?.at || Date.now() } }); draw(); toast('Sale saved', () => S.cart[id] && put('cart', id, c)); }
+  else if (d.unsell) { const { sale, ...c } = S.cart[d.unsell]; put('cart', d.unsell, { ...c, own: c.own || Date.now() }); draw(); }
+  else if (b.id === 'backup') backup();
+  else if (d.edit) { setFast(false); coverRun++; coverFile = null; status('backSt', ''); brMsg = soldMsg = ''; cur = { ...clone(S.cart[d.edit]), id: d.edit }; drawBook(); location.hash = 'barcode'; }
   else if (d.rm) { const was = S.cart[d.rm]; put('cart', d.rm, null); draw(); toast('Removed ' + (was.t || was.isbn), () => put('cart', d.rm, was)); }
   else if (d.part) { const F = chunk(isbns(), Math.max(1, Math.floor(num(S.rules.batch)) || 300)); save(`isbns-${day()}${F.length > 1 ? '-' + (+d.part + 1) : ''}.csv`, F[d.part].join('\r\n') + '\r\n'); }
-  else if (b.id === 'saveAll') save(`book-cart-${day()}.csv`, [['Title', 'Author', 'ISBN', 'Store price', 'eBay sold for', 'Trade-in offer', 'Decision', 'Profit'], ...cartL().map(([, c]) => { const v = judge(c, S.rules); return [c.t, c.a, c.isbn, c.paid, c.sold, c.offer, v.w, v.p === null ? '' : v.p.toFixed(2)]; })].map(r => r.map(cell).join(',')).join('\r\n') + '\r\n');
+  else if (b.id === 'saveAll') save(`book-cart-${day()}.csv`, [['Title', 'Author', 'ISBN', 'Store price', 'eBay sold for', 'Trade-in offer', 'Decision', 'Profit', 'Status', 'How it sold', 'Kind', 'Money received', 'Real profit'], ...allBooks().map(([, c]) => { const v = judge(c, S.rules), q = c.sale; return [c.t, c.a, c.isbn, c.paid, c.sold, c.offer, v.w, v.p === null ? '' : v.p.toFixed(2), q ? 'Sold' : c.own ? 'Bought' : 'In cart', q ? HOW[q.k] : '', q?.kind || '', q ? num(q.got).toFixed(2) : '', q ? made(c).toFixed(2) : '']; })].map(r => r.map(cell).join(',')).join('\r\n') + '\r\n');
   else if (b.id === 'copy') copyText(isbns().join('\n'), 'ISBNs copied');
   else if (b.id === 'copyOne') copyText(cur.isbn, 'ISBN copied');
   else if (b.id === 'offers') checkOffers();
@@ -735,8 +933,8 @@ document.addEventListener('click', e => {
   else if (b.id === 'price') checkPrices();
   else if (b.id === 'priceStop') priceCtl?.abort();
   else if (b.id === 'stop' || b.id === 'dayStop') { queue = []; ctl?.abort(); }
-  else if (b.id === 'delShelf') { const id = view, was = S.shelves[id]; put('shelves', id, null); draw(); toast('Shelf deleted', () => { put('shelves', id, was); view = id; }); }
-  else if (b.id === 'noIsbn') { coverRun++; coverFile = null; status('backSt', ''); open(''); }
+  else if (b.id === 'delShelf') { const id = view; dropShelf(id, 'Shelf deleted', () => view = id); }
+  else if (b.id === 'noIsbn') { setFast(false); coverRun++; coverFile = null; status('backSt', ''); open(''); }
   else if (b.id === 'live' || b.id === 'again') liveScan();
   else if (b.id === 'camStop') { stopCam(); $('camNote').textContent = ''; }
   else if (b.id === 'ask') readCover(true);
@@ -757,12 +955,18 @@ document.addEventListener('change', e => {
   else if (d.side) { const f = [...t.files]; t.value = ''; if (f.length) { queue.push(...f.map(file => ({ file, side: d.side }))); total += f.length; run(); } }
   else if (t.id === 'backFile') { const f = t.files[0]; t.value = ''; if (f) scanBack(f); }
   else if (t.id === 'm-pick') drawProfit();
+  else if (t.id === 'photoAgain') { const f = t.files[0], id = view; t.value = ''; if (f) shot(f, [[0, 0, 1, 1]], 1600).then(([b]) => { photos[id] = URL.createObjectURL(b); delete lost[id]; drawPhoto(); savePhoto(id, b); }, () => toast(ERR.image_rejected)); }
+  else if (t.id === 'fast') setFast(t.checked);
+  else if (t.id === 'scoutFile') { const f = t.files[0]; t.value = ''; f?.text().then(x => loadScout(x), () => $('scoutNote').textContent = 'That file could not be read.'); }
+  else if (t.id === 'scoutCol') loadScout(scoutText, t.value);
+  else if (t.id === 'restore') { const f = t.files[0]; t.value = ''; if (f) restore(f); }
   else if (t.id === 'which') { view = t.value; drawShelf(); }
   else if (t.id === 'b-pick' && cur) { if (t.value) choose(t.value); else { cur.src = ''; touch(); } drawBook(); }
   else if (t.id === 'b-cond' && cur) { const o = cur.br || {}, was = o[cur.cond || 'g']; cur.cond = t.value; if (!given(cur.offer) || num(cur.offer) === was) cur.offer = o[t.value] > 0 ? o[t.value].toFixed(2) : ''; touch(); drawBook(); }
   else if (d.got) { setBook(d.s, +d.got, { st: t.checked ? 'got' : 'pull' }); t.closest('li').classList.toggle('done', t.checked); }
 });
-$('typed').addEventListener('submit', e => { e.preventDefault(); const i = isbn13($('isbnIn').value); if (!i) { $('ask').hidden = true; status('backSt', 'That is not a valid ISBN. Check each digit.', true); return; } coverRun++; coverFile = null; $('isbnIn').value = ''; status('backSt', ''); open(i); });
+$('photoImg').addEventListener('error', e => { const id = e.target.dataset.for; if (!photos[id] && S.shelves[id]) { lost[id] = 'gone'; e.target.removeAttribute('src'); if (id === view) drawPhoto(); } });
+$('typed').addEventListener('submit', e => { e.preventDefault(); const i = isbn13($('isbnIn').value); if (!i) { $('ask').hidden = true; status('backSt', 'That is not a valid ISBN. Check each digit.', true); return; } coverRun++; coverFile = null; $('isbnIn').value = ''; status('backSt', ''); landed(i); });
 addEventListener('hashchange', route); addEventListener('online', flush);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (busy) wake(); flush(); } else if (cam) stopCam(); });
 setInterval(() => { if (Object.keys(S.dirty).length) flush(); }, 15000);   // a weak signal: keep trying

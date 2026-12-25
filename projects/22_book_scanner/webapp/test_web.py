@@ -79,6 +79,30 @@ class Web(unittest.TestCase):
         return r, [json.loads(x) for x in r.text.splitlines()] if r.status_code == 200 else r.json()
 
     # ---- the door
+    def test_shelf_photos_are_kept_and_closed(self):
+        c = self.app()
+        n = c.post("/api/photos", content=JPG, headers=H).json()["id"]
+        r = c.get("/_blob/" + n)
+        self.assertEqual((r.status_code, r.content, r.headers["content-type"]), (200, JPG, "image/jpeg"))
+        self.assertIn("private", r.headers["cache-control"])
+        self.assertEqual(self.app().get("/_blob/" + n).status_code, 200)            # survives a restart
+        out = self.app(signed=False)
+        self.assertEqual([out.get("/_blob/" + n).status_code, out.post("/api/photos", content=JPG, headers=H).status_code, out.delete("/api/photos/" + n, headers=H).status_code], [401] * 3)
+        self.assertEqual(c.post("/api/photos", content=JPG).status_code, 403)         # no X-Scanner header
+        self.assertEqual(c.post("/api/photos", content=b"<svg onload=alert(1)>", headers=H).status_code, 400)
+        self.assertEqual(c.post("/api/photos", content=JPG + b"0" * web.MAX_PHOTO, headers=H).status_code, 413)
+        for bad in ("..%2f..%2fetc%2fpasswd", "a" * 31, "A" * 32):
+            self.assertEqual(c.get("/_blob/" + bad).status_code, 404)
+            self.assertIn(c.delete("/api/photos/" + bad, headers=H).status_code, (404, 405))
+        self.assertTrue(c.delete("/api/photos/" + n, headers=H).json()["deleted"])
+        self.assertEqual(c.get("/_blob/" + n).status_code, 404)
+
+    def test_photo_storage_has_a_limit(self):
+        c, was = self.app(), web.MAX_PHOTOS
+        self.addCleanup(setattr, web, "MAX_PHOTOS", was)
+        web.MAX_PHOTOS = 1
+        self.assertEqual([c.post("/api/photos", content=JPG, headers=H).status_code for _ in range(2)], [200, 507])
+
     def test_closed_without_password(self):
         c = self.app(Claude(), signed=False)
         self.assertIn("Password", c.get("/").text)

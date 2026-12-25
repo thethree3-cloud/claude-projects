@@ -61,8 +61,12 @@
   look(); setInterval(look, 3000); document.addEventListener('visibilitychange', look);
 
   const mcp = { callTool: async (_, tool, input) => ({ payload: await send('POST', '/api/prices/' + tool, input) }) };
-  const downloads = { save: async ({ filename, data }) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'text/csv' })); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); } };
-  const all = { sample, mcp, downloads, db: { doc, collection } };
+  const downloads = { save: async ({ filename, data }) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: filename.endsWith('.json') ? 'application/json' : 'text/csv' })); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); } };
+  const assets = {                        // shelf photos, kept on the server and shown from /_blob/<id>
+    upload: async b => (await call('/api/photos', { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: b })).json(),
+    delete: async id => (await call('/api/photos/' + id, { method: 'DELETE' })).json(),
+  };
+  const all = { sample, mcp, downloads, assets, db: { doc, collection } };
   window.claude = { web, use: async n => all[n] || null };
   call('/api/use').then(r => r.json()).then(spent).catch(() => {});
 })();
