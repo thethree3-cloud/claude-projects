@@ -192,7 +192,7 @@ def main():
         g.fill("#find", "")
         g.set_input_files("#shelfFile", [photo])
         g.wait_for_function("document.querySelectorAll('#which option').length===2")
-        check("repeat picks not doubled", g.inner_text("#c-pull") == "0" and "Already on your pull list" in g.inner_text("#rest"))
+        check("repeat picks not doubled", g.inner_text("#c-pull") == "0" and "already on your pull list" in g.text_content("#seen"), g.text_content("#seen"))
         js("window.__hang=1")
         g.set_input_files("#shelfFile", [photo, photo])
         g.wait_for_selector("#stop:visible")
@@ -397,6 +397,36 @@ def main():
         if a.shots:
             g.evaluate("document.querySelector('#toast').hidden=true")
             g.screenshot(path=f"{a.shots}/again.png", full_page=True)
+        g.close()
+
+        # one book read twice, wherever it stands: real misreads from the shelf photos, and real look-alikes
+        cb = b.new_context(viewport={"width": 390, "height": 844})
+        g = page(cb)
+        same = lambda a, au, c, cu: g.evaluate("([t,a,u,b])=>sameBook({t,a},{t:u,a:b})", [a, au, c, cu])
+        yes = [("Kismet Connection", "Ananya Devarajan", "Kismat Connection", "Ananya Devarajan"), ("Your Best Nap Now", "Martha Bolton", "Your Best Map Now", "Martha Bolton"),
+               ("...shing Through", "Susan Isaacs", "Shining Through", "Susan Isaacs"), ("...cing in the Light", "Stansf...", "...cing in the Light", "Stansfield"),
+               ("Shoes in the Freezer, Beer in the Flower Bed", "Joan Wilen & Lydia Wilen", "Sides in the Freezer, Beer in the Flower Bed", "Joan Wilen, Lydia Wilen"), ("Teachings of Thomas S. Monson", "", "Teachings of Thomas S. Monso...", "")]
+        no = [('Natural Cures "They" Don\'t Want You to Know About', "Kevin Trudeau", 'Debt Cures "They" Don\'t Want You to Know About', "Kevin Trudeau"), ("2003 Southern Living Annual Recipes", "", "2001 Southern Living Annual Recipes", ""),
+              ("Girl Online: Going Solo", "Zoe Sugg", "Girl Online", "Zoe Sugg"), ("Dune Part One", "Herbert", "Dune Part Two", "Herbert"), ("Complete Craft: Crafty Gifts", "", "Complete Craft: Knitted Crafts", ""),
+              ("Outliers", "", "Outliers", ""), ("Dull Old Novel", "Ann Smith", "Dull Old Novel", "Someone Else"), ("Cat", "Lee", "Car", "Lee")]
+        bad = [x for x in yes if not same(*x)] + [x for x in no if same(*x)]
+        check("same book: misreads match, look-alikes don't", not bad, bad)
+        g.close()
+
+        # the same day: a book moved to another shelf
+        cc = b.new_context(viewport={"width": 390, "height": 844})
+        g = page(cc, reply="1|Kismet Connection|Devarajan|S|\n1|Good Textbook|Bredekamp|S|\n1|Plain Old Book|Ray|S|\nEND|0")
+        g.evaluate("window.__offers={'Good Textbook':{status:'ok',editions:1,checked:1,unsure:false,low:50,best:{title:'Good Textbook',year:'2020',isbn:'9780138049546',good:50}}}")
+        g.set_input_files("#shelfFile", [photo])
+        g.wait_for_function("document.querySelector('#look').innerText.includes('makes $48.00') && document.querySelector('#offerSt').hidden")
+        g.evaluate("window.__reply='1|Good Textbook|Bredekamp|S|\\n1|Kismat Connection|Devarajan|S|\\n1|Something New|Orr|S|\\nEND|0'")
+        g.set_input_files("#shelfFile", [photo])
+        g.wait_for_function("document.querySelectorAll('#which option').length===2 && document.querySelector('#offerSt').hidden")
+        g.evaluate("document.querySelectorAll('details').forEach(d=>d.open=true)")
+        sb = g.inner_text("#seen")
+        check("same day: a moved book is recognized", "Kismat Connection" in sb and "earlier today, left it" in sb and "already on your pull list" in sb and "Something New" in g.inner_text("#rest"), sb + g.inner_text("#rest"))
+        tab(g, "pull")
+        check("same day: still listed once", g.inner_text("#pull").count("Good Textbook") == 1, g.inner_text("#pull"))
         g.close()
 
         # shelf photos and their numbers are still there after a reload
@@ -653,6 +683,11 @@ def main():
         check("only Claude's picks use web search", js("__priceCalls") == 1)
         if a.shots:
             g.screenshot(path=f"{a.shots}/offers.png", full_page=True)
+        n = len(js("__mcp"))
+        g.set_input_files("#shelfFile", [photo])
+        g.wait_for_function("document.querySelectorAll('#which option').length===2 && document.querySelector('#offerSt').hidden && document.querySelector('#scanSt').hidden")
+        check("the same shelf again costs no title lookups", not [c for c in js("__mcp")[n:] if c[1] == "value_titles"], js("__mcp")[n:])
+        js("window.__reply='1|Harbor Pilots|Quill|S|\\n1|Mountain Weather|Dane|S|\\n1|Clock Repair|Voss|S|\\nEND|0'")
         js("window.__limit=2;window.limitWait=300")
         g.set_input_files("#shelfFile", [photo])
         g.wait_for_function("document.querySelector('#offerSt').innerText.includes('carries on in a minute')")

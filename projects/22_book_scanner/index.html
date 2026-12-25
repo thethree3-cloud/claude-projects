@@ -86,7 +86,7 @@ nav a[aria-current]{color:var(--ink);border-top-color:var(--main)}
     <div class="status" id="offerSt" role="status" hidden><span></span></div><button class="wide" id="price" style="margin-bottom:12px"></button>
     <div class="status" id="priceSt" role="status" hidden><span></span><button id="priceStop">Stop</button></div><ul id="look"></ul>
     <details id="fixBox"><summary>Titles to check (<span id="fixN"></span>)</summary><p class="dim">Partly covered or hard to read. Correct any that matter.</p><ul id="fix"></ul></details>
-    <details id="seenBox"><summary>Seen before (<span id="seenN"></span>)</summary><p class="dim">Also on the shelves on an earlier day, and either skipped or not worth a look.</p><ul id="seen"></ul></details>
+    <details id="seenBox"><summary>Seen before (<span id="seenN"></span>)</summary><p class="dim">Read before, in any spot, and either skipped, not worth a look or already on your pull list.</p><ul id="seen"></ul></details>
     <details id="restBox"><summary>Everything else (<span id="restN"></span>)</summary><label for="find">Find a title<input id="find" type="search" autocomplete="off"></label><ul id="rest" style="margin-top:12px"></ul></details>
     <button class="wide" id="delShelf" style="margin-top:20px">Delete this shelf</button>
   </div>
@@ -263,7 +263,7 @@ const tradeOk = (b, r) => { const t = trade(b, r); return t !== null && t >= tmi
 // One ISBN per book for a BookScouter file, best prospects first: scanned ones, then likely ones; no repeats.
 // rows: {isbn, exact, b (the shelf book), where}
 function fileRows(rows, r) {
-  const worthIt = x => (x.exact ? 4 : 0) + (tradeOk(x.b, r) || (gain(x.b, r) ?? -1) >= num(r.min) ? 2 : 0) + (x.b.why !== undefined ? 1 : 0) - (x.b.u ? .5 : 0) - (x.b.seen && x.b.bs ? 9 : 0), seen = new Set();
+  const worthIt = x => (x.exact ? 4 : 0) + (tradeOk(x.b, r) || (gain(x.b, r) ?? -1) >= num(r.min) ? 2 : 0) + (x.b.why !== undefined ? 1 : 0) - (x.b.u ? .5 : 0) - (x.b.seen && !x.b.seen.now && x.b.bs ? 9 : 0), seen = new Set();
   return rows.filter(x => x.isbn && x.b.st !== 'skip').sort((x, y) => worthIt(y) - worthIt(x) || (y.b.o?.g || 0) - (x.b.o?.g || 0)).filter(x => !seen.has(x.isbn) && seen.add(x.isbn));
 }
 const tradeSure = (b, r) => b.o?.g > 0 && !b.u && !b.o.un && b.o.n <= b.o.c && b.o.lo - num(r.cost) >= tmin(r);
@@ -554,26 +554,44 @@ function keep(text, cut, blob, side) {
   const { books, unread } = parseShelf(text); if (!books.length) return false;
   const had = new Set(Object.values(S.shelves).filter(s => side ? s.day === day() : !s.day && dayOf(s.at) === dayOf(Date.now())).flatMap(s => s.books.filter(on).map(b => key(b.t))));
   recall(books);
-  for (const b of books) if (b.st === 'pull' && had.has(key(b.t))) { b.st = ''; b.dup = 1; }
+  for (const b of books) if (b.st !== 'skip' && (had.has(key(b.t)) || b.seen?.now && had.has(b.seen.k))) { b.st = ''; b.dup = 1; }
   const id = uid(), at = Date.now(); photos[id] = URL.createObjectURL(blob);
   put('shelves', id, { at, ...(side ? { day: day(), side } : {}), name: (side ? `Side ${side}, ` : '') + new Date(at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }), books, unread, cut: cut ? 1 : 0 });
   view = id; draw(); savePhoto(id, blob); return true;
 }
 // Books read on an earlier day: say so, and reuse what was found then instead of looking it up again.
 const dayOf = at => new Date(at).setHours(0, 0, 0, 0);
+function near2(a, b) {                   // how alike two words are, 0 to 1, letter by letter
+  let p = [...Array(b.length + 1).keys()];
+  for (let i = 1; i <= a.length; i++) { const c = [i]; for (let j = 1; j <= b.length; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] !== b[j - 1])); p = c; }
+  return 1 - p[b.length] / Math.max(a.length, b.length);
+}
+// The same author? null when a spine doesn't show one. Spines cut names short, so "Stansf" is Stansfield.
+function sameAuthor(a, b) {
+  const A = words(a).filter(w => w.length > 2 && w !== 'and'), B = words(b).filter(w => w.length > 2 && w !== 'and'); if (!A.length || !B.length) return null;
+  return A.some(x => B.some(y => x === y || Math.min(x.length, y.length) > 3 && (x.startsWith(y) || y.startsWith(x) || near2(x, y) >= .8)));
+}
+// The same book read twice, wherever it stands? Allows a misread word or two, but not a different number or a really different word.
+const NUMBER = /\d|^(i|ii|iii|iv|v|vi|vii|viii|ix|x|one|two|three|four|five|six|seven|eight|nine|ten)$/;
+function sameBook(a, b) {
+  const x = words(a.t), y = words(b.t), w = sameAuthor(a.a, b.a); if (w === false || x.length !== y.length || !x.length) return false;
+  const off = x.map((v, i) => [v, y[i]]).filter(([p, q]) => p !== q); if (!off.length) return w || x.length > 1;
+  return x.join(' ').length >= 8 && off.length <= Math.ceil(x.length / 3) && (w || x.length > off.length) && off.every(([p, q]) => !NUMBER.test(p) && !NUMBER.test(q) && near2(p, q) >= (w ? .6 : .7));
+}
 function recall(books) {
-  const today = dayOf(Date.now()), past = new Map(), inCart = new Set(Object.values(S.cart).map(c => c.src));
-  for (const [id, s] of shelves()) if (s.at < today) s.books.forEach((b, i) => { for (const k of new Set([key(b.t), key(b.was || b.t)])) if (!past.has(k)) past.set(k, { b, at: s.at, got: b.st === 'got' || inCart.has(id + '/' + i) }); });
+  const today = dayOf(Date.now()), past = new Map(), inCart = new Set(Object.values(S.cart).map(c => c.src));   // by word count, newest first
+  for (const [id, s] of shelves()) s.books.forEach((b, i) => { const p = { b, at: s.at, got: b.st === 'got' || inCart.has(id + '/' + i) };
+    for (const t of new Set([b.t, b.was || b.t])) { const n = words(t).length; if (!past.has(n)) past.set(n, []); past.get(n).push({ ...p, t, a: b.a, k: key(t) }); } });
   for (const b of books) {
-    const p = past.get(key(b.t)), A = words(b.a); if (!p || ((b.u || !A.length) && words(b.t).length < 2) || (A.length && p.b.a && !words(p.b.a).some(w => A.includes(w)))) continue;
-    b.seen = { d: new Date(p.at).toLocaleDateString([], { month: 'short', day: 'numeric' }), got: p.got ? 1 : 0 };
-    if (b.u && !p.b.u) { b.t = p.b.t; b.u = 0; }                 // read the same way as a title you corrected before
+    const L = past.get(words(b.t).length) || [], k = key(b.t), p = L.find(q => q.k === k && sameBook(b, q)) || L.find(q => sameBook(b, q)); if (!p || b.u && words(b.t).length < 2) continue;
+    b.seen = { d: new Date(p.at).toLocaleDateString([], { month: 'short', day: 'numeric' }), got: p.got ? 1 : 0, k: key(p.b.t), ...(p.at >= today ? { now: 1 } : {}) };
+    if (b.u && !p.b.u) { b.t = p.b.t; b.u = 0; }                 // read before, or corrected by you
     const od = p.b.od || p.at;                                  // when the prices were really looked up
     if (Date.now() - od < 2592e6) { b.od = od; for (const k of ['o', 'v', 'lo', 'sold', 'url', 'bs']) if (p.b[k] !== undefined && p.b[k] !== null) b[k] = clone(p.b[k]); }
     if (p.b.st === 'skip' && !p.got) b.st = 'skip';
   }
 }
-const seenNote = b => b.seen ? `Seen ${b.seen.d}, ${b.seen.got ? 'picked one up' : 'left it'}` : '';
+const seenNote = b => b.seen ? `Seen ${b.seen.now ? 'earlier today' : b.seen.d}, ${b.seen.got ? 'picked one up' : b.dup ? 'already on your pull list' : 'left it'}` : '';
 const shelves = () => Object.entries(S.shelves).sort((a, b) => b[1].at - a[1].at);
 const current = s => !s.day || s.day === day();        // yesterday's cart is gone from the store
 const picks = () => shelves().filter(([, s]) => current(s)).reverse().flatMap(([id, s]) => s.books.map((b, i) => ({ id, i, b, s })).filter(p => on(p.b)));
@@ -582,7 +600,7 @@ const isPick = b => b.why !== undefined && !b.dup && b.st !== 'skip' || on(b);
 const buy = b => { const g = gain(b, S.rules); return g === null ? null : g >= num(S.rules.min); };
 // A book seen again on a later day is listed once, where it is now. Books picked up on an earlier day are done.
 function pulls() {
-  const today = dayOf(Date.now()), later = new Map(); for (const [, s] of shelves()) for (const b of s.books) if (b.seen && !later.has(key(b.t))) later.set(key(b.t), dayOf(s.at));
+  const today = dayOf(Date.now()), later = new Map(); for (const [, s] of shelves()) for (const b of s.books) if (b.seen) for (const k of [key(b.t), b.seen.k]) if (!later.has(k)) later.set(k, dayOf(s.at));
   return picks().filter(({ b, s }) => (b.st === 'got' ? dayOf(s.at) === today : b.hand || buy(b) !== false || tradeOk(b, S.rules)) && !(later.get(key(b.t)) > dayOf(s.at)));
 }
 const tucked = b => b.seen && !isPick(b);       // seen before and still nothing to do
@@ -678,7 +696,7 @@ function drawDay() {
   $('dayPhotos').innerHTML = D.map(([id, s]) => `<li><div><b>${esc(s.name)}</b><small>${dayPlace(id, s).label}. ${plural(s.books.length, 'book')}${s.unread ? `, ${s.unread} not readable` : ''}${s.cut ? '. Stopped early' : ''}</small></div><button data-open="${esc(id)}" aria-label="Open ${esc(s.name)}">Open</button><button data-drop="${esc(id)}" aria-label="Delete ${esc(s.name)}">Delete</button></li>`).join('');
   const left = unoffered().filter(p => S.shelves[p.id].day === day()).length; $('dayCheck').hidden = !left || offering || busy; $('dayCheck').textContent = `Check ${plural(left, 'title')} with BooksRun`;
   const sure = F.filter(x => x.exact).length, none = R.filter(x => !x.isbn && !x.b.dup && x.b.st !== 'skip').length;
-  $('dayNote').textContent = !F.length ? 'ISBNs show up here once the titles are checked.' : `${plural(F.length, 'ISBN')}, best prospects first${files.length > 1 ? `, split into ${files.length} files of up to ${per}` : ''}. ${sure} scanned from a barcode; the other ${F.length - sure} are likely editions, since a spine doesn't show which one it is.${none ? ` ${plural(none, 'book')} left out because no ISBN was found.` : ''}${R.some(x => x.b.seen) ? ` ${plural(R.filter(x => x.b.seen).length, 'book')} seen on an earlier day.` : ''}`;
+  $('dayNote').textContent = !F.length ? 'ISBNs show up here once the titles are checked.' : `${plural(F.length, 'ISBN')}, best prospects first${files.length > 1 ? `, split into ${files.length} files of up to ${per}` : ''}. ${sure} scanned from a barcode; the other ${F.length - sure} are likely editions, since a spine doesn't show which one it is.${none ? ` ${plural(none, 'book')} left out because no ISBN was found.` : ''}${R.some(x => x.b.seen && !x.b.seen.now) ? ` ${plural(R.filter(x => x.b.seen && !x.b.seen.now).length, 'book')} seen on an earlier day.` : ''}`;
   $('dayParts').innerHTML = files.map((f, n) => `<button class="main" data-daypart="${n}">Save ${files.length > 1 ? `file ${n + 1}, ` : ''}${plural(f.length, 'ISBN')}</button>`).join(''); $('dayKey').hidden = !R.length;
   $('dayLook').innerHTML = L.map(({ id, i, b, where, isbn, exact }) => `<li class="two2"><div><b>${esc(b.t)}</b><small>${[where, b.a, b.why, seenNote(b)].filter(Boolean).map(esc).join('. ')}</small>${tradeTag(b, exact && isbn)}${worth(b)}</div><button data-skip="${i}" data-s="${esc(id)}" aria-label="Skip ${esc(b.t)}">Skip</button></li>`).join('') || '<li class="one">Nothing stands out so far.</li>';
 }
