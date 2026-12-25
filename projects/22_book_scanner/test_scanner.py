@@ -41,7 +41,13 @@ const sample = async (prompt, o) => {
   if (window.__hang) await new Promise((_, no) => o.signal.addEventListener('abort', () => no({ code: 'cancelled', text: half })));
   await new Promise(r => setTimeout(r, 30)); return { text: __reply, truncated: false }; };
 sample.limits = async () => ({ images: { maxCount: 10 }, webSearch: true }); sample.json = async () => __cover;
-window.claude = { use: async n => ({ sample, db: { doc, collection: c => ({ doc: i => doc(c + '/' + i), onSnapshot: cb => { const f = () => cb(colSnap(c)); __subs.push(f); setTimeout(f, 20); } }) }, downloads: { save: async f => { __saved.push(f); } } })[n] || null };
+const mcp = { callTool: async (srv, tool, input) => {
+  (window.__mcp ??= []).push([srv, tool, input]); await new Promise(r => setTimeout(r, 15));
+  if (window.__mcpFail) { const e = __mcpFail; if (e.once) window.__mcpFail = null; throw e; }
+  const say = p => ({ content: [{ type: 'text', text: JSON.stringify(p) }], payload: p });
+  if (tool === 'value_isbn') return say(input.isbn === '0' ? { status: 'bad_isbn' } : window.__isbn || { status: 'no_offer', isbn: input.isbn, title: '', author: '', year: '' });
+  return say({ results: input.books.map(b => (window.__offers || {})[b.title] || { status: 'no_match' }) }); } };
+window.claude = { use: async n => ({ sample, mcp, db: { doc, collection: c => ({ doc: i => doc(c + '/' + i), onSnapshot: cb => { const f = () => cb(colSnap(c)); __subs.push(f); setTimeout(f, 20); } }) }, downloads: { save: async f => { __saved.push(f); } } })[n] || null };
 """
 
 
@@ -267,6 +273,86 @@ def main():
         g.wait_for_timeout(700)
         check("unsent edit survives reload", g.evaluate("__docs['settings/main']?.fee") == "20" and g.input_value("#r-fee") == "20")
         g.close()
+
+        # BooksRun offers through the connector
+        c4 = b.new_context(viewport={"width": 390, "height": 844})
+        g = page(c4, reply="1|Early Childhood|Bredekamp|S|\n1|Zoo|James Patterson|S|\n1|Outliers|Gladwell|S|\n1|Nursing Basics||S|\n1|...of Willow Creek||U|\n1|Willow...||U|\n1|Power Plants|ONeill|S|50,50 Specialist guide\nEND|0")
+        js = g.evaluate
+        ed = "{status:'ok',editions:%d,checked:%d,unsure:false,low:%s,best:{title:'%s',year:'%s',isbn:'9780531100561',good:%s}}"
+        js("window.__offers={'Early Childhood':" + ed % (2, 2, "0.3", "Early Childhood: Practice", "2023", "73.23") + ",'Zoo':" + ed % (1, 1, "0.3", "Zoo", "2016", "0.3")
+           + ",'Outliers':" + ed % (1, 1, "90", "The Penguin Gladwell", "2019", "90") + ",'Nursing Basics':" + ed % (2, 2, "20", "Nursing Basics", "2021", "25") + ",'of Willow Creek':" + ed % (1, 1, "40", "Ladies of Willow Creek", "2020", "40") + "};window.__mcpFail={code:'server_unavailable',retryable:true,retryAfterMs:30,once:1}")
+        g.set_input_files("#shelfFile", [photo])
+        g.wait_for_selector("#look .tag.trade")
+        g.wait_for_function("document.querySelector('#offerSt').hidden && document.querySelector('#priceSt').hidden")
+        look = g.inner_text("#look")
+        calls = js("__mcp")
+        sent = [c for c in calls if c[1] == "value_titles"][-1]
+        check("every readable title is sent, once", sent[0] == "Book prices" and [x["title"] for x in sent[2]["books"]] == ["Early Childhood", "Zoo", "Outliers", "Nursing Basics", "of Willow Creek", "Power Plants"], sent)
+        check("server woken during the read", [c[1] for c in calls][0] == "value_isbn")
+        check("possible trade-in names the edition", "up to $73.23" in look and "2023 edition" in look and "$0.30" in look, look)
+        check("sure trade-in", "makes $18.00 or more" in look and g.inner_text("#c-buy") == "1", look)
+        check("unsure title is marked and not a sure buy", "up to $40.00" in look and "Title unsure" in look, look)
+        check("wrong book's offer ignored", "Outliers" not in look and "Zoo" not in look, look)
+        check("best offer first", "Early Childhood" in g.inner_text("#look li >> nth=0"))
+        check("only Claude's picks use web search", js("__priceCalls") == 1)
+        if a.shots:
+            g.screenshot(path=f"{a.shots}/offers.png", full_page=True)
+        js("window.__offers['Ladies of Willow Creek']=window.__offers['of Willow Creek']")
+        g.click("#fixBox summary")
+        g.fill("#fix input >> nth=0", "Ladies of Willow Creek")
+        g.click("[data-ok] >> nth=0")
+        g.wait_for_function("document.querySelector('#look').innerText.includes('makes $38.00 or more')")
+        check("fixed title is checked again", js("__mcp.at(-1)[2].books.map(b=>b.title)") == ["Ladies of Willow Creek"] and "Title unsure" not in g.inner_text("#look"))
+        g.fill("#r-cost", "72")
+        check("store price changes offers", "up to $73.23" not in g.inner_text("#look") and "or trade in for $74.00" in g.inner_text("#need"))
+        g.fill("#r-cost", "1")
+        tab(g, "pull")
+        check("trade-ins on the pull list", "Early Childhood" in g.inner_text("#pull") and "Nursing" in g.inner_text("#pull"))
+        g.click("#pull [data-skip='0']")
+        check("skip a trade-in", "Early Childhood" not in g.inner_text("#pull"))
+        g.click("#toast button")
+        tab(g, "shelf")
+        g.set_input_files("#shelfFile", [photo])
+        g.wait_for_function("document.querySelectorAll('#which option').length===2 && document.querySelector('#offerSt').hidden && document.querySelector('#priceSt').hidden")
+        tab(g, "pull")
+        check("overlapping photo adds no repeats", g.inner_text("#pull").count("Early Childhood") == 1 and g.inner_text("#pull").count("Nursing") == 1, g.inner_text("#pull"))
+        tab(g, "barcode")
+        js("window.__isbn={status:'ok',isbn:'9780531100561',title:'Early childhood: practice',author:'Bredekamp',year:'2023',offer:{average:58.58,good:73.23,new:74.69}}")
+        g.fill("#isbnIn", "9780531100561")
+        g.click("#typed button")
+        g.wait_for_function("document.querySelector('#br').textContent.includes('$73.23')")
+        check("barcode fills offer, title and verdict", g.input_value("#b-offer") == "73.23" and g.input_value("#b-t") == "Early Childhood" and "Trade in" in g.inner_text("#verdict") and "$72.23" in g.inner_text("#verdict"), g.inner_text("#bk"))
+        if a.shots:
+            g.screenshot(path=f"{a.shots}/offer_isbn.png", full_page=True)
+        g.fill("#b-offer", "50")
+        g.click("#add")
+        g.click("#add")
+        g.click("[data-edit]")
+        check("own number and offer kept in cart", g.input_value("#b-offer") == "50" and "$73.23" in g.inner_text("#br"))
+        js("window.__isbn=null")
+        g.fill("#isbnIn", "9780804429573")
+        g.click("#typed button")
+        g.wait_for_function("document.querySelector('#br').textContent.includes('list this ISBN')")
+        check("unlisted ISBN is not called worthless", g.input_value("#b-offer") == "" and "Check prices" in g.inner_text("#verdict"))
+        js("window.__isbn={status:'error',message:'BooksRun did not answer'}")
+        g.fill("#isbnIn", "9780138049546")
+        g.click("#typed button")
+        g.wait_for_selector("#brGo:visible")
+        check("failed offer is reported", "did not answer" in g.inner_text("#br"))
+        js("window.__isbn={status:'ok',title:'<b>x</b>',offer:{average:0,good:0,new:0}}")
+        g.click("#brGo")
+        g.wait_for_function("document.querySelector('#br').textContent.includes('paying')")
+        check("retry works, zero offer explained", g.input_value("#b-offer") == "")
+        for code, text in (("server_not_connected", 'Add the "Book prices" connector'), ("needs_reauth", "Reconnect Book prices"), ("not_in_manifest", "allowed to use Book prices")):
+            js(f"window.__mcpFail={{code:'{code}'}}")
+            g.fill("#isbnIn", "9780134093413")
+            g.click("#typed button")
+            g.wait_for_selector("#brGo:visible")
+            check(f"message, {code}", text in g.inner_text("#br"), g.inner_text("#br"))
+        for t in ("shelf", "pull", "barcode"):
+            tab(g, t)
+            check(f"offers: no sideways scroll, {t}", js_over(g) <= 0)
+        c4.close()
 
         # no Claude, no account
         c2 = b.new_context(viewport={"width": 360, "height": 740}, color_scheme="dark")

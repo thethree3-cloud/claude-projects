@@ -73,7 +73,8 @@ nav a[aria-current]{color:var(--ink);border-top-color:var(--or)}
     <div class="photo" id="photo" tabindex="0" aria-label="Shelf photo" hidden><div><img id="photoImg" alt="Your shelf photo"><span id="pins"></span></div></div><p class="dim" id="near" style="margin:8px 0 0">Markers can be a few books off. Go by the title. Photos show for this visit only.</p>
     <div class="count"><div><b id="c-all"></b><span>books read</span></div><div><b id="c-buy"></b><span>worth buying</span></div><div><b id="c-pull"></b><span>worth a look</span></div><div><b id="c-fix"></b><span>to check</span></div></div>
     <p class="dim" id="missed"></p>
-    <h3>Worth a look</h3><p class="dim">Claude picks these from the titles, then looks up used prices on the web. Most are asking prices, and another edition can be worth more or less.</p><button class="wide" id="price" style="margin-bottom:12px"></button>
+    <h3>Worth a look</h3><p class="dim">Claude's picks, plus any title BooksRun may buy at a profit. A spine doesn't show the edition, so scan the barcode before you buy. Web prices are mostly asking prices.</p><button class="wide" id="offers" style="margin-bottom:12px"></button>
+    <div class="status" id="offerSt" role="status" hidden><span></span></div><button class="wide" id="price" style="margin-bottom:12px"></button>
     <div class="status" id="priceSt" role="status" hidden><span></span><button id="priceStop">Stop</button></div><ul id="look"></ul>
     <details id="fixBox"><summary>Titles to check (<span id="fixN"></span>)</summary><p class="dim">Partly covered or hard to read. Correct any that matter.</p><ul id="fix"></ul></details>
     <details id="restBox"><summary>Everything else (<span id="restN"></span>)</summary><label for="find">Find a title<input id="find" type="search" autocomplete="off"></label><ul id="rest" style="margin-top:12px"></ul></details>
@@ -96,6 +97,7 @@ nav a[aria-current]{color:var(--ink);border-top-color:var(--or)}
       <label for="b-pick">Which book is it?<select id="b-pick"></select></label>
       <label for="b-t">Title<input id="b-t" data-b="t" autocomplete="off"></label>
       <button id="readCover" type="button">Read the title from the photo</button></div>
+    <p id="br" role="status" style="margin:12px 0 0"></p><button id="brGo" hidden>Check BooksRun again</button>
     <div class="two"><a class="btn" id="l-sold" target="_blank" rel="noopener">eBay sold</a><a class="btn" id="l-live" target="_blank" rel="noopener">eBay for sale</a>
       <a class="btn" target="_blank" rel="noopener" href="https://bookscouter.com/">BookScouter</a><button id="copyOne">Copy ISBN</button></div>
     <div class="two"><label for="b-sold">Sold for on eBay, $<input id="b-sold" data-b="sold" type="number" inputmode="decimal" min="0" step="0.01"></label><label for="b-offer">Best trade-in offer, $<input id="b-offer" data-b="offer" type="number" inputmode="decimal" min="0" step="0.01"></label><label for="b-paid">Store price, $<input id="b-paid" data-b="paid" type="number" inputmode="decimal" min="0" step="0.01"></label></div>
@@ -192,6 +194,18 @@ function judge(d, r) {
 }
 // Profit at the web price after fees, shipping and the store price; null without a price.
 const gain = (b, r) => b.v > 0 ? b.v * (1 - num(r.fee) / 100) - num(r.ship) - num(r.cost) : null;
+// BooksRun: b.o is {g, lo, y, i, n} for the best edition found, or {s: why there is none}.
+const trade = (b, r) => b.o?.g > 0 ? b.o.g - num(r.cost) : null;
+const tradeOk = (b, r) => { const t = trade(b, r); return t !== null && t >= num(r.min); };
+const tradeSure = (b, r) => tradeOk(b, r) && !b.u && !b.o.un && b.o.n <= b.o.c && b.o.lo - num(r.cost) >= num(r.min);
+const asked = b => b.t.replace(/\.{2,}|…/g, ' ').replace(/\s+/g, ' ').trim();      // the readable part of a title
+const askable = b => !b.u || words(asked(b)).length > 1;       // one word of a half-read title would match anything
+function offerOf(t, x) {                  // one value_titles result, checked and trimmed for saving
+  if (x?.status !== 'ok' || !x.best) return { s: String(x?.status || 'no_offer').slice(0, 20) };
+  const main = new Set(words(String(x.best.title).split(':')[0])), g = num(x.best.good);
+  if (!words(t).some(w => main.has(w))) return { s: 'no_match' };
+  return { g, lo: Math.min(g, num(x.low)), y: String(x.best.year || '').replace(/\D/g, '').slice(0, 4), i: isbn13(x.best.isbn || '') || '', n: num(x.editions), c: num(x.checked), ...(x.unsure ? { un: 1 } : {}) };
+}
 const needed = r => { const k = 1 - num(r.fee) / 100; return k > 0 ? (num(r.min) + num(r.ship) + num(r.cost)) / k : null; };
 const cell = v => { let s = String(v ?? ''); if (/^[=+\-@\t]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 const chunk = (a, n) => { const o = []; for (let i = 0; i < a.length; i += n) o.push(a.slice(i, i + n)); return o; };
@@ -248,6 +262,62 @@ const sorted = o => { if (!o || typeof o !== 'object' || Array.isArray(o)) retur
 const ERR = { not_granted: "Claude isn't allowed for this page. Reload and allow it to scan shelves and check prices.", sampling_disabled: "Claude isn't available on this account.", images_unavailable: "This view can't send photos to Claude. Open the page in the Claude app or on claude.ai.", image_rejected: "That file couldn't be read as a photo. Try a JPEG.", rate_limited: 'Claude is at its limit for now. Wait a bit, then add the remaining photos again.', session_expired: 'Sign in again, then retry.', refused: 'Claude declined that photo. Try another angle.' };
 const FATAL = ['not_granted', 'sampling_disabled', 'images_unavailable', 'rate_limited', 'session_expired', 'not_declared', 'capability_disabled'];
 const errText = e => ERR[e?.code] || 'Claude could not be reached. Try that photo again.';
+// ---------- BooksRun offers, through the viewer's "Book prices" connector ----------
+const SRV = 'Book prices', NOCON = `Add the "${SRV}" connector in Claude, spelled exactly that way, then reload this page.`, NOTOK = `This page isn't allowed to use ${SRV}. Reload and allow it to see BooksRun offers.`;
+const MERR = { no_mcp: "This view can't use connectors, so there are no BooksRun offers. Open the page in the Claude app or on claude.ai.", server_not_connected: NOCON, server_not_found: NOCON, needs_reauth: `Reconnect ${SRV} in Claude's connector settings, then try again.`, selection_required: `You have more than one ${SRV} connector. Keep one, then reload.`,
+  not_in_manifest: NOTOK, not_granted: NOTOK, approval_required: NOTOK, consent_required: NOTOK, blocked_by_policy: `${SRV} is switched off for this page.`, server_unavailable: 'The price server is still waking up. Try again in a minute.' };
+const offerErr = e => e?.say || MERR[e?.code] || 'BooksRun offers could not be checked. Try again.';
+async function askServer(tool, input) {
+  const mcp = await use('mcp'); if (!mcp) throw { code: 'no_mcp' };
+  const go = () => mcp.callTool(SRV, tool, input, { cache: false }); let r;
+  try { r = await go(); } catch (e) { if (!e?.retryable) throw e; await new Promise(ok => setTimeout(ok, Math.min(60000, e.retryAfterMs || 3000 + Math.random() * 2000))); r = await go(); }
+  if (!r?.payload || typeof r.payload !== 'object') throw { code: 'bad_reply' }; return r.payload;
+}
+let warmed = 0;                          // the server sleeps when idle; wake it while Claude reads the shelf
+function warm() { if (Date.now() - warmed > 240000) { warmed = Date.now(); askServer('value_isbn', { isbn: '0' }).catch(() => {}); } }
+const unoffered = () => shelves().filter(([id, s]) => id === view || Date.now() - s.at < 864e5).flatMap(([id, s]) => s.books.map((b, i) => ({ id, i, b })).filter(({ b }) => b.o === undefined && askable(b) && !b.dup && b.st !== 'skip'));
+let offering = false;
+function drawOffers() { const n = unoffered().length; $('offers').hidden = !n || offering; $('offers').textContent = `Check ${plural(n, 'title')} with BooksRun`; }
+async function checkOffers() {
+  if (offering) return; const todo = unoffered(); if (!todo.length) return;
+  offering = true; drawOffers(); let done = 0, problem = ''; const jobs = chunk(todo, 25);
+  const say = () => status('offerSt', `Checking BooksRun offers: ${done} of ${todo.length} done`); say();
+  const work = async () => {
+    let job; while (!problem && (job = jobs.shift())) try {
+      const { results } = await askServer('value_titles', { books: job.map(({ b }) => ({ title: asked(b), author: b.a })) });
+      if (!Array.isArray(results) || results.length !== job.length) throw { code: 'bad_reply' };
+      const next = {};
+      for (const [k, p] of job.entries()) {
+        const x = results[k]; if (x?.status === 'error') { problem = `Some offers could not be checked. ${String(x.message || '').slice(0, 80)}.`; continue; }
+        const s = next[p.id] ??= S.shelves[p.id] && clone(S.shelves[p.id]), b = s?.books[p.i]; if (b?.t !== p.b.t) continue;
+        b.o = offerOf(b.t, x);
+        if (!b.st && tradeOk(b, S.rules) && picks().some(q => q.id !== p.id && key(q.b.t) === key(b.t))) b.dup = 1;
+      }
+      for (const id in next) if (next[id]) put('shelves', id, next[id]);
+      done += job.length; say(); drawShelf(); drawPull();
+    } catch (e) { problem = offerErr(e); }
+  };
+  await Promise.all([work(), work()]);
+  offering = false; status('offerSt', problem, !!problem); drawOffers();
+}
+let brMsg = '';
+async function fetchOffer(c) {
+  if (!c?.isbn) return; brMsg = 'Checking the BooksRun offer. This can take up to a minute if the server was asleep.'; drawBr(); $('brGo').hidden = true; let msg = '';
+  try {
+    const r = await askServer('value_isbn', { isbn: c.isbn });
+    if (r.status === 'error') throw { say: `BooksRun could not be checked. ${String(r.message || '').slice(0, 80)}.` };
+    if (cur !== c) return;
+    c.br = r.status === 'ok' && r.offer ? { a: num(r.offer.average), g: num(r.offer.good), n: num(r.offer.new) } : { none: 1 };
+    if (c.br.g > 0 && !given(c.offer)) c.offer = c.br.g.toFixed(2);
+    if (!c.t.trim() && r.title) name(String(r.title).slice(0, 160), String(r.author || '').slice(0, 100));
+    touch();
+  } catch (e) { msg = offerErr(e); }
+  if (cur === c) { brMsg = msg; drawBook(); }
+}
+function drawBr() {
+  const o = cur?.br; $('brGo').hidden = !cur?.isbn || !!o || brMsg.startsWith('Checking');
+  $('br').textContent = brMsg || (!o ? '' : o.none ? "BooksRun doesn't list this ISBN." : o.g > 0 ? `BooksRun pays ${usd(o.g)} for this edition in Good condition, ${usd(o.a)} in Average, ${usd(o.n)} in New.` : "BooksRun isn't paying for this edition right now.");
+}
 let queue = [], busy = false, ctl = null, lock = null, total = 0, doneN = 0;
 function status(id, text, bad) { const s = $(id); s.hidden = !text; s.className = 'status' + (bad ? ' err' : ''); s.firstElementChild.textContent = text || ''; }
 async function shot(file, crops, max) {  // JPEG blobs of the given crops (fractions), long side at most max
@@ -273,7 +343,7 @@ async function run() {
       let imgs; try { imgs = await shot(file, [[0, 0, 1, 1], [0, 0, .56, .56], [.44, 0, .56, .56], [0, .44, .56, .56], [.44, .44, .56, .56]], 1600); } catch { throw { code: 'image_rejected' }; }
       const whole = imgs[0]; if (lim.images.maxCount < 5) imgs = [whole];
       ctl = new AbortController(); let cut = false;
-      try { const r = await sample(SHELF_PROMPT, { images: imgs, signal: ctl.signal, onText: u => { text = u.text; status('scanSt', `${label()}: ${plural(parseShelf(text).books.length, 'book')} read so far`); } }); text = r.text; cut = r.truncated; }
+      try { const r = await sample(SHELF_PROMPT, { images: imgs, signal: ctl.signal, onText: u => { warm(); text = u.text; status('scanSt', `${label()}: ${plural(parseShelf(text).books.length, 'book')} read so far`); } }); text = r.text; cut = r.truncated; }
       catch (e) { if (e?.code === 'refused') throw e; text = e?.text || text; if (!parseShelf(text).books.length) throw e; cut = true; keep(text, cut, whole); throw { ...e, code: e.code, kept: true }; }
       if (!keep(text, cut, whole)) problem = `${label()}: no spines found. Try closer, with less glare.`;
     } catch (e) {
@@ -283,21 +353,22 @@ async function run() {
     }
   }
   busy = false; total = doneN = 0; lock?.release?.().catch?.(() => {}); lock = null; $('stop').hidden = true; status('scanSt', problem, !!problem && !problem.startsWith('Stopped'));
-  if (S.shelves[view]) checkPrices();
+  if (S.shelves[view]) { checkOffers(); checkPrices(); }
 }
 function keep(text, cut, blob) {
   const { books, unread } = parseShelf(text); if (!books.length) return false;
-  const had = new Set(Object.values(S.shelves).flatMap(s => s.books.filter(b => b.st === 'pull' || b.st === 'got').map(b => key(b.t))));
+  const had = new Set(Object.values(S.shelves).flatMap(s => s.books.filter(on).map(b => key(b.t))));
   for (const b of books) if (b.st === 'pull' && had.has(key(b.t))) { b.st = ''; b.dup = 1; }
   const id = uid(), at = Date.now(); photos[id] = URL.createObjectURL(blob);
   put('shelves', id, { at, name: new Date(at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }), books, unread, cut: cut ? 1 : 0 });
   view = id; draw(); return true;
 }
 const shelves = () => Object.entries(S.shelves).sort((a, b) => b[1].at - a[1].at);
-const picks = () => shelves().reverse().flatMap(([id, s]) => s.books.map((b, i) => ({ id, i, b, s })).filter(p => p.b.st === 'pull' || p.b.st === 'got'));
-const isPick = b => b.why !== undefined && !b.dup && b.st !== 'skip' || b.st === 'pull' || b.st === 'got';
+const picks = () => shelves().reverse().flatMap(([id, s]) => s.books.map((b, i) => ({ id, i, b, s })).filter(p => on(p.b)));
+const on = b => b.st === 'pull' || b.st === 'got' || !b.st && !b.dup && tradeOk(b, S.rules);   // on the pull list
+const isPick = b => b.why !== undefined && !b.dup && b.st !== 'skip' || on(b);
 const buy = b => { const g = gain(b, S.rules); return g === null ? null : g >= num(S.rules.min); };
-const pulls = () => picks().filter(({ b }) => b.st === 'got' || b.hand || buy(b) !== false);
+const pulls = () => picks().filter(({ b }) => b.st === 'got' || b.hand || buy(b) !== false || tradeOk(b, S.rules));
 function setBook(id, i, ch) { const s = clone(S.shelves[id]); Object.assign(s.books[i], ch); put('shelves', id, s); }
 const place = b => `Row ${b.r}, book ${b.n}`;
 function drawShelf() {
@@ -309,12 +380,18 @@ function drawShelf() {
   $('pins').innerHTML = pk.map(({ b, i }, n) => b.x ? `<button class="pin" style="left:${+b.x}%;top:${+b.y}%" data-go="${i}" aria-label="${esc(b.t)}">${n + 1}</button>` : '').join('');
   $('c-all').textContent = all.length; $('c-pull').textContent = pk.length; $('c-fix').textContent = fx.length;
   $('missed').textContent = [s.cut ? 'The reading stopped early, so some books are missing.' : '', s.unread ? `About ${plural(s.unread, 'spine')} could not be read.` : ''].filter(Boolean).join(' ');
-  $('c-buy').textContent = pk.filter(({ b }) => buy(b)).length;
-  const rank = b => buy(b) ? 0 : b.v === undefined ? 1 : buy(b) === null ? 2 : 3;
-  $('look').innerHTML = pk.map((x, n) => ({ ...x, n })).sort((x, y) => rank(x.b) - rank(y.b) || (gain(y.b, S.rules) ?? 0) - (gain(x.b, S.rules) ?? 0) || x.n - y.n).map(({ b, i, n }) => `<li id="l-${i}"><span class="n">${n + 1}</span><div><b>${esc(b.t)}</b><small>${[b.a, place(b), b.why].filter(Boolean).map(esc).join('. ')}</small>${worth(b)}</div><button data-skip="${i}" aria-label="Skip ${esc(b.t)}">Skip</button></li>`).join('') || '<li class="one">Nothing stood out on this shelf.</li>';
+  $('c-buy').textContent = pk.filter(({ b }) => buy(b) || tradeSure(b, S.rules)).length;
+  const best = b => Math.max(gain(b, S.rules) ?? -1e9, trade(b, S.rules) ?? -1e9), rank = b => buy(b) || tradeOk(b, S.rules) ? 0 : b.v === undefined ? 1 : buy(b) === null ? 2 : 3;
+  $('look').innerHTML = pk.map((x, n) => ({ ...x, n })).sort((x, y) => rank(x.b) - rank(y.b) || best(y.b) - best(x.b) || x.n - y.n).map(({ b, i, n }) => `<li id="l-${i}"><span class="n">${n + 1}</span><div><b>${esc(b.t)}</b><small>${[b.a, place(b), b.why].filter(Boolean).map(esc).join('. ')}</small>${tradeTag(b)}${worth(b)}</div><button data-skip="${i}" aria-label="Skip ${esc(b.t)}">Skip</button></li>`).join('') || '<li class="one">Nothing stood out on this shelf.</li>';
   $('fixBox').hidden = !fx.length; $('fixN').textContent = fx.length;
   $('fix').innerHTML = fx.map(({ b, i }) => `<li class="two2"><label for="fx-${i}">${esc(place(b))}${b.a ? ', ' + esc(b.a) : ''}<input id="fx-${i}" data-fix="${i}" value="${esc(b.t)}"></label><button data-ok="${i}" style="align-self:end">Done</button></li>`).join('');
-  drawRest(); drawPrice();
+  drawRest(); drawPrice(); drawOffers();
+}
+function tradeTag(b) {
+  const o = b.o; if (!o) return ''; if (!(o.g > 0)) return `<small>${o.s === 'no_isbn' ? 'No ISBN found, so no BooksRun offer' : o.s === 'no_match' ? 'BooksRun: title not matched' : 'No BooksRun offer'}</small>`;
+  if (!tradeOk(b, S.rules)) return `<small>BooksRun pays ${usd(o.g)} at most</small>`;
+  if (tradeSure(b, S.rules)) return `<span class="tag trade">Trade in, makes ${usd(o.lo - num(S.rules.cost))} or more</span>`;
+  return `<span class="tag trade">Trade in, up to ${usd(o.g)}</span> <small>${o.y ? `That is the ${esc(o.y)} edition. ` : ''}Another can be as low as ${usd(o.lo)}.${b.u ? ' Title unsure, so check the spine first.' : ''}${o.un ? ' Several books share this title.' : ''} Scan the barcode.</small>`;
 }
 function worth(b) {
   if (b.v === undefined) return '';
@@ -322,10 +399,10 @@ function worth(b) {
   const g = gain(b, S.rules), ok = buy(b), w = `${b.sold ? 'sold' : 'asking'} about ${usd(b.v)}`;
   return `<span class="tag ${ok ? 'ebay' : ''}">${ok ? 'Buy' : 'Leave'}, ${g < 0 ? 'loses ' + usd(-g) : 'makes ' + usd(g)}</span> <small style="display:inline">${b.url ? `<a href="${esc(b.url)}" target="_blank" rel="noopener" style="color:inherit">${w}</a>` : w}</small>`;
 }
-const unpriced = () => picks().filter(({ b }) => b.v === undefined);
+const unpriced = () => picks().filter(({ b }) => b.v === undefined && (b.why !== undefined || b.hand));
 function drawPrice() {
   const n = unpriced().length, x = needed(S.rules); $('price').hidden = !n || pricing; $('price').textContent = `Check ${plural(n, 'price')}`;
-  $('need').textContent = x === null ? 'Fees are 100% or more, so nothing can make a profit.' : `At these numbers a book has to sell for about ${usd(x)} on eBay, after fees and shipping. Change those under Cart, Profit rules.`;
+  $('need').textContent = x === null ? 'Fees are 100% or more, so nothing can make a profit.' : `At these numbers a book has to sell for about ${usd(x)} on eBay after fees and shipping, or trade in for ${usd(num(S.rules.min) + num(S.rules.cost))}. Change those under Cart, Profit rules.`;
 }
 let pricing = false, priceCtl = null;
 async function checkPrices() {
@@ -351,7 +428,7 @@ async function checkPrices() {
 function drawRest() {
   if (!view) return; const q = $('find').value.trim().toLowerCase(), R = S.shelves[view].books.map((b, i) => ({ b, i })).filter(({ b }) => (b.st === '' || b.st === 'skip') && !isPick(b));
   $('restN').textContent = R.length; $('restBox').hidden = !R.length;
-  $('rest').innerHTML = R.filter(({ b }) => !q || (b.t + ' ' + b.a).toLowerCase().includes(q)).map(({ b, i }) => `<li class="two2"><div><b>${esc(b.t)}</b><small>${[b.a, place(b), b.dup ? 'Already on your pull list' : ''].filter(Boolean).map(esc).join('. ')}</small></div><button data-pull="${i}" aria-label="Pull ${esc(b.t)}">Pull</button></li>`).join('') || '<li class="one">No title matches.</li>';
+  $('rest').innerHTML = R.filter(({ b }) => !q || (b.t + ' ' + b.a).toLowerCase().includes(q)).map(({ b, i }) => `<li class="two2"><div><b>${esc(b.t)}</b><small>${[b.a, place(b), b.dup ? 'Already on your pull list' : '', b.o?.g > 0 ? `BooksRun pays ${usd(b.o.g)} at most` : ''].filter(Boolean).map(esc).join('. ')}</small></div><button data-pull="${i}" aria-label="Pull ${esc(b.t)}">Pull</button></li>`).join('') || '<li class="one">No title matches.</li>';
 }
 function drawPull() {
   const P = pulls(), many = new Set(P.map(p => p.id)).size > 1; let last = '';
@@ -408,7 +485,7 @@ function name(t, a) {
 function open(isbn, t, a) {
   const old = isbn && Object.entries(S.cart).find(([, c]) => c.isbn === isbn);
   cur = old ? { ...clone(old[1]), id: old[0] } : { id: uid(), isbn, t: '', a: '', sold: '', offer: '', paid: S.rules.cost, at: Date.now() };
-  drawBook(); if (!old && t) name(t, a); if (old) toast('This ISBN is already in your cart.'); $('bk').scrollIntoView({ block: 'start' });
+  brMsg = ''; drawBook(); if (!old && t) name(t, a); if (old) toast('This ISBN is already in your cart.'); $('bk').scrollIntoView({ block: 'start' }); if (!cur.br) fetchOffer(cur);
 }
 function choose(v) {                     // link the scanned book to a pull-list entry
   const [id, i] = v.split('/'), b = S.shelves[id]?.books[i]; if (!b) { cur.src = ''; return; }
@@ -419,7 +496,7 @@ function touch() { if (cur && S.cart[cur.id]) { put('cart', cur.id, record(cur))
 function drawBook() {
   $('bk').hidden = !cur; if (!cur) return;
   const used = new Set(Object.entries(S.cart).filter(([id]) => id !== cur.id).map(([, c]) => c.src));
-  $('b-isbn').textContent = cur.isbn || 'None';
+  $('b-isbn').textContent = cur.isbn || 'None'; drawBr();
   $('b-pick').innerHTML = '<option value="">Not on my pull list</option>' + picks().filter(p => !used.has(p.id + '/' + p.i)).map(p => `<option value="${esc(p.id)}/${p.i}">${esc(p.b.t)}</option>`).join(''); $('b-pick').value = cur.src || ''; if ($('b-pick').selectedIndex < 0) $('b-pick').value = '';
   for (const k of ['t', 'sold', 'offer', 'paid']) if (document.activeElement !== $('b-' + k)) $('b-' + k).value = cur[k] ?? '';
   $('readCover').hidden = !coverFile; $('copyOne').disabled = !cur.isbn; links();
@@ -468,13 +545,15 @@ document.addEventListener('click', e => {
   if (d.go) $('l-' + d.go)?.scrollIntoView({ block: 'center' });
   else if (d.skip) { const i = +d.skip, was = S.shelves[sid].books[i].st; setBook(sid, i, { st: 'skip' }); draw(); toast('Skipped ' + S.shelves[sid].books[i].t, () => S.shelves[sid] && setBook(sid, i, { st: was })); }
   else if (d.pull) { const i = +d.pull, was = S.shelves[sid].books[i].st; setBook(sid, i, { st: 'pull', hand: 1 }); draw(); toast('Added to your pull list', () => S.shelves[sid] && setBook(sid, i, { st: was, hand: 0 })); }
-  else if (d.ok) { const t = $('fx-' + d.ok).value.trim(); if (t) { setBook(view, +d.ok, { t, u: 0 }); draw(); } }
-  else if (d.edit) { coverRun++; coverFile = null; status('backSt', ''); cur = { ...clone(S.cart[d.edit]), id: d.edit }; drawBook(); location.hash = 'barcode'; }
+  else if (d.ok) { const t = $('fx-' + d.ok).value.trim(); if (t) { const fresh = t !== S.shelves[view].books[+d.ok].t; setBook(view, +d.ok, { t, u: 0, ...(fresh ? { o: undefined, v: undefined } : {}) }); draw(); if (fresh) checkOffers(); } }
+  else if (d.edit) { coverRun++; coverFile = null; status('backSt', ''); brMsg = ''; cur = { ...clone(S.cart[d.edit]), id: d.edit }; drawBook(); location.hash = 'barcode'; }
   else if (d.rm) { const was = S.cart[d.rm]; put('cart', d.rm, null); draw(); toast('Removed ' + (was.t || was.isbn), () => put('cart', d.rm, was)); }
   else if (d.part) { const F = chunk(isbns(), Math.max(1, Math.floor(num(S.rules.batch)) || 300)); save(`isbns-${day()}${F.length > 1 ? '-' + (+d.part + 1) : ''}.csv`, F[d.part].join('\r\n') + '\r\n'); }
   else if (b.id === 'saveAll') save(`book-cart-${day()}.csv`, [['Title', 'Author', 'ISBN', 'Store price', 'eBay sold for', 'Trade-in offer', 'Decision', 'Profit'], ...cartL().map(([, c]) => { const v = judge(c, S.rules); return [c.t, c.a, c.isbn, c.paid, c.sold, c.offer, v.w, v.p === null ? '' : v.p.toFixed(2)]; })].map(r => r.map(cell).join(',')).join('\r\n') + '\r\n');
   else if (b.id === 'copy') copyText(isbns().join('\n'), 'ISBNs copied');
   else if (b.id === 'copyOne') copyText(cur.isbn, 'ISBN copied');
+  else if (b.id === 'offers') checkOffers();
+  else if (b.id === 'brGo') fetchOffer(cur);
   else if (b.id === 'price') checkPrices();
   else if (b.id === 'priceStop') priceCtl?.abort();
   else if (b.id === 'stop') { queue = []; ctl?.abort(); }

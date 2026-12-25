@@ -41,10 +41,20 @@ def isbn13(raw):
     return None
 
 
+# Books about a book, and codes sold with one: their offers say nothing about the book on the shelf.
+NOT_THE_BOOK = set("workbook study guide manual companion summary analysis instructor instructors solutions test bank access card mylab bundle package".split())
+
+
 def same_title(spine, title, subtitle=""):
-    """Every spine word is in the full title, and the main title adds little beyond the spine."""
-    want, main = words(spine), words(title)
-    return bool(want) and set(want) <= set(main + words(subtitle)) and len(main) <= len(want) + 3
+    """Every spine word is in the full title, and the main title is about the spine's words."""
+    main, _, rest = str(title).partition(":")
+    want, main, rest = words(spine), words(main), words(rest) + words(subtitle)
+    if not want or not set(want) <= set(main + rest):
+        return False
+    extra = [w for w in main if w not in want]
+    if NOT_THE_BOOK & set(extra) or len(extra) > (1 if len(want) == 1 else 3):
+        return False
+    return len(main) - len(extra) >= len(extra)     # rejects "The Penguin Gladwell: Outliers, ..." for Outliers
 
 
 class Cache:

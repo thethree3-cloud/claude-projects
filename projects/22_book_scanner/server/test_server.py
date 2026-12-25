@@ -86,6 +86,13 @@ class Lookups(unittest.TestCase):
         self.assertTrue(same_title("Swallows & Martins", "Swallows and Martins", "An identification guide"))
         self.assertFalse(same_title("Zoo", "Zoology"))
         self.assertFalse(same_title("Emergency", "Emergency Care and Transportation of the Sick"))
+        self.assertTrue(same_title("Outliers", "Outliers: The Story of Success"))
+        self.assertTrue(same_title("The Curious Writer", "The Curious Writer, MLA Update"))
+        self.assertTrue(same_title("Super Health: Foods That Heal", "Super Health", "Foods that heal"))
+        self.assertTrue(same_title("Student Study Guide", "Student Study Guide"))
+        for spine, other, sub in (("Outliers", "The Penguin Gladwell", "Outliers, Blink"), ("The Curious Writer", "Study Guide for The Curious Writer", ""),
+                                  ("Curious Writer", "Curious Writer Access Card", "")):
+            self.assertFalse(same_title(spine, other, sub))
 
     def test_best_edition(self):
         f, p = fake_prices()
