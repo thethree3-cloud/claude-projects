@@ -46,7 +46,7 @@ def build(prices, base_url, password, secret, port=8000, callbacks=CALLBACKS):
 
         Returns {"results": [...]} in the same order. Each has a status: ok, no_offer, no_isbn, no_match or error.
         ok adds best (the edition with the highest offer in Good condition: isbn, title, author, year, good),
-        low (the lowest offer among the editions checked), editions, checked, and unsure (the title fits several authors).
+        no_offer adds isbn (the newest edition found). ok also has low (the lowest offer among the editions checked), editions, checked, and unsure (the title fits several authors).
         The spine doesn't show the edition, so best is a possible value; confirm it with value_isbn.
         """
         if not 1 <= len(books) <= MAX_BOOKS:

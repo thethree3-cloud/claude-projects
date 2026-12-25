@@ -181,7 +181,7 @@ class Prices:
         known = sorted((r for r in rows if r["good"] is not None), key=lambda r: r["good"], reverse=True)
         base = {"editions": len(ed["list"]), "checked": len(some), "unsure": not author and ed["authors"] > 1}
         if not known:
-            return {"status": "no_offer", **base}
+            return {"status": "no_offer", **base, "isbn": some[0]["isbn"]}      # the newest edition; others may still buy it
         return {"status": "ok", **base, "best": known[0], "low": known[-1]["good"]}
 
     async def by_isbn(self, raw):
