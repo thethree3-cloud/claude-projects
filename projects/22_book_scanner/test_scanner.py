@@ -516,6 +516,17 @@ def main():
         g.click("[data-stack] >> nth=1")
         check("stack: open one book", g.input_value("#b-t") == "Dull Book" and not g.is_checked("#fast") and g.is_visible("#bk"))
 
+        js("window.__isbn={status:'ok',isbn:'x',title:'A Place Called Gethsemane',author:'Grey',year:'2025',offer:{average:.37,good:.37,new:.37}}")
+        g.fill("#isbnIn", "9781639934027")
+        g.click("#typed button")
+        g.wait_for_function("document.querySelector('#verdict').innerText.includes('NO TRADE-IN')")
+        vt = g.inner_text("#verdict")
+        check("a low offer says no trade-in and what eBay must bring", "$0.37 offer is too low" in vt and "$11.18 or more" in vt and "NOT SURE" not in vt, vt)
+        g.fill("#b-sold", "11.18")
+        check("that eBay price is enough", "BUY" in g.inner_text("#verdict"))
+        g.fill("#b-sold", "11.16")
+        check("a little less is not", "LEAVE" in g.inner_text("#verdict"))
+
         # bought and sold
         tab(g, "cart")
         check("cart has the two good ones", g.locator("#cart li").count() == 2 and "these 2 books" in g.inner_text("#bought"))

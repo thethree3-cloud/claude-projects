@@ -816,8 +816,10 @@ function links() {
 }
 function drawVerdict() {
   const v = judge(cur, S.rules), wait = brMsg.startsWith('Checking'), sure = v.k || v.w === 'Leave it', p = []; if (v.e !== null) p.push(`eBay profit ${usd(v.e)}`); if (v.t !== null) p.push(`trade-in profit ${usd(v.t)}`);
-  const more = sure ? '' : wait ? 'Asking BooksRun.' : cur.sc && !cur.sc.n ? 'No recent eBay sales found. Type a price if you know one.' : `${cur.br ? "BooksRun won't make your profit. " : ''}Check the eBay sold prices to decide.`;
-  $('verdict').className = 'verdict ' + shade(v); $('verdict').innerHTML = `<span class="big">${v.k ? 'BUY' : sure ? 'LEAVE' : wait ? 'CHECKING' : 'NOT SURE YET'}</span>${v.k ? `<strong>${v.w}, makes ${usd(v.p)}</strong>` : ''}${p.length ? p.join(', ') + ' after costs. ' : ''}${more}`;
+  // BooksRun has answered and it isn't enough: say so, and what eBay would have to bring.
+  const known = !sure && !wait && (!!cur.br || v.t !== null), keepPart = 1 - num(S.rules.fee) / 100, needs = keepPart > 0 ? Math.ceil((num(cur.paid) + num(S.rules.min) + num(S.rules.ship)) / keepPart * 100 - 1e-6) / 100 : 0;
+  const more = sure ? '' : wait ? 'Asking BooksRun.' : cur.sc && !cur.sc.n ? 'No recent eBay sales found. Type a price if you know one.' : `${known ? (num(cur.offer) > 0 ? `The ${usd(num(cur.offer))} offer is too low. ` : cur.br?.none ? "BooksRun doesn't list this book. " : "BooksRun isn't buying it right now. ") : ''}${needs > 0 ? `Only worth buying if it sells on eBay for ${usd(needs)} or more. ` : ''}Tap Check eBay sold prices to find out.`;
+  $('verdict').className = 'verdict ' + shade(v); $('verdict').innerHTML = `<span class="big">${v.k ? 'BUY' : sure ? 'LEAVE' : wait ? 'CHECKING' : known && (!cur.br?.none || v.t !== null) ? 'NO TRADE-IN' : 'NOT SURE YET'}</span>${v.k ? `<strong>${v.w}, makes ${usd(v.p)}</strong>` : ''}${p.length ? p.join(', ') + ' after costs. ' : ''}${more}`;
   $('b-math').hidden = v.p === null; $('b-math').lastElementChild.innerHTML = v.p === null ? '' : mathHtml(cur);
 }
 
