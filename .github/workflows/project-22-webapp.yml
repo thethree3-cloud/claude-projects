@@ -32,10 +32,10 @@ jobs:
       - run: docker build -f webapp/Dockerfile -t $IMAGE:latest -t $IMAGE:${{ github.sha }} .
       - name: The image starts and is closed without the password
         run: |
-          docker run -d --name t -p 8000:8000 -e GOOGLE_BOOKS_API_KEY=x -e BOOKSRUN_API_KEY=x -e SCANNER_WEB_PASSWORD=only-for-this-test \
+          docker run -d --name scanner -p 8000:8000 -e GOOGLE_BOOKS_API_KEY=x -e BOOKSRUN_API_KEY=x -e SCANNER_WEB_PASSWORD=only-for-this-test \
             -e SCANNER_WEB_SECRET=0123456789012345678901234567890123456789 -e DATA_DIR=/tmp/data $IMAGE:latest
           for _ in $(seq 20); do curl -fsS localhost:8000/health && break; sleep 1; done
-          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8000/api/data)" = 401 || { docker logs t; exit 1; }
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8000/api/data)" = 401 || { docker logs scanner; exit 1; }
       - run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
           docker push --all-tags $IMAGE
