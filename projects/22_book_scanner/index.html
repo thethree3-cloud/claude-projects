@@ -121,7 +121,7 @@ nav a[aria-current]{color:var(--ink);border-top-color:var(--or)}
   <label for="r-extra">eBay must beat trade-in by, $<input id="r-extra" data-r="extra" type="number" inputmode="decimal" min="0" step="0.01"></label><label for="r-batch">ISBNs per BookScouter file<input id="r-batch" data-r="batch" type="number" inputmode="numeric" min="1" step="1"></label></div>
   <h3>See the math</h3>
   <label for="m-pick">Book<select id="m-pick"></select></label>
-  <div class="two" id="m-own"><label for="m-sold">Sells for on eBay, $<input id="m-sold" type="number" inputmode="decimal" min="0" step="0.01" value="15"></label><label for="m-offer">Trade-in offer, $<input id="m-offer" type="number" inputmode="decimal" min="0" step="0.01"></label></div>
+  <div class="two" id="m-own"><label for="m-sold">Sells for on eBay, $<input id="m-sold" type="number" inputmode="decimal" min="0" step="0.01" value="15"></label><label for="m-offer">Trade-in offer, $<input id="m-offer" type="number" inputmode="decimal" min="0" step="0.01" value="5"></label></div>
   <p class="dim" id="m-note"></p><div id="m-out" role="status"></div>
   <h3>What a book has to bring in</h3><table class="math" id="m-table"></table>
 </section>
@@ -559,15 +559,17 @@ function reason({ v }, r) {
 }
 function mathHtml(d) {
   const m = steps(d, S.rules), T = (cap, rows) => rows ? `<table class="math"><caption>${cap}</caption><tbody>${rows.map(([l, n], i) => `<tr${i === rows.length - 1 ? ' class="sum"' : ''}><td>${esc(l)}</td><td>${usd(Math.abs(n) < .005 ? 0 : n)}</td></tr>`).join('')}</tbody></table>` : '';
-  return T('Sell on eBay', m.e) + T('Trade in', m.t) + `<div class="verdict ${m.v.k}"><strong>${m.v.w}</strong>${esc(reason(m, S.rules))}</div>`;
+  const none = (cap, why, least) => `<table class="math"><caption>${cap}</caption></table><p class="dim">${why}${least === null ? '' : ` It takes at least ${usd(least)} to make your ${usd(num(S.rules.min))} minimum.`}</p>`;
+  const whyT = d.br?.none || d.o?.s ? 'BooksRun has no offer for this book.' : d.br || d.o ? "BooksRun isn't paying for this book right now." : 'No trade-in offer yet. Scan the barcode or type one in.';
+  return (m.e ? T('Sell on eBay', m.e) : none('Sell on eBay', 'No eBay price yet.', needed({ ...S.rules, cost: num(d.paid) }))) + (m.t ? T('Trade in', m.t) : none('Trade in', whyT, num(d.paid) + num(S.rules.min))) + `<div class="verdict ${m.v.k}"><strong>${m.v.w}</strong>${esc(reason(m, S.rules))}</div>`;
 }
 function drawProfit() {
   const was = $('m-pick').value, opt = (v, t) => `<option value="${esc(v)}">${esc(t)}</option>`, C = cartL(), P = picks().filter(({ b }) => b.v > 0 || b.o?.g > 0);
   $('m-pick').innerHTML = opt('', 'Try your own numbers') + (C.length ? `<optgroup label="Cart">${C.map(([id, c]) => opt('cart/' + id, c.t || c.isbn || 'Untitled book')).join('')}</optgroup>` : '') + (P.length ? `<optgroup label="Shelves">${P.map(p => opt(`shelf/${p.id}/${p.i}`, p.b.t)).join('')}</optgroup>` : '');
   $('m-pick').value = was; if ($('m-pick').selectedIndex < 0) $('m-pick').value = '';
   const [kind, id, i] = $('m-pick').value.split('/'), b = kind === 'shelf' && S.shelves[id].books[i];
-  const d = kind === 'cart' ? S.cart[id] : b ? { sold: b.v || '', offer: b.o?.g || '', paid: S.rules.cost } : { sold: $('m-sold').value, offer: $('m-offer').value, paid: S.rules.cost };
-  $('m-own').hidden = !!kind; $('m-note').textContent = kind === 'cart' ? 'Uses the prices saved with this book in your cart, including the store price you paid.' : b ? `${b.v ? `Uses the ${b.sold ? 'sold' : 'asking'} price found on the web` : 'No web price yet'}${b.o?.g > 0 ? `${b.v ? ' and' : '. Uses'} the best BooksRun edition, which may not be yours` : ''}.` : '';
+  const d = kind === 'cart' ? S.cart[id] : b ? { sold: b.v || '', offer: b.o?.g || '', o: b.o, paid: S.rules.cost } : { sold: $('m-sold').value, offer: $('m-offer').value, paid: S.rules.cost };
+  $('m-own').hidden = !!kind; $('m-note').textContent = kind === 'cart' ? 'Uses the prices saved with this book in your cart, including the store price you paid.' : b ? `${b.v ? `Uses the ${b.sold ? 'sold' : 'asking'} price found on the web` : 'No web price yet'}${b.o?.g > 0 ? `${b.v ? ' and' : '. Uses'} the best BooksRun edition, which may not be yours` : ''}.` : 'These are example prices. Type your own.';
   $('m-out').innerHTML = mathHtml(d);
   const costs = [...new Set([1, 2, 3, 5, num(S.rules.cost)])].sort((x, y) => x - y);
   $('m-table').innerHTML = '<thead><tr><th scope="col">Store price</th><th scope="col">eBay sale of</th><th scope="col">Trade-in of</th></tr></thead><tbody>' + costs.map(c => { const n = needed({ ...S.rules, cost: c }); return `<tr${c === num(S.rules.cost) ? ' style="font-weight:700"' : ''}><td>${usd(c)}</td><td>${n === null ? 'None' : usd(n)}</td><td>${usd(c + num(S.rules.min))}</td></tr>`; }).join('') + '</tbody>';
