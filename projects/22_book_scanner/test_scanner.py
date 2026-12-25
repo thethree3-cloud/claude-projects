@@ -278,6 +278,8 @@ def main():
         out = g.inner_text("#m-out")
         check("math, line by line", all(x in out for x in ("$20.00", "-$3.00", "-$5.50", "-$2.00", "$9.50", "$7.00", "$5.00", "List on eBay", "beats trade-in by $4.50")), out)
         g.fill("#m-sold", "16")
+        colors = g.evaluate("()=>['ebay','trade','no'].map(k=>{const e=document.createElement('div');e.className='verdict '+k;document.body.append(e);const c=getComputedStyle(e).backgroundColor;e.remove();return c})")
+        check("both kinds of buy are green, leave is red", colors == ["rgb(30, 113, 69)", "rgb(30, 113, 69)", "rgb(179, 38, 30)"], colors)
         check("close call goes to trade-in", "Trade in" in g.inner_text("#m-out .verdict") and "doesn't beat it by $3.00" in g.inner_text("#m-out"), g.inner_text("#m-out"))
         g.fill("#m-sold", "8")
         g.fill("#m-offer", "")
@@ -367,6 +369,15 @@ def main():
         tab(g, "daily")
         look, pics = g.inner_text("#dayLook"), g.inner_text("#dayPhotos")
         check("daily: second photo carries on at shelf 3", all(f"Side A, shelf {n}, book 1" in look for n in (1, 2, 3, 4)) and "photo" not in look, look)
+        check("daily: Open and Delete fit their buttons", g.evaluate("()=>[...document.querySelectorAll('#dayPhotos button')].every(b=>b.scrollWidth<=b.clientWidth)"))
+        faint = """()=>{const lum=c=>{const v=c.match(/[\\d.]+/g).slice(0,3).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*v[0]+.7152*v[1]+.0722*v[2]};
+          const bg=e=>{for(;e;e=e.parentElement){const c=getComputedStyle(e).backgroundColor;if(!/, 0\\)$/.test(c)&&c!=='transparent')return c}return 'rgb(255,255,255)'};
+          return [...document.querySelectorAll('button,.btn')].filter(e=>!e.disabled&&e.textContent.trim()).filter(e=>{const a=lum(getComputedStyle(e).color),b=lum(bg(e));return (Math.max(a,b)+.05)/(Math.min(a,b)+.05)<4.5}).map(e=>e.textContent.trim().slice(0,30))}"""
+        for scheme in ("light", "dark"):
+            g.emulate_media(color_scheme=scheme)
+            bad = g.evaluate(faint)
+            check(f"every button is readable, {scheme}", bad == [], bad)
+        g.emulate_media(color_scheme="light")
         check("daily: the other side starts at shelf 1", "Side B, shelf 1, book 1" in look and "Side B, shelf 3" not in look, look)
         check("daily: photos say which shelves they show", "Shelves 1 to 2" in pics and "Shelves 3 to 4" in pics, pics)
         g.close()

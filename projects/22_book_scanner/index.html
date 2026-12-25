@@ -1,17 +1,17 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Book scanner</title>
-<meta name="claude:search" content="Phone app for finding used books worth reselling. Photograph a shelf and Claude reads the spines and picks books worth a look, photograph a back cover to get the ISBN, checks used prices on the web, then compares trade-in with eBay profit in a cart and export ISBNs for BookScouter. Orange and white, four tabs. Also called a book flipping or thrift book scouting app.">
+<meta name="claude:search" content="Phone app for finding used books worth reselling. Photograph a shelf and Claude reads the spines and picks books worth a look, photograph a back cover to get the ISBN, checks used prices on the web, then compares trade-in with eBay profit in a cart and export ISBNs for BookScouter. Slate gray and white, six tabs. Also called a book flipping or thrift book scouting app.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=Cabin:wght@400;500;600;700&family=Cabin+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#171412);--ink:light-dark(#1b1613,#f6efe9);--dim:light-dark(#655a52,#b9aca2);--line:light-dark(#e3dbd4,#3a322d);--soft:light-dark(#f6f1ec,#241f1b);--or:#f47a20;--on:#1b1613;--blue:light-dark(#1d4f91,#8fbcf5);--field:light-dark(#fff,#1e1916)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#14171a);--ink:light-dark(#171a1d,#eef1f4);--dim:light-dark(#59626b,#aab3bc);--line:light-dark(#dce0e5,#363c43);--soft:light-dark(#f1f3f5,#21262b);--main:light-dark(#4a5562,#9aa6b3);--on:light-dark(#fff,#14171a);--blue:light-dark(#1d4f91,#8fbcf5);--field:light-dark(#fff,#1b1f23)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Cabin,"Gill Sans",sans-serif;overflow-x:clip}
-header{background:var(--or);color:var(--on);padding:14px 16px 12px}
+header{background:var(--main);color:var(--on);padding:14px 16px 12px}
 .in{max-width:760px;margin:auto}
 h1{font-size:26px;line-height:1.05;margin:0}
 header p{margin:4px 0 0;font-size:14px}
@@ -21,37 +21,38 @@ h3{font-size:17px;margin:24px 0 8px}
 p{margin:0 0 12px}.dim{color:var(--dim);font-size:14px}
 button,.btn{font:600 16px Cabin,sans-serif;min-height:46px;padding:10px 16px;border-radius:6px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center}
 button:disabled{opacity:.45;cursor:default}
-.main{background:var(--or);border-color:var(--or);color:var(--on)}
+.main{background:var(--main);border-color:var(--main);color:var(--on)}
 .wide{width:100%}#add.main{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .pick{position:relative;overflow:hidden}.pick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;padding:0}
 .pick:focus-within,:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 input,select{font:16px Cabin,sans-serif;min-height:46px;width:100%;padding:8px 10px;border:1.5px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink)}
-label{display:block;font-size:14px;color:var(--dim)}label.btn{display:flex;color:var(--on);font-size:16px}label>input,label>select{margin-top:4px;color:var(--ink)}
+label{display:block;font-size:14px;color:var(--dim)}label.btn{display:flex;color:var(--ink);font-size:16px}label.btn.main{color:var(--on)}label>input,label>select{margin-top:4px;color:var(--ink)}
 .status{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--soft);border-radius:8px;padding:10px 14px;margin:12px 0}
 .status.err{border:1.5px solid #c8321e}
 .photo{position:relative;margin:14px -16px 0;overflow:auto;max-height:62vh}
 .photo div{position:relative;min-width:560px}
 .photo img{display:block;width:100%}
-.pin{position:absolute;transform:translate(-50%,-50%);min-height:32px;width:32px;height:32px;padding:0;border-radius:50%;background:var(--or);color:var(--on);border:2px solid #fff;font-size:15px}
+.pin{position:absolute;transform:translate(-50%,-50%);min-height:32px;width:32px;height:32px;padding:0;border-radius:50%;background:var(--main);color:var(--on);border:2px solid #fff;font-size:15px}
 .count{display:flex;flex-wrap:wrap;gap:12px 26px;margin:14px 0}.count b{display:block;font:700 32px/1 "Cabin Condensed",sans-serif}.count span{font-size:14px;color:var(--dim)}
 ul{list-style:none;margin:0;padding:0}
 li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
-li.two2{grid-template-columns:minmax(0,1fr) auto}li.one{display:block}
+#dayPhotos li{grid-template-columns:minmax(0,1fr) auto auto}#dayPhotos button{padding:10px 12px}li.two2{grid-template-columns:minmax(0,1fr) auto}li.one{display:block}
 li b{display:block;font-weight:600;line-height:1.25;overflow-wrap:anywhere}li small{font-size:14px;color:var(--dim);display:block}
-.n{min-width:32px;height:32px;border-radius:50%;background:var(--or);color:var(--on);display:grid;place-items:center;font-weight:700}
+.n{min-width:32px;height:32px;border-radius:50%;background:var(--main);color:var(--on);display:grid;place-items:center;font-weight:700}
 .val{text-align:right;font:700 20px/1.1 "Cabin Condensed",sans-serif;white-space:nowrap}
 .row{display:flex;gap:10px;align-items:end}.row>label{flex:1}
-input[type=checkbox]{width:26px;height:26px;min-height:0;margin:0;accent-color:var(--or)}
+input[type=checkbox]{width:26px;height:26px;min-height:0;margin:0;accent-color:var(--main)}
 li.done b{text-decoration:line-through;color:var(--dim)}
 .book{background:var(--soft);border-radius:8px;padding:14px;margin:14px 0;display:grid;gap:12px}
 .isbn{font:700 26px/1.1 "Cabin Condensed",sans-serif;overflow-wrap:anywhere}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end;margin:12px 0}
 .verdict{margin:18px 0 12px;padding:14px;border-radius:8px;background:var(--soft)}
 .verdict strong{display:block;font-size:24px;line-height:1.1;margin-bottom:4px}
-.ebay{background:var(--or);color:var(--on)}.trade{background:#1d4f91;color:#fff}
-.big{display:block;font:700 46px/1 "Cabin Condensed",sans-serif;letter-spacing:.01em}.verdict.no{background:light-dark(#f3dcd6,#4a231b)}
-#cam{position:relative;margin:12px 0;border-radius:8px;overflow:hidden;background:#000}#cam video{display:block;width:100%;max-height:52vh;object-fit:cover}#cam i{position:absolute;inset:32% 10%;border:3px solid var(--or);border-radius:8px}#cam button{position:absolute;right:10px;bottom:10px;background:var(--bg)}
-.tag{display:inline-block;border-radius:4px;padding:1px 8px;font-weight:600;font-size:14px;background:var(--soft)}.tag.ebay{background:var(--or)}.tag.trade{background:#1d4f91}
+/* green: get it; green outline: maybe, scan it first; red: leave it */
+.ebay,.trade{background:#1e7145;color:#fff}.no{background:#b3261e;color:#fff}
+.big{display:block;font:700 46px/1 "Cabin Condensed",sans-serif;letter-spacing:.01em}
+#cam{position:relative;margin:12px 0;border-radius:8px;overflow:hidden;background:#000}#cam video{display:block;width:100%;max-height:52vh;object-fit:cover}#cam i{position:absolute;inset:32% 10%;border:3px solid #fff;border-radius:8px}#cam button{position:absolute;right:10px;bottom:10px;background:var(--bg)}
+.tag{display:inline-block;border-radius:4px;padding:1px 8px;font-weight:600;font-size:14px;background:var(--soft)}.tag.ebay,.tag.trade{background:#1e7145}.tag.no{background:#b3261e}.tag.maybe{background:transparent;color:light-dark(#1e7145,#7fd0a3);box-shadow:inset 0 0 0 1.5px}
 .math{width:100%;border-collapse:collapse;margin:10px 0;font-variant-numeric:tabular-nums}.math caption{text-align:left;font-weight:600;padding:4px 0}
 .math td,.math th{padding:7px 0;border-top:1px solid var(--line);text-align:right;font-weight:400}.math td:first-child,.math th:first-child{text-align:left;padding-right:12px}.math thead th{font-size:14px;color:var(--dim);vertical-align:bottom}.math .sum>*{font-weight:700;border-top:2px solid var(--ink)}
 li details{grid-column:1/-1;margin:0;border:0}
@@ -59,7 +60,7 @@ li details{grid-column:1/-1;margin:0;border:0}
 details{border-top:1px solid var(--line);margin-top:20px}summary{padding:14px 0;font-weight:600;cursor:pointer;min-height:46px}
 nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:center;z-index:2;padding-bottom:env(safe-area-inset-bottom,0px)}
 nav a{flex:1;max-width:180px;min-height:60px;display:grid;place-content:center;justify-items:center;color:var(--dim);text-decoration:none;font-weight:600;font-size:14px;border-top:4px solid transparent}
-nav a[aria-current]{color:var(--ink);border-top-color:var(--or)}
+nav a[aria-current]{color:var(--ink);border-top-color:var(--main)}
 #toast{position:fixed;z-index:3;left:16px;right:16px;bottom:76px;max-width:460px;margin:auto;background:var(--ink);color:var(--bg);border-radius:8px;padding:8px 8px 8px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px}
 #toast button{border:0;color:inherit;text-decoration:underline}
 </style></head><body>
@@ -223,6 +224,7 @@ function judge(d, r) {
   if (e === null && !given(d.sold)) return { k: '', w: 'Check prices', p: null, e, t };
   return { k: '', w: 'Leave it', p: e === null && t === null ? null : Math.max(e ?? -1e9, t ?? -1e9), e, t };
 }
+const shade = v => v.k || (v.w === 'Leave it' ? 'no' : '');      // the color of an answer
 // Profit at the web price after fees, shipping and the store price; null without a price.
 const gain = (b, r) => b.v > 0 ? b.v * (1 - num(r.fee) / 100) - num(r.ship) - num(r.cost) : null;
 // BooksRun: b.o is {g, lo, y, i, n} for the best edition found, or {s: why there is none}.
@@ -485,13 +487,13 @@ function tradeTag(b) {
   const o = b.o; if (!o) return ''; if (!(o.g > 0)) return `<small>${o.s === 'no_isbn' ? 'No ISBN found, so no BooksRun offer' : o.s === 'no_match' ? 'BooksRun: title not matched' : 'No BooksRun offer'}</small>`;
   if (!tradeOk(b, S.rules)) return `<small>BooksRun pays ${usd(o.g)} at most</small>`;
   if (tradeSure(b, S.rules)) return `<span class="tag trade">Trade in, makes ${usd(o.lo - num(S.rules.cost))} or more</span>`;
-  return `<span class="tag trade">Trade in, up to ${usd(o.g)}</span> <small>${o.y ? `That is the ${esc(o.y)} edition. ` : ''}Another can be as low as ${usd(o.lo)}.${b.u ? ' Title unsure, so check the spine first.' : ''}${o.un ? ' Several books share this title.' : ''} Scan the barcode.</small>`;
+  return `<span class="tag trade maybe">Trade in, up to ${usd(o.g)}</span> <small>${o.y ? `That is the ${esc(o.y)} edition. ` : ''}Another can be as low as ${usd(o.lo)}.${b.u ? ' Title unsure, so check the spine first.' : ''}${o.un ? ' Several books share this title.' : ''} Scan the barcode.</small>`;
 }
 function worth(b) {
   if (b.v === undefined) return '';
   if (!b.v) return '<span class="tag">No price found</span>';
   const g = gain(b, S.rules), ok = buy(b), w = `${b.sold ? 'sold' : 'asking'} about ${usd(b.v)}`;
-  return `<span class="tag ${ok ? 'ebay' : ''}">${ok ? 'Buy' : 'Leave'}, ${g < 0 ? 'loses ' + usd(-g) : 'makes ' + usd(g)}</span> <small style="display:inline">${b.url ? `<a href="${esc(b.url)}" target="_blank" rel="noopener" style="color:inherit">${w}</a>` : w}</small>`;
+  return `<span class="tag ${ok ? 'ebay' : 'no'}">${ok ? 'Buy' : 'Leave'}, ${g < 0 ? 'loses ' + usd(-g) : 'makes ' + usd(g)}</span> <small style="display:inline">${b.url ? `<a href="${esc(b.url)}" target="_blank" rel="noopener" style="color:inherit">${w}</a>` : w}</small>`;
 }
 const unpriced = () => WEB ? [] : picks().filter(({ b }) => b.v === undefined && (b.why !== undefined || b.hand));
 function drawPrice() {
@@ -653,7 +655,7 @@ function links() {
 function drawVerdict() {
   const v = judge(cur, S.rules), wait = brMsg.startsWith('Checking'), sure = v.k || v.w === 'Leave it', p = []; if (v.e !== null) p.push(`eBay profit ${usd(v.e)}`); if (v.t !== null) p.push(`trade-in profit ${usd(v.t)}`);
   const more = sure ? '' : wait ? 'Asking BooksRun.' : cur.sc && !cur.sc.n ? 'No recent eBay sales found. Type a price if you know one.' : `${cur.br ? "BooksRun won't make your profit. " : ''}Check the eBay sold prices to decide.`;
-  $('verdict').className = 'verdict ' + (v.k || (sure ? 'no' : '')); $('verdict').innerHTML = `<span class="big">${v.k ? 'BUY' : sure ? 'LEAVE' : wait ? 'CHECKING' : 'NOT SURE YET'}</span>${v.k ? `<strong>${v.w}, makes ${usd(v.p)}</strong>` : ''}${p.length ? p.join(', ') + ' after costs. ' : ''}${more}`;
+  $('verdict').className = 'verdict ' + shade(v); $('verdict').innerHTML = `<span class="big">${v.k ? 'BUY' : sure ? 'LEAVE' : wait ? 'CHECKING' : 'NOT SURE YET'}</span>${v.k ? `<strong>${v.w}, makes ${usd(v.p)}</strong>` : ''}${p.length ? p.join(', ') + ' after costs. ' : ''}${more}`;
   $('b-math').hidden = v.p === null; $('b-math').lastElementChild.innerHTML = v.p === null ? '' : mathHtml(cur);
 }
 
@@ -668,7 +670,7 @@ function mathHtml(d) {
   const m = steps(d, S.rules), T = (cap, rows) => rows ? `<table class="math"><caption>${cap}</caption><tbody>${rows.map(([l, n], i) => `<tr${i === rows.length - 1 ? ' class="sum"' : ''}><td>${esc(l)}</td><td>${usd(Math.abs(n) < .005 ? 0 : n)}</td></tr>`).join('')}</tbody></table>` : '';
   const none = (cap, why, least) => `<table class="math"><caption>${cap}</caption></table><p class="dim">${why}${least === null ? '' : ` It takes at least ${usd(least)} to make your ${usd(num(S.rules.min))} minimum.`}</p>`;
   const whyT = d.br?.none || d.o?.s ? 'BooksRun has no offer for this book.' : d.br || d.o ? "BooksRun isn't paying for this book right now." : 'No trade-in offer yet. Scan the barcode or type one in.';
-  return (m.e ? T('Sell on eBay', m.e) : none('Sell on eBay', 'No eBay price yet.', needed({ ...S.rules, cost: num(d.paid) }))) + (m.t ? T('Trade in', m.t) : none('Trade in', whyT, num(d.paid) + num(S.rules.min))) + `<div class="verdict ${m.v.k}"><strong>${m.v.w}</strong>${esc(reason(m, S.rules))}</div>`;
+  return (m.e ? T('Sell on eBay', m.e) : none('Sell on eBay', 'No eBay price yet.', needed({ ...S.rules, cost: num(d.paid) }))) + (m.t ? T('Trade in', m.t) : none('Trade in', whyT, num(d.paid) + num(S.rules.min))) + `<div class="verdict ${shade(m.v)}"><strong>${m.v.w}</strong>${esc(reason(m, S.rules))}</div>`;
 }
 function drawProfit() {
   const was = $('m-pick').value, opt = (v, t) => `<option value="${esc(v)}">${esc(t)}</option>`, C = cartL(), P = picks().filter(({ b }) => b.v > 0 || b.o?.g > 0);
@@ -688,7 +690,7 @@ const isbns = () => [...new Set(cartL().map(([, c]) => c.isbn).filter(Boolean))]
 function drawCart() {
   const C = cartL().map(([id, d]) => ({ id, d, v: judge(d, S.rules) })), I = isbns(), miss = C.filter(c => !c.d.isbn).length, per = Math.max(1, Math.floor(num(S.rules.batch)) || 300);
   $('tot').innerHTML = [[C.length, C.length === 1 ? 'book' : 'books'], [usd(C.reduce((s, c) => s + num(c.d.paid), 0)), 'to spend'], [usd(C.reduce((s, c) => s + (c.v.k ? c.v.p : 0), 0)), 'expected profit']].map(x => `<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
-  $('cart').innerHTML = C.map(({ id, d, v }) => `<li class="two2"><div><b>${esc(d.t || 'Untitled book')}</b><small>${esc(d.isbn || 'No ISBN')}</small><span class="tag ${v.k}">${v.w}</span></div><div class="val">${v.p === null ? '' : usd(v.p)}</div><button data-edit="${esc(id)}" aria-label="Edit ${esc(d.t)}">Edit</button><button data-rm="${esc(id)}" aria-label="Remove ${esc(d.t)}">Remove</button>${v.p === null ? '' : `<details><summary>Show the math</summary>${mathHtml(d)}</details>`}</li>`).join('') || '<li class="one">Your cart is empty. Scan a back cover to add a book.</li>';
+  $('cart').innerHTML = C.map(({ id, d, v }) => `<li class="two2"><div><b>${esc(d.t || 'Untitled book')}</b><small>${esc(d.isbn || 'No ISBN')}</small><span class="tag ${shade(v)}">${v.w}</span></div><div class="val">${v.p === null ? '' : usd(v.p)}</div><button data-edit="${esc(id)}" aria-label="Edit ${esc(d.t)}">Edit</button><button data-rm="${esc(id)}" aria-label="Remove ${esc(d.t)}">Remove</button>${v.p === null ? '' : `<details><summary>Show the math</summary>${mathHtml(d)}</details>`}</li>`).join('') || '<li class="one">Your cart is empty. Scan a back cover to add a book.</li>';
   $('exp').hidden = !C.length; $('copy').disabled = !I.length; const F = chunk(I, per);
   $('expNote').textContent = `${plural(I.length, 'ISBN')} ready${F.length > 1 ? `, split into ${F.length} files of up to ${per}` : ''}.${miss ? ` ${miss} without an ISBN left out.` : ''} Upload the file on BookScouter yourself.`;
   $('parts').innerHTML = F.map((f, n) => `<button class="main" data-part="${n}">Save ${F.length > 1 ? `file ${n + 1}` : 'ISBN file'}</button>`).join('');

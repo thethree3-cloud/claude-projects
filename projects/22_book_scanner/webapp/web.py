@@ -216,7 +216,7 @@ def build(prices, claude, folder, password, secret, limit=10.0, https=True, page
     def sign_in(message="", status=200):
         note = f"<p role=alert><b>{message}</b></p>" if message else ""
         return HTMLResponse(f"""<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Book scanner</title>
-<style>:root{{color-scheme:light dark}}body{{font:18px/1.5 system-ui;max-width:24rem;margin:10vh auto;padding:0 1rem}}input,button{{font:inherit;width:100%;padding:.8rem;margin:.4rem 0 1rem;box-sizing:border-box}}button{{background:#f47a20;color:#1b1613;border:0;border-radius:6px;font-weight:600}}</style>
+<style>:root{{color-scheme:light dark}}body{{font:18px/1.5 system-ui;max-width:24rem;margin:10vh auto;padding:0 1rem}}input,button{{font:inherit;width:100%;padding:.8rem;margin:.4rem 0 1rem;box-sizing:border-box}}button{{background:#4a5562;color:#fff;border:0;border-radius:6px;font-weight:600}}</style>
 <h1>Book scanner</h1>{note}<form method=post action="/login"><label>Password<input type=password name=password autocomplete=current-password autocapitalize=none required autofocus></label><button>Open the scanner</button></form></html>""",
                             status, headers={**SAFE, "Cache-Control": "no-store"})
 

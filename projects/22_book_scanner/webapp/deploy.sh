@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"; umask 077
 AZ="${AZ:-az}" APP=book-scanner RG="${RG:-ai-pilot-scorecard-rg}" ENV_NAME="${ENV_NAME:-ai-pilot-env}" SHARE=scanner-list
-export IMAGE="ghcr.io/thethree3-cloud/book-scanner-web:${TAG:?Set TAG to the commit to release}" PHOTO_LIMIT="${PHOTO_LIMIT:-10}" SHARE
+export IMAGE="ghcr.io/thethree3-cloud/book-scanner-web:${TAG:?Set TAG to the commit to release}" PHOTO_LIMIT="${PHOTO_LIMIT:-20}" SHARE
 ENV_FILE="$(git rev-parse --show-toplevel)/.env"; export ENV_FILE
 q() { "$AZ" "$@" --only-show-errors -o tsv | tr -d '\r'; }
 
