@@ -50,6 +50,9 @@ li.done b{text-decoration:line-through;color:var(--dim)}
 .verdict strong{display:block;font-size:24px;line-height:1.1;margin-bottom:4px}
 .ebay{background:var(--or);color:var(--on)}.trade{background:#1d4f91;color:#fff}
 .tag{display:inline-block;border-radius:4px;padding:1px 8px;font-weight:600;font-size:14px;background:var(--soft)}.tag.ebay{background:var(--or)}.tag.trade{background:#1d4f91}
+.math{width:100%;border-collapse:collapse;margin:10px 0;font-variant-numeric:tabular-nums}.math caption{text-align:left;font-weight:600;padding:4px 0}
+.math td,.math th{padding:7px 0;border-top:1px solid var(--line);text-align:right;font-weight:400}.math td:first-child,.math th:first-child{text-align:left;padding-right:12px}.math thead th{font-size:14px;color:var(--dim);vertical-align:bottom}.math .sum>*{font-weight:700;border-top:2px solid var(--ink)}
+li details{grid-column:1/-1;margin:0;border:0}
 .empty{background:var(--soft);border-radius:8px;padding:18px 16px;margin:16px 0}
 details{border-top:1px solid var(--line);margin-top:20px}summary{padding:14px 0;font-weight:600;cursor:pointer;min-height:46px}
 nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:center;z-index:2;padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -102,23 +105,29 @@ nav a[aria-current]{color:var(--ink);border-top-color:var(--or)}
       <a class="btn" target="_blank" rel="noopener" href="https://bookscouter.com/">BookScouter</a><button id="copyOne">Copy ISBN</button></div>
     <div class="two"><label for="b-sold">Sold for on eBay, $<input id="b-sold" data-b="sold" type="number" inputmode="decimal" min="0" step="0.01"></label><label for="b-offer">Best trade-in offer, $<input id="b-offer" data-b="offer" type="number" inputmode="decimal" min="0" step="0.01"></label><label for="b-paid">Store price, $<input id="b-paid" data-b="paid" type="number" inputmode="decimal" min="0" step="0.01"></label></div>
     <button class="wide" id="soldGo"></button><p id="sales" role="status" style="margin:12px 0 0"></p><ul id="saleL"></ul>
-    <p class="dim" id="web"></p><div id="verdict" role="status"></div><button class="wide main" id="add">Add to cart</button>
+    <p class="dim" id="web"></p><div id="verdict" role="status"></div><details id="b-math"><summary>Show the math</summary><div></div></details><button class="wide main" id="add">Add to cart</button>
   </div>
 </section>
 <section id="v-cart" hidden>
   <h2>Cart</h2><div class="count" id="tot"></div><ul id="cart"></ul>
   <div id="exp"><h3>Compare on BookScouter</h3><p class="dim" id="expNote"></p>
   <div class="two" id="parts"></div><div class="two"><button id="copy">Copy ISBNs</button><button id="saveAll">Save full cart</button></div></div>
-  <details id="rules"><summary>Profit rules</summary><div class="two">
-  <label for="r-fee">eBay fees, %<input id="r-fee" data-r="fee" type="number" inputmode="decimal" min="0" max="100"></label>
-  <label for="r-ship">Shipping and mailer, $<input id="r-ship" data-r="ship" type="number" inputmode="decimal" min="0"></label>
-  <label for="r-extra">eBay must beat trade-in by, $<input id="r-extra" data-r="extra" type="number" inputmode="decimal" min="0"></label>
-  <label for="r-batch">ISBNs per BookScouter file<input id="r-batch" data-r="batch" type="number" inputmode="numeric" min="1"></label></div>
-  <p class="dim">The starting numbers are placeholders. Set them to your real costs.</p></details>
+  <a class="btn wide" href="#profit" style="margin-top:20px">Change costs and profit</a>
+</section>
+<section id="v-profit" hidden>
+  <h2>Costs and profit</h2><p class="dim">Every buy or leave answer uses these numbers. The fees and shipping are starting guesses, so set them to what you really pay.</p>
+  <div class="two"><label for="p-cost">Store price per book, $<input id="p-cost" data-r="cost" type="number" inputmode="decimal" min="0" step="0.01"></label><label for="p-min">Smallest profit worth it, $<input id="p-min" data-r="min" type="number" inputmode="decimal" min="0" step="0.01"></label>
+  <label for="r-fee">eBay fees, %<input id="r-fee" data-r="fee" type="number" inputmode="decimal" min="0" step="0.01"></label><label for="r-ship">Shipping and mailer, $<input id="r-ship" data-r="ship" type="number" inputmode="decimal" min="0" step="0.01"></label>
+  <label for="r-extra">eBay must beat trade-in by, $<input id="r-extra" data-r="extra" type="number" inputmode="decimal" min="0" step="0.01"></label><label for="r-batch">ISBNs per BookScouter file<input id="r-batch" data-r="batch" type="number" inputmode="numeric" min="1" step="1"></label></div>
+  <h3>See the math</h3>
+  <label for="m-pick">Book<select id="m-pick"></select></label>
+  <div class="two" id="m-own"><label for="m-sold">Sells for on eBay, $<input id="m-sold" type="number" inputmode="decimal" min="0" step="0.01" value="15"></label><label for="m-offer">Trade-in offer, $<input id="m-offer" type="number" inputmode="decimal" min="0" step="0.01"></label></div>
+  <p class="dim" id="m-note"></p><div id="m-out" role="status"></div>
+  <h3>What a book has to bring in</h3><table class="math" id="m-table"></table>
 </section>
 </main>
 <div id="toast" role="status" hidden><span></span><button>Undo</button></div>
-<nav aria-label="Steps"><a href="#shelf">Shelf</a><a href="#pull">Pull list</a><a href="#barcode">Barcode</a><a href="#cart">Cart</a></nav>
+<nav aria-label="Steps"><a href="#shelf">Shelf</a><a href="#pull">Pull list</a><a href="#barcode">Barcode</a><a href="#cart">Cart</a><a href="#profit">Profit</a></nav>
 <script src="https://cdn.jsdelivr.net/npm/zxing-wasm@2.2.4/dist/iife/reader/index.js"></script>
 <script>
 // ---------- pure logic (also run by test_scanner.py) ----------
@@ -206,6 +215,12 @@ function offerOf(t, x) {                  // one value_titles result, checked an
   const main = new Set(words(String(x.best.title).split(':')[0])), g = num(x.best.good);
   if (!words(t).some(w => main.has(w))) return { s: 'no_match' };
   return { g, lo: Math.min(g, num(x.low)), y: String(x.best.year || '').replace(/\D/g, '').slice(0, 4), i: isbn13(x.best.isbn || '') || '', n: num(x.editions), c: num(x.checked), ...(x.unsure ? { un: 1 } : {}) };
+}
+// The sums behind judge(), as rows of [label, dollars]; the last row is the profit.
+function steps(d, r) {
+  const paid = num(d.paid), v = judge(d, r), sold = num(d.sold), fee = sold * num(r.fee) / 100;
+  return { v, e: v.e === null ? null : [['Sells for on eBay', sold], [`eBay fees, ${num(r.fee)}%`, -fee], ['Shipping and mailer', -num(r.ship)], ['Store price', -paid], ['eBay profit', v.e]],
+    t: v.t === null ? null : [['Trade-in offer', num(d.offer)], ['Store price', -paid], ['Trade-in profit', v.t]] };
 }
 const needed = r => { const k = 1 - num(r.fee) / 100; return k > 0 ? (num(r.min) + num(r.ship) + num(r.cost)) / k : null; };
 const cell = v => { let s = String(v ?? ''); if (/^[=+\-@\t]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
@@ -424,7 +439,7 @@ function worth(b) {
 const unpriced = () => picks().filter(({ b }) => b.v === undefined && (b.why !== undefined || b.hand));
 function drawPrice() {
   const n = unpriced().length, x = needed(S.rules); $('price').hidden = !n || pricing; $('price').textContent = `Check ${plural(n, 'price')}`;
-  $('need').textContent = x === null ? 'Fees are 100% or more, so nothing can make a profit.' : `At these numbers a book has to sell for about ${usd(x)} on eBay after fees and shipping, or trade in for ${usd(num(S.rules.min) + num(S.rules.cost))}. Change those under Cart, Profit rules.`;
+  $('need').textContent = x === null ? 'Fees are 100% or more, so nothing can make a profit.' : `At these numbers a book has to sell for about ${usd(x)} on eBay after fees and shipping, or trade in for ${usd(num(S.rules.min) + num(S.rules.cost))}. The Profit tab shows the math.`;
 }
 let pricing = false, priceCtl = null;
 async function checkPrices() {
@@ -532,6 +547,30 @@ function links() {
 function drawVerdict() {
   const v = judge(cur, S.rules), p = []; if (v.e !== null) p.push(`eBay profit ${usd(v.e)}`); if (v.t !== null) p.push(`trade-in profit ${usd(v.t)}`);
   $('verdict').className = 'verdict ' + v.k; $('verdict').innerHTML = `<strong>${v.w}</strong>${p.length ? p.join(', ') + ' after costs.' : 'Check the eBay sold prices to decide.'}`;
+  $('b-math').hidden = v.p === null; $('b-math').lastElementChild.innerHTML = v.p === null ? '' : mathHtml(cur);
+}
+
+// ---------- the math ----------
+function reason({ v }, r) {
+  const min = num(r.min), M = usd(min), x = num(r.extra);
+  if (v.k === 'ebay') return `eBay makes at least your ${M} minimum${v.t !== null && v.t >= min ? ` and beats trade-in by ${usd(v.e - v.t)}` : ''}.`;
+  if (v.k === 'trade') return `Trade-in makes at least your ${M} minimum${v.e !== null && v.e >= min ? `, and eBay doesn't beat it by ${usd(x)} or more` : ''}.`;
+  return v.p === null ? 'There is no price to work with yet.' : `The best profit here is ${usd(v.p)}, below your ${M} minimum.${v.e === null ? ' There is no eBay price yet.' : ''}`;
+}
+function mathHtml(d) {
+  const m = steps(d, S.rules), T = (cap, rows) => rows ? `<table class="math"><caption>${cap}</caption><tbody>${rows.map(([l, n], i) => `<tr${i === rows.length - 1 ? ' class="sum"' : ''}><td>${esc(l)}</td><td>${usd(Math.abs(n) < .005 ? 0 : n)}</td></tr>`).join('')}</tbody></table>` : '';
+  return T('Sell on eBay', m.e) + T('Trade in', m.t) + `<div class="verdict ${m.v.k}"><strong>${m.v.w}</strong>${esc(reason(m, S.rules))}</div>`;
+}
+function drawProfit() {
+  const was = $('m-pick').value, opt = (v, t) => `<option value="${esc(v)}">${esc(t)}</option>`, C = cartL(), P = picks().filter(({ b }) => b.v > 0 || b.o?.g > 0);
+  $('m-pick').innerHTML = opt('', 'Try your own numbers') + (C.length ? `<optgroup label="Cart">${C.map(([id, c]) => opt('cart/' + id, c.t || c.isbn || 'Untitled book')).join('')}</optgroup>` : '') + (P.length ? `<optgroup label="Shelves">${P.map(p => opt(`shelf/${p.id}/${p.i}`, p.b.t)).join('')}</optgroup>` : '');
+  $('m-pick').value = was; if ($('m-pick').selectedIndex < 0) $('m-pick').value = '';
+  const [kind, id, i] = $('m-pick').value.split('/'), b = kind === 'shelf' && S.shelves[id].books[i];
+  const d = kind === 'cart' ? S.cart[id] : b ? { sold: b.v || '', offer: b.o?.g || '', paid: S.rules.cost } : { sold: $('m-sold').value, offer: $('m-offer').value, paid: S.rules.cost };
+  $('m-own').hidden = !!kind; $('m-note').textContent = kind === 'cart' ? 'Uses the prices saved with this book in your cart, including the store price you paid.' : b ? `${b.v ? `Uses the ${b.sold ? 'sold' : 'asking'} price found on the web` : 'No web price yet'}${b.o?.g > 0 ? `${b.v ? ' and' : '. Uses'} the best BooksRun edition, which may not be yours` : ''}.` : '';
+  $('m-out').innerHTML = mathHtml(d);
+  const costs = [...new Set([1, 2, 3, 5, num(S.rules.cost)])].sort((x, y) => x - y);
+  $('m-table').innerHTML = '<thead><tr><th scope="col">Store price</th><th scope="col">eBay sale of</th><th scope="col">Trade-in of</th></tr></thead><tbody>' + costs.map(c => { const n = needed({ ...S.rules, cost: c }); return `<tr${c === num(S.rules.cost) ? ' style="font-weight:700"' : ''}><td>${usd(c)}</td><td>${n === null ? 'None' : usd(n)}</td><td>${usd(c + num(S.rules.min))}</td></tr>`; }).join('') + '</tbody>';
 }
 
 // ---------- cart ----------
@@ -540,7 +579,7 @@ const isbns = () => [...new Set(cartL().map(([, c]) => c.isbn).filter(Boolean))]
 function drawCart() {
   const C = cartL().map(([id, d]) => ({ id, d, v: judge(d, S.rules) })), I = isbns(), miss = C.filter(c => !c.d.isbn).length, per = Math.max(1, Math.floor(num(S.rules.batch)) || 300);
   $('tot').innerHTML = [[C.length, C.length === 1 ? 'book' : 'books'], [usd(C.reduce((s, c) => s + num(c.d.paid), 0)), 'to spend'], [usd(C.reduce((s, c) => s + (c.v.k ? c.v.p : 0), 0)), 'expected profit']].map(x => `<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
-  $('cart').innerHTML = C.map(({ id, d, v }) => `<li class="two2"><div><b>${esc(d.t || 'Untitled book')}</b><small>${esc(d.isbn || 'No ISBN')}</small><span class="tag ${v.k}">${v.w}</span></div><div class="val">${v.p === null ? '' : usd(v.p)}</div><button data-edit="${esc(id)}" aria-label="Edit ${esc(d.t)}">Edit</button><button data-rm="${esc(id)}" aria-label="Remove ${esc(d.t)}">Remove</button></li>`).join('') || '<li class="one">Your cart is empty. Scan a back cover to add a book.</li>';
+  $('cart').innerHTML = C.map(({ id, d, v }) => `<li class="two2"><div><b>${esc(d.t || 'Untitled book')}</b><small>${esc(d.isbn || 'No ISBN')}</small><span class="tag ${v.k}">${v.w}</span></div><div class="val">${v.p === null ? '' : usd(v.p)}</div><button data-edit="${esc(id)}" aria-label="Edit ${esc(d.t)}">Edit</button><button data-rm="${esc(id)}" aria-label="Remove ${esc(d.t)}">Remove</button>${v.p === null ? '' : `<details><summary>Show the math</summary>${mathHtml(d)}</details>`}</li>`).join('') || '<li class="one">Your cart is empty. Scan a back cover to add a book.</li>';
   $('exp').hidden = !C.length; $('copy').disabled = !I.length; const F = chunk(I, per);
   $('expNote').textContent = `${plural(I.length, 'ISBN')} ready${F.length > 1 ? `, split into ${F.length} files of up to ${per}` : ''}.${miss ? ` ${miss} without an ISBN left out.` : ''} Upload the file on BookScouter yourself.`;
   $('parts').innerHTML = F.map((f, n) => `<button class="main" data-part="${n}">Save ${F.length > 1 ? `file ${n + 1}` : 'ISBN file'}</button>`).join('');
@@ -552,12 +591,12 @@ async function save(filename, data) {
 }
 const day = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-'); };
 const copyText = (t, m) => navigator.clipboard.writeText(t).then(() => toast(m), () => toast('Copying was blocked in this view.'));
-const fillRules = () => { for (const k in RULES) if (document.activeElement !== $('r-' + k)) $('r-' + k).value = S.rules[k]; };
+const fillRules = () => { for (const i of document.querySelectorAll('[data-r]')) if (document.activeElement !== i) i.value = S.rules[i.dataset.r]; };
 
 // ---------- wiring ----------
-function draw() { drawShelf(); drawPull(); drawCart(); if (cur) drawBook(); }
+function draw() { drawShelf(); drawPull(); drawCart(); drawProfit(); if (cur) drawBook(); }
 function route() {
-  const h = location.hash.slice(1), v = ['shelf', 'pull', 'barcode', 'cart'].includes(h) ? h : 'shelf';
+  const h = location.hash.slice(1), v = ['shelf', 'pull', 'barcode', 'cart', 'profit'].includes(h) ? h : 'shelf'; if (v === 'profit') drawProfit();
   for (const s of document.querySelectorAll('main>section')) s.hidden = s.id !== 'v-' + v;
   for (const a of document.querySelectorAll('nav a')) a.hash === '#' + v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); scrollTo(0, 0);
 }
@@ -590,13 +629,15 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => {
   const t = e.target, d = t.dataset;
   if (d.b && cur) { cur[d.b] = t.value; if (d.b === 't') { links(); drawSold(); } drawVerdict(); touch(); }
-  else if (d.r) { put('rules', 'main', { ...S.rules, [d.r]: t.value }); drawCart(); drawShelf(); drawPull(); drawPrice(); if (cur) drawVerdict(); }
+  else if (d.r) { put('rules', 'main', { ...S.rules, [d.r]: t.value }); fillRules(); drawProfit(); drawCart(); drawShelf(); drawPull(); drawPrice(); if (cur) drawVerdict(); }
+  else if (t.id === 'm-sold' || t.id === 'm-offer') drawProfit();
   else if (t.id === 'find') drawRest();
 });
 document.addEventListener('change', e => {
   const t = e.target, d = t.dataset;
   if (t.id === 'shelfFile') { const f = [...t.files]; t.value = ''; if (f.length) { queue.push(...f); total += f.length; run(); } }
   else if (t.id === 'backFile') { const f = t.files[0]; t.value = ''; if (f) scanBack(f); }
+  else if (t.id === 'm-pick') drawProfit();
   else if (t.id === 'which') { view = t.value; drawShelf(); }
   else if (t.id === 'b-pick' && cur) { if (t.value) choose(t.value); else { cur.src = ''; touch(); } drawBook(); }
   else if (d.got) { setBook(d.s, +d.got, { st: t.checked ? 'got' : 'pull' }); t.closest('li').classList.toggle('done', t.checked); }
