@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Book scanner</title>
+<meta name="claude:search" content="Phone app for finding used books worth reselling. Photograph a shelf and Claude reads the spines and picks books worth a look, photograph a back cover to get the ISBN, then compare trade-in with eBay profit in a cart and export ISBNs for BookScouter. Orange and white, four tabs. Also called a book flipping or thrift book scouting app.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Cabin:wght@400;500;600;700&family=Cabin+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#171412);--ink:light-dark(#1b1613,#f6efe9);--dim:light-dark(#655a52,#b9aca2);--line:light-dark(#e3dbd4,#3a322d);--soft:light-dark(#f6f1ec,#241f1b);--or:#f47a20;--on:#1b1613;--blue:light-dark(#1d4f91,#8fbcf5);--field:light-dark(#fff,#1e1916)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Cabin,"Gill Sans",sans-serif;overflow-x:clip}
+header{background:var(--or);color:var(--on);padding:14px 16px 12px}
+.in{max-width:760px;margin:auto}
+h1{font-size:26px;line-height:1.05;margin:0}
+header p{margin:4px 0 0;font-size:14px}
+main{max-width:792px;margin:auto;padding:18px 16px 130px}
+h2{font-size:24px;line-height:1.1;margin:0 0 4px}
+h3{font-size:17px;margin:24px 0 8px}
+p{margin:0 0 12px}.dim{color:var(--dim);font-size:14px}
+button,.btn{font:600 16px Cabin,sans-serif;min-height:46px;padding:10px 16px;border-radius:6px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center}
+button:disabled{opacity:.45;cursor:default}
+.main{background:var(--or);border-color:var(--or);color:var(--on)}
+.wide{width:100%}#add.main{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.pick{position:relative;overflow:hidden}.pick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;padding:0}
+.pick:focus-within,:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+input,select{font:16px Cabin,sans-serif;min-height:46px;width:100%;padding:8px 10px;border:1.5px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink)}
+label{display:block;font-size:14px;color:var(--dim)}label.btn{display:flex;color:var(--on);font-size:16px}label>input,label>select{margin-top:4px;color:var(--ink)}
+.status{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--soft);border-radius:8px;padding:10px 14px;margin:12px 0}
+.status.err{border:1.5px solid #c8321e}
+.photo{position:relative;margin:14px -16px 0;overflow:auto;max-height:62vh}
+.photo div{position:relative;min-width:560px}
+.photo img{display:block;width:100%}
+.pin{position:absolute;transform:translate(-50%,-50%);min-height:32px;width:32px;height:32px;padding:0;border-radius:50%;background:var(--or);color:var(--on);border:2px solid #fff;font-size:15px}
+.count{display:flex;flex-wrap:wrap;gap:12px 26px;margin:14px 0}.count b{display:block;font:700 32px/1 "Cabin Condensed",sans-serif}.count span{font-size:14px;color:var(--dim)}
+ul{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+li.two2{grid-template-columns:minmax(0,1fr) auto}li.one{display:block}
+li b{display:block;font-weight:600;line-height:1.25;overflow-wrap:anywhere}li small{font-size:14px;color:var(--dim);display:block}
+.n{min-width:32px;height:32px;border-radius:50%;background:var(--or);color:var(--on);display:grid;place-items:center;font-weight:700}
+.val{text-align:right;font:700 20px/1.1 "Cabin Condensed",sans-serif;white-space:nowrap}
+.row{display:flex;gap:10px;align-items:end}.row>label{flex:1}
+input[type=checkbox]{width:26px;height:26px;min-height:0;margin:0;accent-color:var(--or)}
+li.done b{text-decoration:line-through;color:var(--dim)}
+.book{background:var(--soft);border-radius:8px;padding:14px;margin:14px 0;display:grid;gap:12px}
+.isbn{font:700 26px/1.1 "Cabin Condensed",sans-serif;overflow-wrap:anywhere}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end;margin:12px 0}
+.verdict{margin:18px 0 12px;padding:14px;border-radius:8px;background:var(--soft)}
+.verdict strong{display:block;font-size:24px;line-height:1.1;margin-bottom:4px}
+.ebay{background:var(--or);color:var(--on)}.trade{background:#1d4f91;color:#fff}
+.tag{display:inline-block;border-radius:4px;padding:1px 8px;font-weight:600;font-size:14px;background:var(--soft)}.tag.ebay{background:var(--or)}.tag.trade{background:#1d4f91}
+.empty{background:var(--soft);border-radius:8px;padding:18px 16px;margin:16px 0}
+details{border-top:1px solid var(--line);margin-top:20px}summary{padding:14px 0;font-weight:600;cursor:pointer;min-height:46px}
+nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:center;z-index:2;padding-bottom:env(safe-area-inset-bottom,0px)}
+nav a{flex:1;max-width:180px;min-height:60px;display:grid;place-content:center;justify-items:center;color:var(--dim);text-decoration:none;font-weight:600;font-size:15px;border-top:4px solid transparent}
+nav a[aria-current]{color:var(--ink);border-top-color:var(--or)}
+#toast{position:fixed;z-index:3;left:16px;right:16px;bottom:76px;max-width:460px;margin:auto;background:var(--ink);color:var(--bg);border-radius:8px;padding:8px 8px 8px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px}
+#toast button{border:0;color:inherit;text-decoration:underline}
+</style></head><body>
+<header><div class="in"><h1>Book scanner</h1><p id="sync" role="status">Loading your books</p></div></header>
+<main>
+<section id="v-shelf">
+  <h2>Scan a shelf</h2>
+  <p class="dim">Straight on, whole bookcase or closer. Each photo takes a minute or two and uses your Claude plan.</p>
+  <label class="btn main wide pick">Photograph shelves<input id="shelfFile" type="file" accept="image/*" multiple></label>
+  <div class="status" id="scanSt" role="status" hidden><span></span><button id="stop">Stop</button></div>
+  <div id="shelfNone" class="empty">No shelves yet. Take a photo, and the books worth a look will show up here.</div>
+  <div id="shelfOne" hidden>
+    <label for="which" style="margin-top:18px">Shelf photo<select id="which"></select></label>
+    <div class="photo" id="photo" tabindex="0" aria-label="Shelf photo" hidden><div><img id="photoImg" alt="Your shelf photo"><span id="pins"></span></div></div><p class="dim" id="near" style="margin:8px 0 0">Markers can be a few books off. Go by the title. Photos show for this visit only.</p>
+    <div class="count"><div><b id="c-all"></b><span>books read</span></div><div><b id="c-pull"></b><span>worth a look</span></div><div><b id="c-fix"></b><span>to check</span></div></div>
+    <p class="dim" id="missed"></p>
+    <h3>Worth a look</h3><p class="dim">Claude's guess from the title alone. No prices are checked until you have the ISBN.</p><ul id="look"></ul>
+    <details id="fixBox"><summary>Titles to check (<span id="fixN"></span>)</summary><p class="dim">Partly covered or hard to read. Correct any that matter.</p><ul id="fix"></ul></details>
+    <details id="restBox"><summary>Everything else (<span id="restN"></span>)</summary><label for="find">Find a title<input id="find" type="search" autocomplete="off"></label><ul id="rest" style="margin-top:12px"></ul></details>
+    <button class="wide" id="delShelf" style="margin-top:20px">Delete this shelf</button>
+  </div>
+</section>
+<section id="v-pull" hidden>
+  <h2>Take these off the shelf</h2><p class="dim">In shelf order. Rows count from the top, books from the left, and the count can be a few off.</p>
+  <ul id="pull"></ul>
+  <a class="btn main wide" href="#barcode" style="margin-top:14px">Scan the barcodes</a>
+</section>
+<section id="v-barcode" hidden>
+  <h2>Scan the back cover</h2><p class="dim">One book per photo, barcode flat and in focus.</p>
+  <label class="btn main wide pick">Photograph a back cover<input id="backFile" type="file" accept="image/*"></label>
+  <form class="row" id="typed" style="margin-top:12px"><label for="isbnIn">Or type the ISBN<input id="isbnIn" inputmode="text" autocomplete="off" placeholder="13 or 10 digits"></label><button>Use</button></form>
+  <button class="wide" id="noIsbn" style="margin-top:12px">This book has no ISBN</button>
+  <div class="status" id="backSt" role="status" hidden><span></span><button id="ask" hidden>Ask Claude</button></div>
+  <div id="bk" hidden>
+    <div class="book"><div><span class="dim">ISBN</span><div class="isbn" id="b-isbn"></div></div>
+      <label for="b-pick">Which book is it?<select id="b-pick"></select></label>
+      <label for="b-t">Title<input id="b-t" data-b="t" autocomplete="off"></label>
+      <button id="readCover" type="button">Read the title from the photo</button></div>
+    <div class="two"><a class="btn" id="l-sold" target="_blank" rel="noopener">eBay sold</a><a class="btn" id="l-live" target="_blank" rel="noopener">eBay for sale</a>
+      <a class="btn" target="_blank" rel="noopener" href="https://bookscouter.com/">BookScouter</a><button id="copyOne">Copy ISBN</button></div>
+    <div class="two"><label for="b-sold">Sold for on eBay, $<input id="b-sold" data-b="sold" type="number" inputmode="decimal" min="0" step="0.01"></label><label for="b-offer">Best trade-in offer, $<input id="b-offer" data-b="offer" type="number" inputmode="decimal" min="0" step="0.01"></label><label for="b-paid">Store price, $<input id="b-paid" data-b="paid" type="number" inputmode="decimal" min="0" step="0.01"></label></div>
+    <div id="verdict" role="status"></div><button class="wide main" id="add">Add to cart</button>
+  </div>
+</section>
+<section id="v-cart" hidden>
+  <h2>Cart</h2><div class="count" id="tot"></div><ul id="cart"></ul>
+  <div id="exp"><h3>Compare on BookScouter</h3><p class="dim" id="expNote"></p>
+  <div class="two" id="parts"></div><div class="two"><button id="copy">Copy ISBNs</button><button id="saveAll">Save full cart</button></div></div>
+  <details id="rules"><summary>Profit rules</summary><div class="two">
+  <label for="r-fee">eBay fees, %<input id="r-fee" data-r="fee" type="number" inputmode="decimal" min="0" max="100"></label>
+  <label for="r-ship">Shipping and mailer, $<input id="r-ship" data-r="ship" type="number" inputmode="decimal" min="0"></label>
+  <label for="r-min">Smallest profit worth it, $<input id="r-min" data-r="min" type="number" inputmode="decimal" min="0"></label>
+  <label for="r-extra">eBay must beat trade-in by, $<input id="r-extra" data-r="extra" type="number" inputmode="decimal" min="0"></label>
+  <label for="r-batch">ISBNs per BookScouter file<input id="r-batch" data-r="batch" type="number" inputmode="numeric" min="1"></label></div>
+  <p class="dim">The starting numbers are placeholders. Set them to your real costs.</p></details>
+</section>
+</main>
+<div id="toast" role="status" hidden><span></span><button>Undo</button></div>
+<nav aria-label="Steps"><a href="#shelf">Shelf</a><a href="#pull">Pull list</a><a href="#barcode">Barcode</a><a href="#cart">Cart</a></nav>
+<script src="https://cdn.jsdelivr.net/npm/zxing-wasm@2.2.4/dist/iife/reader/index.js"></script>
+<script>
+// ---------- pure logic (also run by test_scanner.py) ----------
+const SHELF_PROMPT = `Image 1 is a photo of bookshelves. If there are more images, they are its top-left, top-right, bottom-left and bottom-right quarters (overlapping), for reading small text.
+List every book whose spine you can read, once per physical copy, row by row from the top, left to right within a row.
+Use only text visible on the spine. Never invent or complete a title. If part is hidden or unclear, give the visible part and mark it U.
+
+Also pick the books a used-book reseller should check first. Pick at most about 1 in 8, fewer if little qualifies. Good signs: textbooks and professional or technical books, specialist nonfiction (crafts, regional history, nature guides, medicine, music, art), small or university presses, pre-1970 books, scarce or collectible editions. Poor signs: bestselling novels, celebrity memoirs, diet books, mass-market paperbacks, common cookbooks, Reader's Digest. A pick is a guess, so do not state a price.
+
+Reply with one line per book and nothing else, 5 fields separated by |
+row number|title|author or empty|S if sure, U if unsure|pick
+For a book you do not pick, leave the last field empty. For a pick, write its center in Image 1 as percentages from the left and top, then a reason of at most 9 words: 41,63 Specialist bird guide
+Example:
+1|The Growth of Cities|Hanmer|S|33,48 Older school nonfiction, few copies
+1|Zoo|James Patterson|S|
+2|...of Willow Creek||U|
+After the last book, write END| and the number of spines you could not read, such as END|7`;
+const COVER_PROMPT = `This is a photo of a book, usually its back cover. Read only what is printed; never guess.
+Reply with only JSON: {"title": "as printed, or empty", "author": "or empty", "isbn": "the printed ISBN digits exactly as shown, or empty"}`;
+
+function parseShelf(text) {
+  const books = [], count = {}; let unread = null;
+  for (const line of String(text).split('\n')) {
+    const f = line.trim().split('|').map(s => s.trim());
+    if (f[0] === 'END') { unread = parseInt(f[1]) || 0; continue; }
+    const row = parseInt(f[0]);
+    if (!(row > 0) || f.length < 4 || !f[1]) continue;
+    const n = count[row] = (count[row] || 0) + 1, b = { r: row, n, t: f[1].slice(0, 160), a: (f[2] || '').slice(0, 100), u: f[3] === 'U' ? 1 : 0, st: '' };
+    const p = (f.slice(4).join('|') || '').match(/^(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*(.*)$/);
+    if (p) { b.x = Math.min(98, Math.max(2, +p[1])); b.y = Math.min(98, Math.max(2, +p[2])); b.why = p[3].slice(0, 120); b.st = 'pull'; }
+    books.push(b);
+  }
+  return { books, unread };
+}
+const words = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/['’]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').filter(w => w && !['the', 'a', 'an'].includes(w));
+const key = s => words(s).join(' ');
+// How alike two titles are, 0 to 1: shared words over the shorter title.
+function alike(a, b) { const x = new Set(words(a)), y = new Set(words(b)); if (!x.size || !y.size) return 0; let n = 0; for (const w of x) if (y.has(w)) n++; const m = Math.min(x.size, y.size); return m < 2 && x.size !== y.size ? 0 : n / m; }
+function isbn13(raw) {
+  const s = String(raw).toUpperCase().replace(/[^0-9X]/g, '');
+  const sum13 = d => [...d].reduce((t, c, i) => t + c * (i % 2 ? 3 : 1), 0);
+  if (/^97[89]\d{10}$/.test(s)) return sum13(s) % 10 === 0 ? s : null;
+  if (/^\d{9}[\dX]$/.test(s)) {
+    if ([...s].reduce((t, c, i) => t + (c === 'X' ? 10 : +c) * (10 - i), 0) % 11) return null;
+    const d = '978' + s.slice(0, 9); return d + (10 - sum13(d) % 10) % 10;
+  }
+  return null;
+}
+const num = v => Math.max(0, parseFloat(v) || 0), given = v => String(v ?? '').trim() !== '';
+function judge(d, r) {
+  const paid = num(d.paid), min = num(r.min);
+  const e = num(d.sold) > 0 ? num(d.sold) * (1 - num(r.fee) / 100) - num(r.ship) - paid : null, t = num(d.offer) > 0 ? num(d.offer) - paid : null;
+  if (e !== null && e >= min && (t === null || t < min || e >= t + num(r.extra))) return { k: 'ebay', w: 'List on eBay', p: e, e, t };
+  if (t !== null && t >= min) return { k: 'trade', w: 'Trade in', p: t, e, t };
+  if (e === null && !given(d.sold)) return { k: '', w: 'Check prices', p: null, e, t };
+  return { k: '', w: 'Leave it', p: e === null && t === null ? null : Math.max(e ?? -1e9, t ?? -1e9), e, t };
+}
+const cell = v => { let s = String(v ?? ''); if (/^[=+\-@\t]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const chunk = (a, n) => { const o = []; for (let i = 0; i < a.length; i += n) o.push(a.slice(i, i + n)); return o; };
+</script>
+<script>
+{
+const $ = i => document.getElementById(i), esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'),
+  usd = n => (n < 0 ? '-$' : '$') + Math.abs(n).toFixed(2), uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+  plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`, clone = o => JSON.parse(JSON.stringify(o));
+const RULES = { fee: 15, ship: 5.5, min: 3, extra: 3, batch: 300 };
+const use = n => (window.claude?.use ? window.claude.use(n) : Promise.resolve(null)).catch(() => null);
+const photos = {};                       // shelf id -> blob URL, this visit only
+let S = { shelves: {}, cart: {}, rules: { ...RULES }, dirty: {} }, cur = null, view = null, coverFile = null, undo = null, toastT;
+
+// ---------- saving: this browser at once, the account behind it ----------
+const LS = 'book-scanner-v1', cols = {}; let flushing = false, saveT, online = false;
+try { const o = JSON.parse(localStorage.getItem(LS)); if (o?.shelves) S = { ...S, ...o, rules: { ...RULES, ...o.rules } }; } catch {}
+const local = () => { try { localStorage.setItem(LS, JSON.stringify(S)); } catch {} };
+const note = t => $('sync').textContent = t;
+function put(kind, id, val) {            // val null = delete
+  if (kind === 'rules') S.rules = val; else if (val === null) delete S[kind][id]; else S[kind][id] = val;
+  S.dirty[kind + '/' + id] = uid(); local(); clearTimeout(saveT); saveT = setTimeout(flush, 500);
+}
+async function flush() {
+  if (!online || flushing) return; flushing = true;
+  try {
+    let k; while ((k = Object.keys(S.dirty)[0])) {
+      const mark = S.dirty[k], [kind, id] = k.split('/'), ref = kind === 'rules' ? cols.rules : cols[kind].doc(id), v = kind === 'rules' ? S.rules : S[kind][id];
+      if (v === undefined) await ref.delete(); else await ref.set(clone(v));
+      if (S.dirty[k] === mark) delete S.dirty[k]; local();
+    }
+    note('Saved to your account');
+  } catch (e) { note(e?.code === 'quota_exceeded' ? 'Account storage is full. Delete old shelves.' : 'Not saved to your account yet. Saved in this browser.'); }
+  flushing = false;
+}
+async function connect() {
+  const db = await use('db');
+  if (!db) { note('Saved in this browser only'); return; }
+  cols.shelves = db.collection('shelves'); cols.cart = db.collection('cart'); cols.rules = db.doc('settings/main');
+  const late = setTimeout(() => note('Still connecting. Saved in this browser.'), 10000), fail = () => { clearTimeout(late); note('Saved in this browser only'); };
+  const seen = new Set(), ready = k => { seen.add(k); if (seen.size === 3 && !online) { clearTimeout(late); online = true; note('Saved to your account'); flush(); } };
+  for (const kind of ['shelves', 'cart']) cols[kind].onSnapshot(q => {
+    if (q.metadata?.fromCache) return;
+    const next = {}; for (const d of q.docs) next[d.id] = clone(d.data());
+    for (const k in S.dirty) { const [kd, id] = k.split('/'); if (kd === kind) { if (S[kind][id]) next[id] = S[kind][id]; else delete next[id]; } }
+    const changed = JSON.stringify(sorted(next)) !== JSON.stringify(sorted(S[kind]));
+    S[kind] = next; local(); if (changed) draw(); ready(kind);
+  }, fail);
+  cols.rules.onSnapshot(d => { if (d.metadata?.fromCache) return; if (d.exists && !S.dirty['rules/main']) { S.rules = { ...RULES, ...d.data() }; local(); fillRules(); drawCart(); } ready('rules'); }, fail);
+}
+const sorted = o => { if (!o || typeof o !== 'object' || Array.isArray(o)) return Array.isArray(o) ? o.map(sorted) : o; const r = {}; for (const k of Object.keys(o).sort()) r[k] = sorted(o[k]); return r; };
+
+// ---------- shelf photos ----------
+const ERR = { not_granted: "Claude isn't allowed for this page. Reload and allow it to scan shelves.", sampling_disabled: "Claude isn't available on this account.", images_unavailable: "This view can't send photos to Claude. Open the page in the Claude app or on claude.ai.", image_rejected: "That file couldn't be read as a photo. Try a JPEG.", rate_limited: 'Claude is at its limit for now. Wait a bit, then add the remaining photos again.', session_expired: 'Sign in again, then retry.', refused: 'Claude declined that photo. Try another angle.' };
+const FATAL = ['not_granted', 'sampling_disabled', 'images_unavailable', 'rate_limited', 'session_expired', 'not_declared', 'capability_disabled'];
+const errText = e => ERR[e?.code] || 'Claude could not be reached. Try that photo again.';
+let queue = [], busy = false, ctl = null, lock = null, total = 0, doneN = 0;
+function status(id, text, bad) { const s = $(id); s.hidden = !text; s.className = 'status' + (bad ? ' err' : ''); s.firstElementChild.textContent = text || ''; }
+async function shot(file, crops, max) {  // JPEG blobs of the given crops (fractions), long side at most max
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }), out = [];
+  for (const [x, y, w, h] of crops) {
+    const sw = bmp.width * w, sh = bmp.height * h, k = Math.min(1, max / Math.max(sw, sh)), cv = document.createElement('canvas');
+    cv.width = Math.round(sw * k); cv.height = Math.round(sh * k);
+    cv.getContext('2d').drawImage(bmp, bmp.width * x, bmp.height * y, sw, sh, 0, 0, cv.width, cv.height);
+    out.push(await new Promise(r => cv.toBlob(r, 'image/jpeg', .9))); cv.width = cv.height = 0;
+  }
+  bmp.close?.(); return out;
+}
+async function wake() { try { lock = await navigator.wakeLock?.request('screen'); } catch {} }
+async function run() {
+  if (busy) return; busy = true; wake(); let problem = '';
+  const sample = await use('sample'), lim = sample && await sample.limits().catch(() => null);
+  if (!lim?.images) { queue = []; problem = ERR.images_unavailable; }
+  while (queue.length) {
+    const file = queue.shift(); doneN++;
+    const label = () => `Photo ${doneN} of ${total}`; let text = '';
+    $('stop').hidden = false; status('scanSt', `${label()}: Claude is looking at the shelf`);
+    try {
+      let imgs; try { imgs = await shot(file, [[0, 0, 1, 1], [0, 0, .56, .56], [.44, 0, .56, .56], [0, .44, .56, .56], [.44, .44, .56, .56]], 1600); } catch { throw { code: 'image_rejected' }; }
+      const whole = imgs[0]; if (lim.images.maxCount < 5) imgs = [whole];
+      ctl = new AbortController(); let cut = false;
+      try { const r = await sample(SHELF_PROMPT, { images: imgs, signal: ctl.signal, onText: u => { text = u.text; status('scanSt', `${label()}: ${plural(parseShelf(text).books.length, 'book')} read so far`); } }); text = r.text; cut = r.truncated; }
+      catch (e) { if (e?.code === 'refused') throw e; text = e?.text || text; if (!parseShelf(text).books.length) throw e; cut = true; keep(text, cut, whole); throw { ...e, code: e.code, kept: true }; }
+      if (!keep(text, cut, whole)) problem = `${label()}: no spines found. Try closer, with less glare.`;
+    } catch (e) {
+      if (e?.code === 'cancelled') { queue = []; problem = e.kept ? 'Stopped. The books read so far were kept.' : 'Stopped.'; break; }
+      problem = `${label()}: ${errText(e)}${e?.kept ? ' The books read so far were kept.' : ''}`;
+      if (FATAL.includes(e?.code)) { queue = []; break; }
+    }
+  }
+  busy = false; total = doneN = 0; lock?.release?.().catch?.(() => {}); lock = null; $('stop').hidden = true; status('scanSt', problem, !!problem && !problem.startsWith('Stopped'));
+}
+function keep(text, cut, blob) {
+  const { books, unread } = parseShelf(text); if (!books.length) return false;
+  const had = new Set(Object.values(S.shelves).flatMap(s => s.books.filter(b => b.st === 'pull' || b.st === 'got').map(b => key(b.t))));
+  for (const b of books) if (b.st === 'pull' && had.has(key(b.t))) { b.st = ''; b.dup = 1; }
+  const id = uid(), at = Date.now(); photos[id] = URL.createObjectURL(blob);
+  put('shelves', id, { at, name: new Date(at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }), books, unread, cut: cut ? 1 : 0 });
+  view = id; draw(); return true;
+}
+const shelves = () => Object.entries(S.shelves).sort((a, b) => b[1].at - a[1].at);
+const pulls = () => shelves().reverse().flatMap(([id, s]) => s.books.map((b, i) => ({ id, i, b, s })).filter(p => p.b.st === 'pull' || p.b.st === 'got'));
+function setBook(id, i, ch) { const s = clone(S.shelves[id]); Object.assign(s.books[i], ch); put('shelves', id, s); }
+const place = b => `Row ${b.r}, book ${b.n}`;
+function drawShelf() {
+  const L = shelves(); if (!S.shelves[view]) view = L[0]?.[0] || null;
+  $('shelfNone').hidden = !!view; $('shelfOne').hidden = !view; if (!view) return;
+  const s = S.shelves[view], all = s.books.map((b, i) => ({ b, i })), pk = all.filter(({ b }) => b.why !== undefined && !b.dup && b.st !== 'skip' || b.st === 'pull' || b.st === 'got'), fx = all.filter(({ b }) => b.u);
+  $('which').innerHTML = L.map(([id, x]) => `<option value="${esc(id)}">${esc(x.name)}, ${plural(x.books.length, 'book')}</option>`).join(''); $('which').value = view;
+  $('photo').hidden = $('near').hidden = !photos[view]; if (photos[view] && $('photoImg').src !== photos[view]) $('photoImg').src = photos[view];
+  $('pins').innerHTML = pk.map(({ b, i }, n) => b.x ? `<button class="pin" style="left:${+b.x}%;top:${+b.y}%" data-go="${i}" aria-label="${esc(b.t)}">${n + 1}</button>` : '').join('');
+  $('c-all').textContent = all.length; $('c-pull').textContent = pk.length; $('c-fix').textContent = fx.length;
+  $('missed').textContent = [s.cut ? 'The reading stopped early, so some books are missing.' : '', s.unread ? `About ${plural(s.unread, 'spine')} could not be read.` : ''].filter(Boolean).join(' ');
+  $('look').innerHTML = pk.map(({ b, i }, n) => `<li id="l-${i}"><span class="n">${n + 1}</span><div><b>${esc(b.t)}</b><small>${[b.a, place(b), b.why].filter(Boolean).map(esc).join('. ')}</small></div><button data-skip="${i}" aria-label="Skip ${esc(b.t)}">Skip</button></li>`).join('') || '<li class="one">Nothing stood out on this shelf.</li>';
+  $('fixBox').hidden = !fx.length; $('fixN').textContent = fx.length;
+  $('fix').innerHTML = fx.map(({ b, i }) => `<li class="two2"><label for="fx-${i}">${esc(place(b))}${b.a ? ', ' + esc(b.a) : ''}<input id="fx-${i}" data-fix="${i}" value="${esc(b.t)}"></label><button data-ok="${i}" style="align-self:end">Done</button></li>`).join('');
+  drawRest();
+}
+function drawRest() {
+  if (!view) return; const q = $('find').value.trim().toLowerCase(), R = S.shelves[view].books.map((b, i) => ({ b, i })).filter(({ b }) => (b.st === '' || b.st === 'skip') && !(b.why !== undefined && !b.dup && b.st === ''));
+  $('restN').textContent = R.length; $('restBox').hidden = !R.length;
+  $('rest').innerHTML = R.filter(({ b }) => !q || (b.t + ' ' + b.a).toLowerCase().includes(q)).map(({ b, i }) => `<li class="two2"><div><b>${esc(b.t)}</b><small>${[b.a, place(b), b.dup ? 'Already on your pull list' : ''].filter(Boolean).map(esc).join('. ')}</small></div><button data-pull="${i}" aria-label="Pull ${esc(b.t)}">Pull</button></li>`).join('') || '<li class="one">No title matches.</li>';
+}
+function drawPull() {
+  const P = pulls(), many = new Set(P.map(p => p.id)).size > 1; let last = '';
+  $('pull').innerHTML = P.map(({ id, i, b, s }) => { const h = many && last !== id ? `<li class="one"><b>${esc(s.name)}</b></li>` : ''; last = id;
+    return h + `<li class="${b.st === 'got' ? 'done' : ''}"><input type="checkbox" id="g-${esc(id)}-${i}" data-got="${i}" data-s="${esc(id)}" ${b.st === 'got' ? 'checked' : ''}><label for="g-${esc(id)}-${i}" style="color:inherit;font-size:16px"><b>${esc(b.t)}</b><small>${[place(b), b.a].filter(Boolean).map(esc).join('. ')}</small></label><button data-skip="${i}" data-s="${esc(id)}" aria-label="Skip ${esc(b.t)}">Skip</button></li>`; }).join('') || '<li class="one">Nothing to pull yet. Scan a shelf first.</li>';
+}
+
+// ---------- barcodes ----------
+let reader;                              // zxing-wasm; its binary ships beside the page because the page can't fetch other hosts
+function loadReader() {
+  return reader ??= new Promise((ok, no) => { const t = document.createElement('script'); t.src = 'zxing_reader.js'; t.onload = ok; t.onerror = no; document.head.append(t); })
+    .then(() => ZXingWASM.prepareZXingModule({ overrides: { wasmBinary: Uint8Array.from(atob(window.ZXING_READER), c => c.charCodeAt(0)).buffer }, fireImmediately: true }))
+    .catch(e => { reader = null; throw e; });
+}
+async function findIsbn(file) {          // a Bookland ISBN, 'other' for a different barcode, or null
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => { throw { code: 'image_rejected' }; }); let other = false;
+  try {
+    await loadReader();
+    for (const [max, deg] of [[1200, 0], [2000, 0], [4096, 0], [1600, 25], [1600, -25], [1600, 45], [1600, -45]]) {
+      const k = Math.min(1, max / Math.max(bmp.width, bmp.height)), a = bmp.width * k, b = bmp.height * k, t = deg * Math.PI / 180, cos = Math.abs(Math.cos(t)), sin = Math.abs(Math.sin(t)), cv = document.createElement('canvas');
+      cv.width = Math.round(a * cos + b * sin); cv.height = Math.round(b * cos + a * sin); const g = cv.getContext('2d', { willReadFrequently: true });
+      g.translate(cv.width / 2, cv.height / 2); g.rotate(t); g.drawImage(bmp, -a / 2, -b / 2, a, b);
+      const found = await ZXingWASM.readBarcodes(g.getImageData(0, 0, cv.width, cv.height), { formats: ['EAN-13', 'UPC-A'], tryHarder: true, maxNumberOfSymbols: 4 }); cv.width = cv.height = 0;
+      for (const f of found) { const i = isbn13(f.text); if (i) return i; other = true; }
+    }
+  } finally { bmp.close?.(); }
+  return other ? 'other' : null;
+}
+let coverRun = 0;
+async function scanBack(file) {
+  const run = ++coverRun; coverFile = file; $('ask').hidden = true; status('backSt', 'Looking for the barcode'); let r;
+  try { r = await findIsbn(file); } catch (e) { if (run === coverRun) { const bad = e?.code === 'image_rejected'; $('ask').hidden = bad; status('backSt', bad ? ERR.image_rejected : "The barcode reader didn't load. Claude can read the printed number.", true); } return; }
+  if (run !== coverRun) return;
+  if (r && r !== 'other') { status('backSt', ''); open(r); return; }
+  $('ask').hidden = false; status('backSt', r === 'other' ? 'That barcode is a store or price code, not an ISBN. Claude can look for a printed one.' : 'No barcode found. Try closer, or let Claude read the printed number.', true);
+}
+async function readCover(wantIsbn) {
+  if (!coverFile) return; const run = coverRun, target = cur; $('ask').hidden = true; $('readCover').disabled = true; status('backSt', 'Claude is reading the cover');
+  try {
+    const sample = await use('sample'), lim = sample && await sample.limits().catch(() => null); if (!lim?.images) throw { code: 'images_unavailable' };
+    const r = await sample.json(COVER_PROMPT, { images: await shot(coverFile, [[0, 0, 1, 1]], 1600) });
+    if (run !== coverRun || (!wantIsbn && cur !== target)) return;
+    const t = String(r?.title || '').slice(0, 160), a = String(r?.author || '').slice(0, 100), i = isbn13(r?.isbn || '');
+    if (wantIsbn) { if (!i) { status('backSt', r?.isbn ? `Claude read ${String(r.isbn).slice(0, 20)}, which fails the ISBN check. Compare it with the book and type it.` : 'No ISBN is printed there. Type it, or mark the book as having none.', true); return; } status('backSt', "Claude read this number, so compare it with the book."); open(i, t, a); }
+    else if (t) { status('backSt', ''); name(t, a); } else status('backSt', 'No title is readable on that photo. Type it below.', true);
+  } catch (e) { if (run === coverRun) status('backSt', errText(e), true); }
+  finally { $('readCover').disabled = false; }
+}
+function name(t, a) {
+  const m = pulls().map(p => ({ p, s: alike(t, p.b.t) })).sort((x, y) => y.s - x.s)[0];
+  if (m && m.s >= .8) choose(m.p.id + '/' + m.p.i); else { Object.assign(cur, { t, a: a || '' }); touch(); }
+  drawBook();
+}
+function open(isbn, t, a) {
+  const old = isbn && Object.entries(S.cart).find(([, c]) => c.isbn === isbn);
+  cur = old ? { ...clone(old[1]), id: old[0] } : { id: uid(), isbn, t: '', a: '', sold: '', offer: '', paid: '', at: Date.now() };
+  drawBook(); if (!old && t) name(t, a); if (old) toast('This ISBN is already in your cart.'); $('bk').scrollIntoView({ block: 'start' });
+}
+function choose(v) {                     // link the scanned book to a pull-list entry
+  const [id, i] = v.split('/'), b = S.shelves[id]?.books[i]; if (!b) { cur.src = ''; return; }
+  Object.assign(cur, { t: b.t, a: b.a, src: v }); if (b.st !== 'got') setBook(id, +i, { st: 'got' }); touch(); drawPull(); drawShelf();
+}
+const record = c => { const { id, ...r } = c; return r; };
+function touch() { if (cur && S.cart[cur.id]) { put('cart', cur.id, record(cur)); drawCart(); } }
+function drawBook() {
+  $('bk').hidden = !cur; if (!cur) return;
+  const used = new Set(Object.entries(S.cart).filter(([id]) => id !== cur.id).map(([, c]) => c.src));
+  $('b-isbn').textContent = cur.isbn || 'None';
+  $('b-pick').innerHTML = '<option value="">Not on my pull list</option>' + pulls().filter(p => !used.has(p.id + '/' + p.i)).map(p => `<option value="${esc(p.id)}/${p.i}">${esc(p.b.t)}</option>`).join(''); $('b-pick').value = cur.src || ''; if ($('b-pick').selectedIndex < 0) $('b-pick').value = '';
+  for (const k of ['t', 'sold', 'offer', 'paid']) if (document.activeElement !== $('b-' + k)) $('b-' + k).value = cur[k] ?? '';
+  $('readCover').hidden = !coverFile; $('copyOne').disabled = !cur.isbn; links();
+  const inC = !!S.cart[cur.id]; $('add').textContent = inC ? 'In the cart. View cart' : 'Add to cart'; $('add').className = 'wide' + (inC ? '' : ' main'); drawVerdict();
+}
+function links() {
+  const q = encodeURIComponent(cur.isbn || [cur.t, cur.a].filter(Boolean).join(' ')), u = 'https://www.ebay.com/sch/i.html?_nkw=' + q;
+  $('l-live').href = u; $('l-sold').href = u + '&LH_Sold=1&LH_Complete=1'; $('add').disabled = !cur.isbn && !cur.t.trim();
+}
+function drawVerdict() {
+  const v = judge(cur, S.rules), p = []; if (v.e !== null) p.push(`eBay profit ${usd(v.e)}`); if (v.t !== null) p.push(`trade-in profit ${usd(v.t)}`);
+  $('verdict').className = 'verdict ' + v.k; $('verdict').innerHTML = `<strong>${v.w}</strong>${p.length ? p.join(', ') + ' after costs.' : 'Open eBay sold, then type in a typical price.'}`;
+}
+
+// ---------- cart ----------
+const cartL = () => Object.entries(S.cart).sort((a, b) => a[1].at - b[1].at);
+const isbns = () => [...new Set(cartL().map(([, c]) => c.isbn).filter(Boolean))];
+function drawCart() {
+  const C = cartL().map(([id, d]) => ({ id, d, v: judge(d, S.rules) })), I = isbns(), miss = C.filter(c => !c.d.isbn).length, per = Math.max(1, Math.floor(num(S.rules.batch)) || 300);
+  $('tot').innerHTML = [[C.length, C.length === 1 ? 'book' : 'books'], [usd(C.reduce((s, c) => s + num(c.d.paid), 0)), 'to spend'], [usd(C.reduce((s, c) => s + (c.v.k ? c.v.p : 0), 0)), 'expected profit']].map(x => `<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
+  $('cart').innerHTML = C.map(({ id, d, v }) => `<li class="two2"><div><b>${esc(d.t || 'Untitled book')}</b><small>${esc(d.isbn || 'No ISBN')}</small><span class="tag ${v.k}">${v.w}</span></div><div class="val">${v.p === null ? '' : usd(v.p)}</div><button data-edit="${esc(id)}" aria-label="Edit ${esc(d.t)}">Edit</button><button data-rm="${esc(id)}" aria-label="Remove ${esc(d.t)}">Remove</button></li>`).join('') || '<li class="one">Your cart is empty. Scan a back cover to add a book.</li>';
+  $('exp').hidden = !C.length; $('copy').disabled = !I.length; const F = chunk(I, per);
+  $('expNote').textContent = `${plural(I.length, 'ISBN')} ready${F.length > 1 ? `, split into ${F.length} files of up to ${per}` : ''}.${miss ? ` ${miss} without an ISBN left out.` : ''} Upload the file on BookScouter yourself.`;
+  $('parts').innerHTML = F.map((f, n) => `<button class="main" data-part="${n}">Save ${F.length > 1 ? `file ${n + 1}` : 'ISBN file'}</button>`).join('');
+}
+async function save(filename, data) {
+  const d = await use('downloads');
+  if (!d) { copyText(data, "This view can't save files, so the list was copied."); return; }
+  try { await d.save({ filename, data }); toast(`Saved ${filename}`); } catch (e) { toast(e?.code === 'declined' ? 'Not saved.' : 'The file could not be saved. Use Copy ISBNs.'); }
+}
+const day = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-'); };
+const copyText = (t, m) => navigator.clipboard.writeText(t).then(() => toast(m), () => toast('Copying was blocked in this view.'));
+const fillRules = () => { for (const k in RULES) if (document.activeElement !== $('r-' + k)) $('r-' + k).value = S.rules[k]; };
+
+// ---------- wiring ----------
+function draw() { drawShelf(); drawPull(); drawCart(); if (cur) drawBook(); }
+function route() {
+  const h = location.hash.slice(1), v = ['shelf', 'pull', 'barcode', 'cart'].includes(h) ? h : 'shelf';
+  for (const s of document.querySelectorAll('main>section')) s.hidden = s.id !== 'v-' + v;
+  for (const a of document.querySelectorAll('nav a')) a.hash === '#' + v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); scrollTo(0, 0);
+}
+function toast(m, u) { undo = u || null; $('toast').firstElementChild.textContent = m; $('toast').lastElementChild.hidden = !u; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => $('toast').hidden = true, 8000); }
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset, sid = d.s || view;
+  if (d.go) $('l-' + d.go)?.scrollIntoView({ block: 'center' });
+  else if (d.skip) { const i = +d.skip, was = S.shelves[sid].books[i].st; setBook(sid, i, { st: 'skip' }); draw(); toast('Skipped ' + S.shelves[sid].books[i].t, () => S.shelves[sid] && setBook(sid, i, { st: was })); }
+  else if (d.pull) { const i = +d.pull, was = S.shelves[sid].books[i].st; setBook(sid, i, { st: 'pull' }); draw(); toast('Added to your pull list', () => S.shelves[sid] && setBook(sid, i, { st: was })); }
+  else if (d.ok) { const t = $('fx-' + d.ok).value.trim(); if (t) { setBook(view, +d.ok, { t, u: 0 }); draw(); } }
+  else if (d.edit) { coverRun++; coverFile = null; status('backSt', ''); cur = { ...clone(S.cart[d.edit]), id: d.edit }; drawBook(); location.hash = 'barcode'; }
+  else if (d.rm) { const was = S.cart[d.rm]; put('cart', d.rm, null); draw(); toast('Removed ' + (was.t || was.isbn), () => put('cart', d.rm, was)); }
+  else if (d.part) { const F = chunk(isbns(), Math.max(1, Math.floor(num(S.rules.batch)) || 300)); save(`isbns-${day()}${F.length > 1 ? '-' + (+d.part + 1) : ''}.csv`, F[d.part].join('\r\n') + '\r\n'); }
+  else if (b.id === 'saveAll') save(`book-cart-${day()}.csv`, [['Title', 'Author', 'ISBN', 'Store price', 'eBay sold for', 'Trade-in offer', 'Decision', 'Profit'], ...cartL().map(([, c]) => { const v = judge(c, S.rules); return [c.t, c.a, c.isbn, c.paid, c.sold, c.offer, v.w, v.p === null ? '' : v.p.toFixed(2)]; })].map(r => r.map(cell).join(',')).join('\r\n') + '\r\n');
+  else if (b.id === 'copy') copyText(isbns().join('\n'), 'ISBNs copied');
+  else if (b.id === 'copyOne') copyText(cur.isbn, 'ISBN copied');
+  else if (b.id === 'stop') { queue = []; ctl?.abort(); }
+  else if (b.id === 'delShelf') { const id = view, was = S.shelves[id]; put('shelves', id, null); draw(); toast('Shelf deleted', () => { put('shelves', id, was); view = id; }); }
+  else if (b.id === 'noIsbn') { coverRun++; coverFile = null; status('backSt', ''); open(''); }
+  else if (b.id === 'ask') readCover(true);
+  else if (b.id === 'readCover') readCover(false);
+  else if (b.id === 'add') { if (S.cart[cur.id]) location.hash = 'cart'; else { const id = cur.id; put('cart', id, record(cur)); draw(); toast('Added to cart', () => put('cart', id, null)); } }
+  else if (b.parentElement.id === 'toast' && undo) { const u = undo; undo = null; $('toast').hidden = true; u(); draw(); }
+});
+document.addEventListener('input', e => {
+  const t = e.target, d = t.dataset;
+  if (d.b && cur) { cur[d.b] = t.value; if (d.b === 't') links(); drawVerdict(); touch(); }
+  else if (d.r) { put('rules', 'main', { ...S.rules, [d.r]: t.value }); drawCart(); if (cur) drawVerdict(); }
+  else if (t.id === 'find') drawRest();
+});
+document.addEventListener('change', e => {
+  const t = e.target, d = t.dataset;
+  if (t.id === 'shelfFile') { const f = [...t.files]; t.value = ''; if (f.length) { queue.push(...f); total += f.length; run(); } }
+  else if (t.id === 'backFile') { const f = t.files[0]; t.value = ''; if (f) scanBack(f); }
+  else if (t.id === 'which') { view = t.value; drawShelf(); }
+  else if (t.id === 'b-pick' && cur) { if (t.value) choose(t.value); else { cur.src = ''; touch(); } drawBook(); }
+  else if (d.got) { setBook(d.s, +d.got, { st: t.checked ? 'got' : 'pull' }); t.closest('li').classList.toggle('done', t.checked); }
+});
+$('typed').addEventListener('submit', e => { e.preventDefault(); const i = isbn13($('isbnIn').value); if (!i) { $('ask').hidden = true; status('backSt', 'That is not a valid ISBN. Check each digit.', true); return; } coverRun++; coverFile = null; $('isbnIn').value = ''; status('backSt', ''); open(i); });
+addEventListener('hashchange', route); addEventListener('online', flush);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (busy) wake(); flush(); } });
+const hot = window.claude?.hot, start = d => { if (d?.cur) cur = d.cur; if (d?.view) view = d.view; $('stop').hidden = true; fillRules(); draw(); route(); connect(); };
+hot?.snapshot?.(() => ({ cur, view })); hot?.ready ? hot.ready(start) : start(hot?.data);
+}
+</script></body></html>

@@ -1,0 +1,283 @@
+"""Browser tests for the book scanner page, with a stand-in for Claude, the account store and downloads.
+
+    LD_LIBRARY_PATH=<nss libs> python test_scanner.py [--shots DIR] [--reply FILE --photo FILE]
+
+Barcode photos are generated, so they show the decoder works, not how real store photos behave.
+"""
+import argparse
+import functools
+import http.server
+import io
+import json
+import threading
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFilter
+from playwright.sync_api import sync_playwright
+
+HERE = Path(__file__).resolve().parent
+L = "0001101 0011001 0010011 0111101 0100011 0110001 0101111 0111011 0110111 0001011".split()
+PAR = "LLLLLL LLGLGG LLGGLG LLGGGL LGLLGG LGGLLG LGGGLL LGLGLG LGLGGL LGGLGL".split()
+
+REPLY = """1|The Growth of Cities|Hanmer|S|33,48 Older school nonfiction, few copies
+1|Zoo|James Patterson|S|
+1|Zoo|James Patterson|S|
+2|...of Willow Creek||U|
+2|<img src=x onerror=window.pwned=1>|Bad & Co|S|50,60 Has <b>markup</b>
+2|Swallows & Martins|Angela Turner|S|86.5,40 Specialist bird guide
+END|7"""
+
+MOCK = """
+window.__docs = {}; window.__saved = []; window.__subs = []; window.__reply = %s; window.__cover = {title:'SWALLOWS AND MARTINS', author:'Turner', isbn:'0-531-10056-1'};
+const snap = (p) => ({ id: p.split('/').pop(), exists: p in __docs, data: () => __docs[p], metadata: { fromCache: false } });
+const colSnap = (c) => ({ docs: Object.keys(__docs).filter(p => p.startsWith(c + '/')).map(snap), metadata: { fromCache: false } });
+const fire = () => __subs.forEach(f => f());
+const doc = (p) => ({ set: async v => { if (window.__failWrites) throw { code: 'x' }; __docs[p] = JSON.parse(JSON.stringify(v)); fire(); }, delete: async () => { delete __docs[p]; fire(); }, onSnapshot: cb => { const f = () => cb(snap(p)); __subs.push(f); setTimeout(f, 20); } });
+const sample = async (prompt, o) => { window.__images = o.images.length; if (window.__fail) throw { code: window.__fail };
+  const half = __reply.slice(0, __reply.length >> 1); o.onText({ text: half, delta: half });
+  if (window.__hang) await new Promise((_, no) => o.signal.addEventListener('abort', () => no({ code: 'cancelled', text: half })));
+  await new Promise(r => setTimeout(r, 30)); return { text: __reply, truncated: false }; };
+sample.limits = async () => ({ images: { maxCount: 10 } }); sample.json = async () => __cover;
+window.claude = { use: async n => ({ sample, db: { doc, collection: c => ({ doc: i => doc(c + '/' + i), onSnapshot: cb => { const f = () => cb(colSnap(c)); __subs.push(f); setTimeout(f, 20); } }) }, downloads: { save: async f => { __saved.push(f); } } })[n] || null };
+"""
+
+
+def ean(digits, module=6, height=260):
+    par, bits = PAR[int(digits[0])], "101"
+    for d, p in zip(digits[1:7], par):
+        code = L[int(d)]
+        bits += code if p == "L" else "".join("10"[int(c)] for c in code)[::-1]
+    bits += "01010" + "".join("".join("10"[int(c)] for c in L[int(d)]) for d in digits[7:]) + "101"
+    im = Image.new("L", ((len(bits) + 24) * module, height + 60), 255)
+    g = ImageDraw.Draw(im)
+    for i, b in enumerate(bits):
+        if b == "1":
+            g.rectangle([(i + 12) * module, 30, (i + 13) * module - 1, 30 + height], fill=20)
+    return im
+
+
+def cover(digits, module=6, angle=0, blur=0, gray=False):
+    """A 12-megapixel 'back cover' with text-like clutter and a barcode at the lower right."""
+    im = Image.new("RGB", (3024, 4032), (118, 84, 60))
+    g = ImageDraw.Draw(im)
+    g.rectangle([250, 200, 2800, 3850], fill=(225, 214, 190))
+    for y in range(400, 2500, 70):
+        g.line([400, y, 2400 - (y * 37) % 500, y], fill=(60, 50, 50), width=18)
+    if digits:
+        b = ean(digits, module).convert("RGB")
+        im.paste(b, (2650 - b.width, 3650 - b.height))
+    if angle:
+        im = im.rotate(angle, expand=True, fillcolor=(118, 84, 60), resample=Image.BICUBIC)
+    if blur:
+        im = im.filter(ImageFilter.GaussianBlur(blur))
+    if gray:
+        im = im.point(lambda v: int(70 + v * 0.45))
+    out = io.BytesIO()
+    im.save(out, "JPEG", quality=85)
+    return {"name": "c.jpg", "mimeType": "image/jpeg", "buffer": out.getvalue()}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--shots")
+    ap.add_argument("--reply")
+    ap.add_argument("--photo")
+    a = ap.parse_args()
+
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *_):
+            pass
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(HERE)))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    url, bad, errs = f"http://127.0.0.1:{srv.server_port}/index.html", [], []
+
+    def check(name, ok, info=""):
+        print(("ok    " if ok else "FAIL  ") + name + (f"  {info}" if info and not ok else ""))
+        if not ok:
+            bad.append(name)
+
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+
+        def page(ctx, mock=True, reply=REPLY):
+            g = ctx.new_page()
+            g.set_default_timeout(8000)
+            g.on("pageerror", lambda e: errs.append(str(e)))
+            if mock:
+                g.add_init_script(MOCK % json.dumps(reply))
+            g.goto(url)
+            return g
+
+        def tab(g, t):
+            g.click(f'nav a[href="#{t}"]')
+            g.wait_for_timeout(60)
+
+        ctx = b.new_context(viewport={"width": 390, "height": 844})
+        g = page(ctx)
+
+        # logic
+        js = g.evaluate
+        check("ISBN-13 good / bad digit", js("[isbn13('978-0-531-10056-1'), isbn13('9780531100562')]") == ["9780531100561", None])
+        check("ISBN-10 converts, X digit", js("[isbn13('0531100561'), isbn13('080442957X'), isbn13('0531100562')]") == ["9780531100561", "9780804429573", None])
+        r = "{fee:15,ship:5.5,min:3,extra:3}"
+        check("decisions", js(f"[[14,'',2],[9.5,6.25,2],['','',2],[5,1,2],['',6,2],[0,'',2]].map(([sold,offer,paid])=>judge({{sold,offer,paid}},{r}).w)")
+              == ["List on eBay", "Trade in", "Check prices", "Leave it", "Trade in", "Leave it"])
+        check("title matching", js("[alike('Swallows & Martins','SWALLOWS AND MARTINS: an identification guide'),alike('Zoo','Zoology for all')]") == [1, 0])
+        check("CSV quoting and formulas", js("[cell('a,\"b\"'),cell('=1+1'),cell('-2.50')]") == ['"a,""b"""', "'=1+1", "-2.50"])
+        check("batches of 300", js("chunk([...Array(650).keys()],300).map(x=>x.length)") == [300, 300, 50])
+        check("odd lines skipped", js("parseShelf('Here you go:\\n1|A|B|S|\\nx|C|D|S|\\n1||e|S|\\n1|Cut').books.length") == 1)
+
+        # shelf scan
+        photo = cover("", 6)
+        check("empty state", g.is_visible("#shelfNone") and not g.is_visible("#shelfOne"))
+        g.set_input_files("#shelfFile", [photo])
+        g.wait_for_selector("#shelfOne:not([hidden])")
+        check("5 images sent", js("__images") == 5)
+        check("counts", [g.inner_text(x) for x in ("#c-all", "#c-pull", "#c-fix")] == ["6", "3", "1"])
+        check("markup shown as text", js("window.pwned") is None and "<b>markup</b>" in g.inner_text("#look"))
+        check("pins", g.locator(".pin").count() == 3)
+        g.click("#fixBox summary")
+        g.fill("#fix input", "The Ladies of Willow Creek")
+        g.click("[data-ok]")
+        check("title fixed", g.inner_text("#c-fix") == "0" and not g.is_visible("#fixBox"))
+        g.click("#look [data-skip]")
+        check("skip", g.inner_text("#c-pull") == "2")
+        g.click("#toast button")
+        check("skip undone", g.inner_text("#c-pull") == "3")
+        g.click("#restBox summary")
+        g.fill("#find", "willow")
+        check("find a title", g.locator("#rest li").count() == 1)
+        g.click("#rest [data-pull]")
+        check("pull by hand", g.inner_text("#c-pull") == "4")
+        g.fill("#find", "")
+        g.set_input_files("#shelfFile", [photo])
+        g.wait_for_function("document.querySelectorAll('#which option').length===2")
+        check("repeat picks not doubled", g.inner_text("#c-pull") == "0" and "Already on your pull list" in g.inner_text("#rest"))
+        js("window.__hang=1")
+        g.set_input_files("#shelfFile", [photo, photo])
+        g.wait_for_selector("#stop:visible")
+        g.wait_for_function("document.querySelector('#scanSt').innerText.includes('read so far')")
+        g.click("#stop")
+        g.wait_for_function("document.querySelector('#scanSt').innerText.includes('Stopped')")
+        check("stop keeps what was read", g.locator("#which option").count() == 3)
+        js("window.__hang=0;window.__fail='rate_limited'")
+        g.set_input_files("#shelfFile", [photo, photo])
+        g.wait_for_selector("#scanSt.err")
+        check("limit message", "at its limit" in g.inner_text("#scanSt"))
+        js("window.__fail=''")
+        for _ in range(2):
+            g.click("#delShelf")
+        check("delete shelves", g.locator("#which option").count() == 1)
+        tab(g, "pull")
+        check("pull list", g.locator("#pull li").count() == 4)
+        g.check("#pull input >> nth=0")
+        check("tick", g.locator("#pull li.done").count() == 1)
+
+        # barcodes
+        tab(g, "barcode")
+        I = "9780531100561"
+        for name, c in {"plain": cover(I), "small": cover(I, 4), "tilted 8": cover(I, 6, 8), "sideways": cover(I, 6, 90), "upside down": cover(I, 6, 180),
+                        "tilted 25": cover(I, 6, 25), "soft focus": cover(I, 6, 0, 2.5), "dim": cover(I, 6, 0, 0, True)}.items():
+            js("document.querySelector('#b-isbn').textContent='';document.querySelector('#backSt').hidden=true")
+            g.set_input_files("#backFile", [c])
+            g.wait_for_function("document.querySelector('#b-isbn').textContent||document.querySelector('#backSt').className.includes('err')")
+            check(f"barcode, {name}", g.inner_text("#b-isbn") == I, g.inner_text("#backSt"))
+        g.set_input_files("#backFile", [cover("0071831003997")])
+        g.wait_for_selector("#backSt.err")
+        check("store barcode refused", "not an ISBN" in g.inner_text("#backSt"))
+        g.click("#ask")
+        g.wait_for_function("document.querySelector('#backSt').innerText.includes('compare it')")
+        check("Claude reads ISBN-10, matches pull list", g.inner_text("#b-isbn") == I and g.input_value("#b-t") == "Swallows & Martins")
+        js("__cover.isbn='9780531100562'")
+        g.set_input_files("#backFile", [cover("")])
+        g.wait_for_selector("#ask:visible")
+        g.click("#ask")
+        g.wait_for_function("document.querySelector('#backSt').innerText.includes('fails the ISBN check')")
+        check("bad digit from Claude refused", True)
+        g.fill("#isbnIn", "123")
+        g.click("#typed button")
+        check("typed bad ISBN refused", "not a valid ISBN" in g.inner_text("#backSt"))
+        g.fill("#isbnIn", "0-531-10056-1")
+        g.click("#typed button")
+        check("typed ISBN-10", g.inner_text("#b-isbn") == I)
+        g.select_option("#b-pick", label="The Growth of Cities")
+        g.fill("#b-sold", "14")
+        g.fill("#b-paid", "2")
+        check("verdict", "List on eBay" in g.inner_text("#verdict") and "$4.40" in g.inner_text("#verdict"))
+        check("sold link", I in g.get_attribute("#l-sold", "href") and "LH_Sold=1" in g.get_attribute("#l-sold", "href"))
+        if a.shots:
+            g.screenshot(path=f"{a.shots}/barcode.png")
+        g.click("#add")
+        g.click("#noIsbn")
+        check("needs a title or ISBN", g.is_disabled("#add"))
+        g.fill("#b-t", "=The Cookie Cookbook")
+        g.click("#add")
+        tab(g, "cart")
+        check("cart", g.locator("#cart li").count() == 2 and "1 without an ISBN" in g.inner_text("#expNote"))
+        g.click("[data-part]")
+        g.click("#saveAll")
+        g.wait_for_timeout(50)
+        s = js("__saved.map(f=>f.data)")
+        check("ISBN file", s[0] == I + "\r\n", s)
+        check("full cart file", "The Growth of Cities" in s[1] and "'=The Cookie" in s[1] and "4.40" in s[1], s)
+        g.click("[data-edit] >> nth=0")
+        g.fill("#b-sold", "30")
+        tab(g, "cart")
+        check("edit updates cart", "$18.00" in g.inner_text("#cart"))
+        g.click("[data-rm] >> nth=1")
+        g.click("#toast button")
+        check("remove undone", g.locator("#cart li").count() == 2)
+        if a.shots:
+            g.screenshot(path=f"{a.shots}/cart.png")
+
+        # saving
+        g.wait_for_timeout(800)
+        d = js("__docs")
+        check("account copy", sum(k.startswith("cart/") for k in d) == 2 and sum(k.startswith("shelves/") for k in d) == 1, list(d))
+        js("window.__failWrites=1")
+        g.click("#rules summary")
+        g.fill("#r-fee", "20")
+        g.wait_for_function("document.querySelector('#sync').innerText.includes('Not saved')")
+        check("failed save is reported", True)
+        check("kept in browser", js("JSON.parse(localStorage['book-scanner-v1']).rules.fee") == "20")
+        g.close()
+        g = page(ctx)   # same browser, empty account: a different account state wins except unsent edits
+        g.wait_for_function("document.querySelector('#sync').innerText.includes('Saved to your account')")
+        g.wait_for_timeout(700)
+        check("unsent edit survives reload", g.evaluate("__docs['settings/main']?.fee") == "20" and g.input_value("#r-fee") == "20")
+        g.close()
+
+        # no Claude, no account
+        c2 = b.new_context(viewport={"width": 360, "height": 740}, color_scheme="dark")
+        g = page(c2, mock=False)
+        g.set_input_files("#shelfFile", [photo])
+        g.wait_for_selector("#scanSt.err")
+        check("works without Claude", "can't send photos" in g.inner_text("#scanSt") and "browser only" in g.inner_text("#sync"))
+        for t in ("shelf", "pull", "barcode", "cart"):
+            tab(g, t)
+            check(f"no sideways scroll, {t}", js_over(g) <= 0)
+        c2.close()
+
+        if a.reply and a.photo:   # a real reply over its real photo, for looking at
+            c3 = b.new_context(viewport={"width": 720, "height": 1500})
+            g = page(c3, reply=Path(a.reply).read_text(encoding="utf-8"))
+            g.set_input_files("#shelfFile", a.photo)
+            g.wait_for_selector("#shelfOne:not([hidden])")
+            g.wait_for_timeout(400)
+            check("real reply: no sideways scroll", js_over(g) <= 0)
+            js2 = "document.querySelector('#photo').style.maxHeight='none'"
+            g.evaluate(js2)
+            g.screenshot(path=f"{a.shots}/real.png", full_page=True)
+        check("no page errors", not errs, errs)
+        b.close()
+    print(f"\n{len(bad)} failed" if bad else "\nall passed")
+    raise SystemExit(bool(bad))
+
+
+def js_over(g):
+    return g.evaluate("document.documentElement.scrollWidth-innerWidth")
+
+
+if __name__ == "__main__":
+    main()
