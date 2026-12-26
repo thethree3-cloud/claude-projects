@@ -200,6 +200,14 @@ After the last book, write END| and the number of spines you could not read, suc
 const COVER_PROMPT = `This is a photo of a book, usually its back cover. Read only what is printed; never guess.
 Reply with only JSON: {"title": "as printed, or empty", "author": "or empty", "isbn": "the printed ISBN digits exactly as shown, or empty"}`;
 
+// The reader Alan chose: on full carts it lists three times as many books as the one the app picks by itself.
+const READER = { model: 'claude-sonnet-5-6', effort: 'medium' };
+// Readers sometimes leave the unsure mark or the author inside the title, and then no book database finds it.
+function tidy(b) {
+  if (/\s*\(U\)\s*$/i.test(b.t)) { b.t = b.t.replace(/\s*\(U\)\s*$/i, ''); b.u = 1; }
+  if (b.a.includes(' ') && b.t.toLowerCase().startsWith(b.a.toLowerCase() + ' ')) { const rest = b.t.slice(b.a.length).replace(/^[\s:,.-]+/, ''); if (rest.length > 3) b.t = rest; }
+  return b;
+}
 function parseShelf(text) {
   const books = [], count = {}; let unread = null;
   for (const line of String(text).split('\n')) {
@@ -210,7 +218,7 @@ function parseShelf(text) {
     const n = count[row] = (count[row] || 0) + 1, b = { r: row, n, t: f[1].slice(0, 160), a: (f[2] || '').slice(0, 100), u: f[3] === 'U' ? 1 : 0, st: '' };
     const p = (f.slice(4).join('|') || '').match(/^(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*(.*)$/);
     if (p) { b.x = Math.min(98, Math.max(2, +p[1])); b.y = Math.min(98, Math.max(2, +p[2])); b.why = p[3].slice(0, 120); b.st = 'pull'; }
-    books.push(b);
+    if (tidy(b).t) books.push(b); else count[row]--;
   }
   return { books, unread };
 }
@@ -570,10 +578,11 @@ async function run() {
     try {
       let imgs; try { imgs = await shot(file, [[0, 0, 1, 1], [0, 0, .56, .56], [.44, 0, .56, .56], [0, .44, .56, .56], [.44, .44, .56, .56]], 1600, .9, 3); } catch { throw { code: 'image_rejected' }; }
       const whole = imgs[0]; if (lim.images.maxCount < 5) imgs = [whole];
-      ctl = new AbortController(); let cut = false;
-      try { const r = await sample(SHELF_PROMPT, { images: imgs, signal: ctl.signal, onText: u => { warm(); text = u.text; status('scanSt', `${label()}: ${plural(parseShelf(text).books.length, 'book')} read so far`); } }); text = r.text; cut = r.truncated; }
+      ctl = new AbortController(); let cut = false, other = false;
+      try { const r = await sample(SHELF_PROMPT, { ...READER, images: imgs, signal: ctl.signal, onText: u => { warm(); text = u.text; status('scanSt', `${label()}: ${plural(parseShelf(text).books.length, 'book')} read so far`); } }); text = r.text; cut = r.truncated; other = r.modelApplied !== READER.model; }
       catch (e) { if (e?.code === 'refused') throw e; text = e?.text || text; if (!parseShelf(text).books.length) throw e; cut = true; keep(text, cut, whole, side); throw { ...e, code: e.code, kept: true }; }
       if (!keep(text, cut, whole, side)) problem = `${label()}: no spines found. Try closer, with less glare.`;
+      else if (other) problem = `${label()}: Sonnet 5.6 wasn't available, so another Claude read this and may have missed books. Compare it with the shelf.`;
     } catch (e) {
       if (e?.code === 'cancelled') { queue = []; problem = e.kept ? 'Stopped. The books read so far were kept.' : 'Stopped.'; break; }
       problem = `${label()}: ${errText(e)}${e?.kept ? ' The books read so far were kept.' : ''}`;
@@ -876,7 +885,7 @@ async function readCover(wantIsbn) {
   if (!coverFile) return; const run = coverRun, target = cur; $('ask').hidden = true; $('readCover').disabled = true; status('backSt', 'Claude is reading the cover');
   try {
     const sample = await use('sample'), lim = sample && await sample.limits().catch(() => null); if (!lim?.images) throw { code: 'images_unavailable' };
-    const r = await sample.json(COVER_PROMPT, { images: await shot(coverFile, [[0, 0, 1, 1]], 1600) });
+    const r = await sample.json(COVER_PROMPT, { ...READER, images: await shot(coverFile, [[0, 0, 1, 1]], 1600) });
     if (run !== coverRun || (!wantIsbn && cur !== target)) return;
     const t = String(r?.title || '').slice(0, 160), a = String(r?.author || '').slice(0, 100), i = isbn13(r?.isbn || '');
     if (wantIsbn) { if (!i) { status('backSt', r?.isbn ? `Claude read ${String(r.isbn).slice(0, 20)}, which fails the ISBN check. Compare it with the book and type it.` : 'No ISBN is printed there. Type it, or mark the book as having none.', true); return; } status('backSt', "Claude read this number, so compare it with the book."); landed(i, t, a); }

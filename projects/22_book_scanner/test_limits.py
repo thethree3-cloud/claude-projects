@@ -65,6 +65,16 @@ def main():
         g.wait_for_function("document.querySelector('#look').innerText.includes('makes $18.00')")
         check("and they work once BooksRun is back", g.inner_text("#offers") == "Check the other title with BooksRun" or "other 1 title" in g.inner_text("#offers"), g.inner_text("#offers"))
 
+        g, note, _ = scan("")
+        check("asks for the reader that sees most", g.evaluate("__asked") == ["claude-sonnet-5-6", "medium"] and not g.is_visible("#scanSt"), g.evaluate("__asked"))
+        g = b.new_context(viewport={"width": 360, "height": 780}).new_page()
+        g.add_init_script(MOCK % json.dumps(LINES))
+        g.add_init_script("window.__otherModel=1")
+        g.goto(f"http://127.0.0.1:{srv.server_port}/index.html")
+        g.set_input_files("#shelfFile", [str(photo)])
+        g.wait_for_function("document.querySelector('#scanSt').innerText.includes('another Claude read this')")
+        check("says when another Claude read the photo, and keeps the books", g.inner_text("#c-all") == "4", g.inner_text("#c-all"))
+
         g, note, _ = scan("window.__spent='kept'")
         check("kept for barcodes: says so", "to keep BooksRun lookups for your barcode scans" in note, note)
 

@@ -13,7 +13,8 @@
   const spent = u => { if (u) { web.use = u; web.show?.(); } };
 
   // ---- photos: Claude reads them on the server; the server picks the prompt and keeps the monthly limit
-  async function read(kind, { images = [], signal, onText } = {}) {
+  async function read(kind, o = {}) {
+    const { images = [], signal, onText } = o;                 // the server always uses its own model, the one the page asks for
     const f = new FormData(); images.forEach((b, i) => f.append('image', b, `${i}.jpg`));
     let text = '', end = null;
     try {
@@ -26,7 +27,7 @@
     } catch (e) { throw { ...(e?.code && typeof e.code === 'string' ? e : { code: signal?.aborted ? 'cancelled' : 'offline', say: 'The connection dropped while Claude was reading.' }), text }; }
     if (!end) throw { code: 'offline', say: 'The connection dropped while Claude was reading.', text };
     if (end.end !== 'ok') throw { code: end.end, say: end.say, text };
-    return { text, truncated: !!end.cut };
+    return { text, truncated: !!end.cut, modelApplied: o.model };
   }
   const sample = (_, o) => read('shelf', o);
   sample.limits = async () => ({ images: { maxCount: 5 }, webSearch: false });

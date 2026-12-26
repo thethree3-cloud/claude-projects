@@ -37,10 +37,10 @@ const doc = (p) => ({ set: async v => { if (window.__failWrites) throw { code: '
 const sample = async (prompt, o) => {
   if (o.webSearch) { window.__priceCalls = (window.__priceCalls || 0) + 1; if (window.__priceFail) throw { code: 'upstream_error' }; await new Promise(r => setTimeout(r, 20));
     return { text: prompt.split('\n').filter(l => /^\d+\. /.test(l)).map(l => { const n = parseInt(l); return l.includes('Growth') ? n + '|$8.00|14.00|ASKING|https://example.com/a"b' : l.includes('Swallows') ? n + '|9.33|9.33|SOLD|javascript:alert(1)' : n + '|NONE|NONE|ASKING|'; }).join('\n') }; }
-  window.__images = o.images.length; if (window.__fail) throw { code: window.__fail };
+  window.__images = o.images.length; window.__asked = [o.model, o.effort]; if (window.__fail) throw { code: window.__fail };
   const half = __reply.slice(0, __reply.length >> 1); o.onText({ text: half, delta: half });
   if (window.__hang) await new Promise((_, no) => o.signal.addEventListener('abort', () => no({ code: 'cancelled', text: half })));
-  await new Promise(r => setTimeout(r, 30)); return { text: __reply, truncated: false }; };
+  await new Promise(r => setTimeout(r, 30)); return { text: __reply, truncated: false, ...(window.__otherModel ? {} : { modelApplied: o.model }) }; };
 sample.limits = async () => ({ images: { maxCount: 10 }, webSearch: true }); sample.json = async () => __cover;
 const mcp = { callTool: async (srv, tool, input) => {
   (window.__mcp ??= []).push([srv, tool, input]); await new Promise(r => setTimeout(r, 15));
@@ -145,6 +145,8 @@ def main():
         check("title matching", js("[alike('Swallows & Martins','SWALLOWS AND MARTINS: an identification guide'),alike('Zoo','Zoology for all')]") == [1, 0])
         check("CSV quoting and formulas", js("[cell('a,\"b\"'),cell('=1+1'),cell('-2.50')]") == ['"a,""b"""', "'=1+1", "-2.50"])
         check("batches of 300", js("chunk([...Array(650).keys()],300).map(x=>x.length)") == [300, 300, 50])
+        t = js("parseShelf('1|Dean Koontz The City|Dean Koontz|S|\\n1|Mission to the Moon (U)||S|\\n1|(U)||U|\\n1|James Patterson|James Patterson|U|\\n1|Steve Jobs|Walter Isaacson|S|').books.map(b=>[b.t,b.a,b.u,b.n])")
+        check("author and unsure mark taken out of titles", t == [["The City", "Dean Koontz", 0, 1], ["Mission to the Moon", "", 1, 2], ["James Patterson", "James Patterson", 1, 3], ["Steve Jobs", "Walter Isaacson", 0, 4]], t)
         check("odd lines skipped", js("parseShelf('Here you go:\\n1|A|B|S|\\nx|C|D|S|\\n1||e|S|\\n1|Cut').books.length") == 1)
 
         check("changes made to one copy apply to another", js("(()=>{const a={b:[{t:1,s:''},{t:2}],x:1,y:{z:1}},m={b:[{t:1,s:'got'},{t:2}],y:{z:1},n:[1]},o={b:[{t:1,s:''},{t:2,s:'skip'}],x:1,y:{z:5}};return applyTo(o,changes(a,m))})()")
