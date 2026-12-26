@@ -66,7 +66,7 @@ nav a[aria-current]{color:var(--ink);border-top-color:var(--main)}
 .tickl{display:flex;gap:12px;align-items:center;color:var(--ink);font-size:16px;margin:0 0 12px}.tickl input{flex:none;margin:0!important}
 .acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}.acts button{flex:1;padding:10px 12px}
 </style></head><body>
-<header><div class="in"><h1>Book scanner<span id="ver"></span></h1><p id="sync" role="status">Loading your books</p></div></header>
+<header><div class="in"><h1>Book scanner<span id="ver"></span></h1><p id="sync" role="status">Loading your books</p><p id="awake" role="status" hidden></p></div></header>
 <main>
 <section id="v-shelf">
   <h2>Scan a shelf</h2>
@@ -414,8 +414,25 @@ async function askServer(tool, input) {
   try { r = await go(); } catch (e) { if (!e?.retryable) throw e; await new Promise(ok => setTimeout(ok, Math.min(60000, e.retryAfterMs || 3000 + Math.random() * 2000))); r = await go(); }
   if (!r?.payload || typeof r.payload !== 'object') throw { code: 'bad_reply' }; return r.payload;
 }
-let warmed = 0;                          // the server sleeps when idle; wake it while Claude reads the shelf
-function warm() { if (Date.now() - warmed > 240000) { warmed = Date.now(); askServer('value_isbn', { isbn: '0' }).catch(() => {}); } }
+// The price server sleeps after 5 idle minutes. ISBN 0 wakes it without looking anything up. The page does this when it opens,
+// while it is on screen, and while Claude reads a shelf, so a scan doesn't have to wait.
+let warmed = 0, waking = false;
+const awake = t => { $('awake').hidden = !t; $('awake').textContent = t; };
+async function warm() {
+  if (waking || Date.now() - warmed < 200000) return;
+  waking = true; const slow = setTimeout(() => awake('Waking up the price server. This can take a minute.'), 1500); let say = '';
+  for (let n = 0; n < 6; n++) {
+    try { await askServer('value_isbn', { isbn: '0' }); warmed = Date.now(); say = ''; break; }
+    catch (e) {
+      if (e?.code === 'no_mcp') { warmed = Date.now(); say = ''; break; }        // a scan explains this one
+      if (MERR[e?.code] && e.code !== 'server_unavailable') { warmed = Date.now(); say = offerErr(e); break; }
+      say = "The price server isn't answering. Check your signal.";
+      if (document.visibilityState !== 'visible') break;
+      await new Promise(ok => setTimeout(ok, 8000));
+    }
+  }
+  clearTimeout(slow); awake(say); waking = false;
+}
 const unoffered = () => shelves().filter(([id, s]) => id === view || Date.now() - s.at < 864e5).flatMap(([id, s]) => s.books.map((b, i) => ({ id, i, b })).filter(({ b }) => b.o === undefined && askable(b) && !b.dup && b.st !== 'skip'));
 let offering = false;
 function drawOffers() { const n = unoffered().length; $('offers').hidden = !n || offering; $('offers').textContent = `Check ${plural(n, 'title')} with BooksRun`; }
@@ -1005,11 +1022,12 @@ document.addEventListener('change', e => {
 $('photoImg').addEventListener('error', e => { const id = e.target.dataset.for; if (!photos[id] && S.shelves[id]) { lost[id] = 'gone'; e.target.removeAttribute('src'); if (id === view) drawPhoto(); } });
 $('typed').addEventListener('submit', e => { e.preventDefault(); const i = isbn13($('isbnIn').value); if (!i) { $('ask').hidden = true; status('backSt', 'That is not a valid ISBN. Check each digit.', true); return; } coverRun++; coverFile = null; $('isbnIn').value = ''; status('backSt', ''); landed(i); });
 addEventListener('hashchange', route); addEventListener('online', flush);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (busy) wake(); flush(); } else if (cam) stopCam(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (busy) wake(); flush(); warm(); } else if (cam) stopCam(); });
 setInterval(() => { if (Object.keys(S.dirty).length) flush(); }, 15000);   // a weak signal: keep trying
+setInterval(() => { if (document.visibilityState === 'visible') warm(); }, 20000);
 $('live').hidden = !navigator.mediaDevices?.getUserMedia; if (!$('live').hidden) $('backBtn').classList.remove('main'); else $('backBtn').classList.add('main');
 if (WEB) WEB.show = () => { const u = WEB.use; $('use').textContent = u ? ` and costs about 6 cents. Used ${usd(u.spent)} of this month's ${usd(u.limit)}` : ' and costs about 6 cents'; }; else $('ver').textContent = ' (test version)'; WEB?.show();
-const hot = window.claude?.hot, start = d => { if (d?.cur) cur = d.cur; if (d?.view) view = d.view; $('stop').hidden = $('priceStop').hidden = true; fillRules(); draw(); drawPrice(); route(); connect(); };
+const hot = window.claude?.hot, start = d => { if (d?.cur) cur = d.cur; if (d?.view) view = d.view; $('stop').hidden = $('priceStop').hidden = true; fillRules(); draw(); drawPrice(); route(); connect(); warm(); };
 hot?.snapshot?.(() => ({ cur, view })); hot?.ready ? hot.ready(start) : start(hot?.data);
 }
 </script></body></html>
