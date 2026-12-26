@@ -1,6 +1,6 @@
 // Lets the scanner page run outside Claude: the same window.claude calls, answered by this server (web.py).
 (() => {
-  const web = { use: null, show: null };
+  const web = { use: null, show: null, check: () => send('POST', '/api/watch', {}) };
   async function call(url, o = {}) {
     let r;
     try { r = await fetch(url, { ...o, headers: { 'X-Scanner': '1', ...o.headers } }); }

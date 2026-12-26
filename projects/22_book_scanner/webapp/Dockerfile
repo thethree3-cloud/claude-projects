@@ -8,7 +8,7 @@ COPY webapp/requirements.txt .
 RUN pip install -r requirements.txt
 COPY index.html zxing_reader.js /app/
 COPY server/prices.py /app/server/
-COPY webapp/web.py webapp/web.js ./
+COPY webapp/web.py webapp/watch.py webapp/web.js ./
 RUN useradd --create-home --uid 10001 app
 USER app
 EXPOSE 8000

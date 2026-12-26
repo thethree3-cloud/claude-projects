@@ -82,7 +82,7 @@ nav a[aria-current]{color:var(--ink);border-top-color:var(--main)}
     <div id="noPhoto" class="empty" hidden><p id="noPhotoT"></p><label class="btn wide pick">Add the photo back<input id="photoAgain" type="file" accept="image/*"></label></div>
     <div class="count"><div><b id="c-all"></b><span>books read</span></div><div><b id="c-buy"></b><span>worth buying</span></div><div><b id="c-pull"></b><span>worth a look</span></div><div><b id="c-fix"></b><span>to check</span></div></div>
     <p class="dim" id="missed"></p>
-    <h3>Worth a look</h3><p class="dim">Claude's picks, plus any title BooksRun may buy at a profit. A spine doesn't show the edition, so scan the barcode before you buy. Web prices are mostly asking prices.</p><button class="wide" id="offers" style="margin-bottom:12px"></button>
+    <h3>Worth a look</h3><p class="dim">Claude's picks, plus any title BooksRun may buy at a profit. Picks and likely textbooks are checked by themselves; the button checks the rest. A spine doesn't show the edition, so scan the barcode before you buy. Web prices are mostly asking prices.</p><button class="wide" id="offers" style="margin-bottom:12px"></button>
     <div class="status" id="offerSt" role="status" hidden><span></span></div><button class="wide" id="price" style="margin-bottom:12px"></button>
     <div class="status" id="priceSt" role="status" hidden><span></span><button id="priceStop">Stop</button></div><ul id="look"></ul>
     <details id="fixBox"><summary>Titles to check (<span id="fixN"></span>)</summary><p class="dim">Partly covered or hard to read. Correct any that matter.</p><ul id="fix"></ul></details>
@@ -117,9 +117,12 @@ nav a[aria-current]{color:var(--ink);border-top-color:var(--main)}
   </div>
 </section>
 <section id="v-pull" hidden>
+  <div id="upBox" hidden><h2>Went up since you saw them</h2><p class="dim">BooksRun pays more for these now. They may have sold, so go by the title.</p><ul id="ups"></ul></div>
   <h2>Take these off the shelf</h2><p class="dim">Books that didn't clear your profit are left out. In shelf order: rows count from the top, books from the left, and the count can be a few off.</p>
   <ul id="pull"></ul>
   <a class="btn main wide" href="#barcode" style="margin-top:14px">Scan the barcodes</a>
+  <h3>Price watch</h3><p class="dim" id="watchNote"></p>
+  <button class="wide" id="watchGo">Check prices now</button><p id="watchSt" role="status" style="margin:12px 0 0"></p>
 </section>
 <section id="v-barcode" hidden>
   <h2>Scan the back cover</h2><p class="dim">Hold the barcode flat and in focus, one book at a time.</p>
@@ -176,7 +179,7 @@ nav a[aria-current]{color:var(--ink);border-top-color:var(--main)}
 </section>
 </main>
 <div id="toast" role="status" hidden><span></span><button>Undo</button></div>
-<nav aria-label="Steps"><a href="#shelf">Shelf</a><a href="#daily">Daily</a><a href="#pull">Pull list</a><a href="#barcode">Barcode</a><a href="#cart">Cart</a><a href="#profit">Profit</a></nav>
+<nav aria-label="Steps"><a href="#shelf">Shelf</a><a href="#daily">Daily</a><a href="#pull" id="pullTab">Pull list</a><a href="#barcode">Barcode</a><a href="#cart">Cart</a><a href="#profit">Profit</a></nav>
 <script src="https://cdn.jsdelivr.net/npm/zxing-wasm@2.2.4/dist/iife/reader/index.js"></script>
 <script>
 // ---------- pure logic (also run by test_scanner.py) ----------
@@ -260,6 +263,19 @@ const gain = (b, r) => b.v > 0 ? b.v * (1 - num(r.fee) / 100) - num(r.ship) - nu
 const offerTop = b => Math.max(num(b.o?.g), num(b.bs?.p));
 const trade = (b, r) => offerTop(b) > 0 ? offerTop(b) - num(r.cost) : null;
 const tradeOk = (b, r) => { const t = trade(b, r); return t !== null && t >= tmin(r); };
+// The price watch, with the same rules as webapp/watch.py: up when an offer now covers the store price plus the smallest
+// trade-in profit and didn't before, or when it already did and climbed another $1. Returns what to remember.
+const least = r => Math.round((num(r.cost) + tmin(r)) * 100) / 100;
+function noteOffer(old, price, day, need, saved = 0) {
+  const it = old ? JSON.parse(JSON.stringify(old)) : { was: num(saved), h: [] }, was = it.was;
+  if (!it.h.length || it.h.at(-1)[1] !== price) it.h = [...it.h, [day, price]].slice(-40);
+  it.p = price; it.c = day;
+  if (price < need) { if (was >= need) it.was = price; delete it.up; }
+  else if (was < need ? price > was : price >= was + 1) { it.up = { from: was, to: price, d: day }; it.was = price; }
+  else if (it.up) it.up.to = price;
+  return it;
+}
+const isUp = (it, r) => !!it?.up && !it.up.x && it.p >= least(r);
 // One ISBN per book for a BookScouter file, best prospects first: scanned ones, then likely ones; no repeats.
 // rows: {isbn, exact, b (the shelf book), where}
 function fileRows(rows, r) {
@@ -268,6 +284,10 @@ function fileRows(rows, r) {
 }
 const tradeSure = (b, r) => b.o?.g > 0 && !b.u && !b.o.un && b.o.n <= b.o.c && b.o.lo - num(r.cost) >= tmin(r);
 const asked = b => b.t.replace(/\.{2,}|…/g, ' ').replace(/\s+/g, ' ').trim();      // the readable part of a title
+// Titles worth a lookup of their own: Claude's picks, ones you pulled or corrected, and likely textbooks and professional books.
+const SCHOOL = /\b(textbook|introduction to|intro to|introductory|principles of|fundamentals of|foundations of|essentials of|elements of|theory|\d+(st|nd|rd|th) ed(ition)?|edition|handbook|manual|practices? (in|of)|methods|analysis|statistics|calculus|algebra|geometry|physics|chemistry|\w*biology|genetics|ecology|geology|astronomy|early childhood|anatomy|physiology|nursing|clinical|medical|pharmacology|pathology|psychology|sociology|anthropology|economics|accounting|finance|marketing|management|engineering|programming|computer|networking|education|teaching|classroom|curriculum|criminal justice|constitutional|law|linguistics|grammar|writer|writing|composition|rhetoric|counseling|therapy|exam|certification|nclex|mcat|gre|gmat|lsat)\b/i;
+const PRESS = /\b(pearson|mcgraw|cengage|wadsworth|wiley|elsevier|mosby|saunders|lippincott|springer|routledge|prentice|addison|houghton|macmillan learning|bedford|norton|sage|jones (and|&) bartlett|f\.? ?a\.? davis|o'reilly|university press|oxford|cambridge|crc)\b/i;
+const likely = b => b.why !== undefined || !!b.hand || !!b.was || b.st === 'pull' || SCHOOL.test(b.t) || PRESS.test(`${b.a} ${b.t}`);
 const askable = b => !b.u || words(asked(b)).length > 1;       // one word of a half-read title would match anything
 function offerOf(t, x) {                  // one value_titles result, checked and trimmed for saving
   if (x?.status !== 'ok' || !x.best) { const i = isbn13(x?.isbn || ''); return { s: String(x?.status || 'no_offer').slice(0, 20), ...(i ? { i } : {}) }; }
@@ -353,27 +373,28 @@ const use = n => (window.claude?.use ? window.claude.use(n) : Promise.resolve(nu
 const WEB = window.claude?.web || null, ACCT = WEB ? 'your shared list' : 'your account';   // the web app (webapp/) supplies window.claude itself
 const photos = {}, lost = {};            // shelf id -> blob URL while this visit lasts; the saved copy is s.img. lost: could not be shown or saved
 const BOOK_KINDS = ['Textbook', 'Professional or technical', 'History', 'Cookbook', 'Crafts and hobbies', 'Religion', 'Children\'s', 'Fiction', 'Other nonfiction', 'Not sure'];
-let S = { shelves: {}, cart: {}, rules: { ...RULES }, dirty: {}, base: {} }, cur = null, view = null, coverFile = null, undo = null, toastT;
+let S = { shelves: {}, cart: {}, rules: { ...RULES }, watch: { items: {} }, dirty: {}, base: {} }, cur = null, view = null, coverFile = null, undo = null, toastT;
 
 // ---------- saving: this browser at once, the account behind it ----------
 const LS = 'book-scanner-v1', cols = {}; let flushing = false, saveT, online = false;
 try { const o = JSON.parse(localStorage.getItem(LS)); if (o?.shelves) S = { ...S, ...o, rules: { ...RULES, ...o.rules } }; } catch {}
 const local = () => { try { localStorage.setItem(LS, JSON.stringify(S)); } catch {} };
 const note = t => $('sync').textContent = t;
+const ONE = ['rules', 'watch'];          // kept as one document each; shelves and cart are one per item
 function put(kind, id, val) {            // val null = delete
-  const k = kind + '/' + id, was = kind === 'rules' ? S.rules : S[kind][id];
+  const k = kind + '/' + id, was = ONE.includes(kind) ? S[kind] : S[kind][id];
   if (!(k in S.dirty)) { if (was) S.base[k] = was; else delete S.base[k]; }   // the saved copy these edits started from
-  if (kind === 'rules') S.rules = val; else if (val === null) delete S[kind][id]; else S[kind][id] = val;
+  if (ONE.includes(kind)) S[kind] = val; else if (val === null) delete S[kind][id]; else S[kind][id] = val;
   S.dirty[k] = uid(); local(); clearTimeout(saveT); saveT = setTimeout(flush, 500);
 }
 async function flush() {
   if (!online || flushing) return; flushing = true;
   try {
     let k; while ((k = Object.keys(S.dirty)[0])) {
-      const mark = S.dirty[k], [kind, id] = k.split('/'), ref = kind === 'rules' ? cols.rules : cols[kind].doc(id), v = kind === 'rules' ? S.rules : S[kind][id];
+      const mark = S.dirty[k], [kind, id] = k.split('/'), one = ONE.includes(kind), ref = one ? cols[kind] : cols[kind].doc(id), v = one ? S[kind] : S[kind][id];
       const base = S.base[k]; let kept = true;
       if (v === undefined) await ref.delete(); else if (base && ref.merge) kept = await ref.merge(clone(v), clone(base)); else await ref.set(clone(v));
-      if (kept === false && kind === 'rules') kept = await ref.set(clone(v));     // nobody has saved settings yet
+      if (kept === false && one) kept = await ref.set(clone(v));     // nobody has saved settings yet
       if (kept === false) { const x = S[kind][id]; toast(`The other phone removed ${x?.t || x?.name || 'that book'}, so your last change to it wasn't kept.`); delete S[kind][id]; delete S.dirty[k]; delete S.base[k]; local(); draw(); continue; }   // the other phone deleted it
       if (S.dirty[k] === mark) { delete S.dirty[k]; delete S.base[k]; } else if (v) S.base[k] = v; else delete S.base[k]; local();
     }
@@ -384,7 +405,7 @@ async function flush() {
 async function connect() {
   const db = await use('db');
   if (!db) { note('Saved in this browser only'); return; }
-  cols.shelves = db.collection('shelves'); cols.cart = db.collection('cart'); cols.rules = db.doc('settings/main');
+  cols.shelves = db.collection('shelves'); cols.cart = db.collection('cart'); cols.rules = db.doc('settings/main'); cols.watch = db.doc('settings/watch');
   const late = setTimeout(() => note('Still connecting. Saved in this browser.'), 10000), fail = () => { clearTimeout(late); note('Saved in this browser only'); };
   const seen = new Set(), ready = k => { seen.add(k); if (seen.size === 3 && !online) { clearTimeout(late); online = true; note(`Saved to ${ACCT}`); flush(); } };
   for (const kind of ['shelves', 'cart']) cols[kind].onSnapshot(q => {
@@ -395,6 +416,7 @@ async function connect() {
     const changed = JSON.stringify(sorted(next)) !== JSON.stringify(sorted(S[kind]));
     S[kind] = next; if (kind === 'cart' && cur && next[cur.id]) Object.assign(cur, clone(next[cur.id])); local(); if (changed) draw(); ready(kind);
   }, fail);
+  cols.watch.onSnapshot(d => { if (d.metadata?.fromCache || !d.exists || S.dirty['watch/main']) return; S.watch = { items: {}, ...clone(d.data()) }; local(); drawWatch(); }, () => {});
   cols.rules.onSnapshot(d => { if (d.metadata?.fromCache) return; if (d.exists && !S.dirty['rules/main']) { S.rules = { ...RULES, ...d.data() }; local(); fillRules(); draw(); } ready('rules'); }, fail);
 }
 const sorted = o => { if (!o || typeof o !== 'object' || Array.isArray(o)) return Array.isArray(o) ? o.map(sorted) : o; const r = {}; for (const k of Object.keys(o).sort()) r[k] = sorted(o[k]); return r; };
@@ -433,22 +455,31 @@ async function warm() {
   }
   clearTimeout(slow); awake(say); waking = false;
 }
-const unoffered = () => shelves().filter(([id, s]) => id === view || Date.now() - s.at < 864e5).flatMap(([id, s]) => s.books.map((b, i) => ({ id, i, b })).filter(({ b }) => b.o === undefined && askable(b) && !b.dup && b.st !== 'skip'));
+// Google and BooksRun both have daily limits, so only likely books are checked by themselves: Claude's picks, ones you
+// pulled, and titles that look like textbooks. The rest wait for a tap. A daily cart still gets every ISBN for BookScouter.
+const PENDING = ['isbn', 'limit'], waits = b => b.o === undefined || PENDING.includes(b.o.s) || b.o.s === 'later' && b.o.d !== day();
+const unoffered = () => shelves().filter(([id, s]) => id === view || Date.now() - s.at < 864e5).flatMap(([id, s]) => s.books.map((b, i) => ({ id, i, b, cart: s.day === day() })).filter(({ b }) => waits(b) && askable(b) && !b.dup && b.st !== 'skip'));
+const first = () => unoffered().filter(p => likely(p.b));
+const offerBtn = L => { const n = L.filter(p => likely(p.b)).length; return n ? `Check ${plural(n, 'likely title')} with BooksRun` : `Check the other ${plural(L.length, 'title')} with BooksRun`; };
 let offering = false;
-function drawOffers() { const n = unoffered().length; $('offers').hidden = !n || offering; $('offers').textContent = `Check ${plural(n, 'title')} with BooksRun`; }
-async function checkOffers(tries = 0) {
-  if (offering) return; const todo = unoffered(); if (!todo.length) { status('offerSt', ''); return; }
-  offering = true; drawOffers(); let done = 0, problem = ''; const jobs = chunk(todo, 25);
-  const say = () => status('offerSt', `Checking BooksRun offers: ${done} of ${todo.length} done`); say();
+function drawOffers() { const L = unoffered(); $('offers').hidden = !L.length || offering; $('offers').textContent = offerBtn(L); }
+async function checkOffers(rest = false, tries = 0) {      // rest: you asked for the unlikely ones too
+  if (offering) return;
+  const todo = [...(rest && !first().length ? unoffered() : first()).map(p => ({ ...p, offers: true })), ...(rest ? [] : unoffered().filter(p => p.cart && !likely(p.b) && !p.b.o).map(p => ({ ...p, offers: false })))];
+  if (!todo.length) { status('offerSt', ''); drawOffers(); return; }
+  offering = true; drawOffers(); let done = 0, problem = '', daily = false, out = null, bad = 0; const jobs = [...chunk(todo.filter(p => p.offers), 8), ...chunk(todo.filter(p => !p.offers), 8)], was = todo.length;
+  const say = () => status('offerSt', `Checking ${todo[0].offers ? 'BooksRun offers' : 'ISBNs'}: ${done} of ${todo.length} done`); say();
   const work = async () => {
     let job; while (!problem && (job = jobs.shift())) try {
-      const { results } = await askServer('value_titles', { books: job.map(({ b }) => ({ title: asked(b), author: b.a })) });
+      if (out) { job = job.filter(p => p.cart && !p.b.o); if (!job.length) continue; }       // no offers left: a daily cart still needs its ISBNs
+      const { results } = await askServer('value_titles', { books: job.map(({ b, offers }) => ({ title: asked(b), author: b.a, ...(offers && !out ? {} : { offers: false }) })) });
       if (!Array.isArray(results) || results.length !== job.length) throw { code: 'bad_reply' };
       const next = {};
       for (const [k, p] of job.entries()) {
-        const x = results[k]; if (x?.status === 'error') { problem = `Some offers could not be checked. ${String(x.message || '').slice(0, 80)}.`; continue; }
+        const x = results[k]; if (x?.status === 'error') { bad++; daily ||= !!x.daily; problem = `Some offers could not be checked. ${String(x.message || '').slice(0, 80)}.`; continue; }
+        if (x?.status === 'limit') out = x.kept && out !== 'limit' ? 'kept' : 'limit';
         const s = next[p.id] ??= S.shelves[p.id] && clone(S.shelves[p.id]), b = s?.books[p.i]; if (b?.t !== p.b.t) continue;
-        b.o = offerOf(b.t, x);
+        b.o = offerOf(b.t, x); if (b.o.s === 'later') b.o.d = day();
         if (!b.st && tradeOk(b, S.rules) && picks().some(q => q.id !== p.id && q.s.day === s.day && dayOf(q.s.at) === dayOf(s.at) && key(q.b.t) === key(b.t))) b.dup = 1;
       }
       for (const id in next) if (next[id]) put('shelves', id, next[id]);
@@ -456,10 +487,18 @@ async function checkOffers(tries = 0) {
     } catch (e) { problem = offerErr(e); }
   };
   await Promise.all([work(), work()]);
-  if (/limit reached/i.test(problem) && tries < 4) {        // Google allows only so many lookups a minute; a full bookcase can need more
-    status('offerSt', `${plural(unoffered().length, 'title')} left. Google's per-minute limit was reached, so this carries on in a minute.`);
-    await new Promise(ok => setTimeout(ok, window.limitWait || 61000)); offering = false; return checkOffers(tries + 1);
+  const GOOGLE = "Google's daily lookup limit is used up. It resets around 1 AM Utah time.", KEPT = 'Your photos and titles are saved. Barcodes and the BookScouter app still work.';
+  if (/limit reached/i.test(problem) && !daily && tries < 4) {        // Google also allows only so many lookups a minute
+    if (tries && bad >= was) daily = true;                            // waited, and still nothing got through: it is the daily limit
+    else {
+      status('offerSt', `${plural(todo.length - done + bad, 'title')} left. Google's per-minute limit was reached, so this tries again in a minute.`);
+      await new Promise(ok => setTimeout(ok, window.limitWait || 61000)); offering = false; return checkOffers(rest, tries + 1);
+    }
   }
+  const left = first().length || unoffered().length;
+  if (daily) problem = `${GOOGLE} ${plural(left, 'title')} not checked. ${KEPT}`;
+  else if (!problem && out === 'limit') problem = `BooksRun's lookup limit is reached, so ${plural(left, 'title')} ${left === 1 ? 'has' : 'have'} no offer yet. Your photos and titles are saved. Use the BookScouter app for barcodes until it resets.`;
+  else if (!problem && out === 'kept') problem = `Stopped with ${plural(left, 'title')} left, to keep BooksRun lookups for your barcode scans. Check the rest tomorrow.`;
   offering = false; status('offerSt', problem, !!problem); drawOffers(); drawDay();
 }
 let brMsg = '';
@@ -605,7 +644,9 @@ function recall(books) {
     if (b.u && !p.b.u) { b.t = p.b.t; b.u = 0; }                 // read before, or corrected by you
     const od = p.b.od || p.at;                                  // when the prices were really looked up
     if (Date.now() - od < 2592e6) { b.od = od; for (const k of ['o', 'v', 'lo', 'sold', 'url', 'bs']) if (p.b[k] !== undefined && p.b[k] !== null) b[k] = clone(p.b[k]); }
-    if (p.b.st === 'skip' && !p.got) b.st = 'skip';
+    const w = S.watch.items[b.o?.i];                            // the price watch may have a newer offer
+    if (w && Date.parse(w.c) > od) { b.o.g = w.p; b.o.lo = Math.min(num(b.o.lo), w.p); b.od = Date.parse(w.c); }
+    if (p.b.st === 'skip' && !p.got && !isUp(w, S.rules)) b.st = 'skip';
   }
 }
 const seenNote = b => b.seen ? `Seen ${b.seen.now ? 'earlier today' : b.seen.d}, ${b.seen.got ? 'picked one up' : b.dup ? 'already on your pull list' : 'left it'}` : '';
@@ -655,7 +696,7 @@ function scoutTag(b, scanned) {          // scanned: the ISBN read from this cop
 }
 const tradeTag = (b, scanned) => scoutTag(b, scanned) + runTag(b);
 function runTag(b) {
-  const o = b.o; if (!o) return ''; if (!(o.g > 0)) return `<small>${o.s === 'no_isbn' ? 'No ISBN found, so no BooksRun offer' : o.s === 'no_match' ? 'BooksRun: title not matched' : 'No BooksRun offer'}</small>`;
+  const o = b.o; if (!o) return ''; if (!(o.g > 0)) return `<small>${o.s === 'no_isbn' ? 'No ISBN found, so no BooksRun offer' : o.s === 'limit' ? "BooksRun's limit was reached, so no offer yet" : o.s === 'isbn' || o.s === 'later' ? 'Not checked with BooksRun yet' : o.s === 'no_match' ? 'BooksRun: title not matched' : 'No BooksRun offer'}</small>`;
   if (o.g - num(S.rules.cost) < tmin(S.rules)) return `<small>BooksRun pays ${usd(o.g)} at most</small>`;
   if (tradeSure(b, S.rules)) return `<small>Trade in, makes ${usd(o.lo - num(S.rules.cost))} or more</small>`;
   return `<small>Trade in, up to ${usd(o.g)}. ${o.y ? `That is the ${esc(o.y)} edition. ` : ''}Another can be as low as ${usd(o.lo)}.${b.u ? ' Title unsure, so check the spine first.' : ''}${o.un ? ' Several books share this title.' : ''} Scan the barcode.</small>`;
@@ -717,7 +758,7 @@ function drawDay() {
   const best = b => Math.max(gain(b, S.rules) ?? -1e9, trade(b, S.rules) ?? -1e9), L = R.filter(x => (isPick(x.b) && (buy(x.b) !== false || tradeOk(x.b, S.rules)))).sort((x, y) => best(y.b) - best(x.b));
   $('dayOut').hidden = $('dayPull').hidden = !D.length; $('scoutBox').hidden = !shelves().length && !Object.keys(S.cart).length; $('d-all').textContent = R.length; $('d-isbn').textContent = F.length; $('d-look').textContent = L.length;
   $('dayPhotos').innerHTML = D.map(([id, s]) => `<li><div><b>${esc(s.name)}</b><small>${dayPlace(id, s).label}. ${plural(s.books.length, 'book')}${s.unread ? `, ${s.unread} not readable` : ''}${s.cut ? '. Stopped early' : ''}</small></div><button data-open="${esc(id)}" aria-label="Open ${esc(s.name)}">Open</button><button data-drop="${esc(id)}" aria-label="Delete ${esc(s.name)}">Delete</button></li>`).join('');
-  const left = unoffered().filter(p => S.shelves[p.id].day === day()).length; $('dayCheck').hidden = !left || offering || busy; $('dayCheck').textContent = `Check ${plural(left, 'title')} with BooksRun`;
+  const left = unoffered().filter(p => p.cart); $('dayCheck').hidden = !left.length || offering || busy; $('dayCheck').textContent = offerBtn(left);
   const sure = F.filter(x => x.exact).length, none = R.filter(x => !x.isbn && !x.b.dup && x.b.st !== 'skip').length;
   $('dayNote').textContent = !F.length ? 'ISBNs show up here once the titles are checked.' : `${plural(F.length, 'ISBN')}, best prospects first${files.length > 1 ? `, split into ${files.length} files of up to ${per}` : ''}. ${sure} scanned from a barcode; the other ${F.length - sure} are likely editions, since a spine doesn't show which one it is.${none ? ` ${plural(none, 'book')} left out because no ISBN was found.` : ''}${R.some(x => x.b.seen && !x.b.seen.now) ? ` ${plural(R.filter(x => x.b.seen && !x.b.seen.now).length, 'book')} seen on an earlier day.` : ''}`;
   $('dayParts').innerHTML = files.map((f, n) => `<button class="main" data-daypart="${n}">Save ${files.length > 1 ? `file ${n + 1}, ` : ''}${plural(f.length, 'ISBN')}</button>`).join(''); $('dayKey').hidden = !R.length;
@@ -742,6 +783,39 @@ function drawPull() {
   const P = pulls(), many = new Set(P.map(p => p.id)).size > 1; let last = '';
   $('pull').innerHTML = P.map(({ id, i, b, s }) => { const h = many && last !== id ? `<li class="one"><b>${esc(s.name)}</b></li>` : ''; last = id;
     return h + `<li class="${b.st === 'got' ? 'done' : ''}"><input type="checkbox" id="g-${esc(id)}-${i}" data-got="${i}" data-s="${esc(id)}" ${b.st === 'got' ? 'checked' : ''}><label for="g-${esc(id)}-${i}" style="color:inherit;font-size:16px"><b>${esc(b.t)}</b><small>${[place(b), b.a].filter(Boolean).map(esc).join('. ')}</small></label><button data-skip="${i}" data-s="${esc(id)}" aria-label="Skip ${esc(b.t)}">Skip</button></li>`; }).join('') || '<li class="one">Nothing to pull yet. Scan a shelf first.</li>';
+}
+
+// ---------- price watch: the web app checks every morning (webapp/watch.py); here it checks when asked ----------
+function watched() {
+  const out = new Map(), cut = Date.now() - 2592e6, done = new Set(Object.values(S.cart).map(c => c.src));
+  for (const [, c] of cartL()) if (c.isbn && c.at > cut) { const k = c.cond || 'g'; out.set(c.isbn, { t: c.t, w: 'In your cart', e: 1, k, saved: num(c.br?.[k]) }); }
+  for (const [id, s] of shelves()) if (s.at > cut) s.books.forEach((b, i) => { if (b.o?.i && !PENDING.includes(b.o.s) && b.st !== 'got' && !done.has(id + '/' + i) && !out.has(b.o.i)) out.set(b.o.i, { t: b.t, w: `${s.name}, row ${b.r}, book ${b.n}`, e: 0, k: 'g', saved: num(b.o.g) }); });
+  return new Map([...out].sort(([, a], [, b]) => b.e - a.e || b.saved - a.saved));
+}
+const ups = () => Object.entries(S.watch.items).filter(([, w]) => isUp(w, S.rules)).sort(([, a], [, b]) => b.p - a.p);
+let watching = false;
+function drawWatch() {
+  const U = ups(), W = S.watch, n = watched().size, g = W.going && Date.now() - W.going[2] < 6e5 ? W.going : null, when = W.at ? new Date(W.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+  $('upBox').hidden = !U.length; $('pullTab').textContent = 'Pull list' + (U.length ? ` (${U.length})` : '');
+  $('ups').innerHTML = U.map(([isbn, w]) => `<li class="two2"><div><b>${esc(w.t || isbn)}</b><small>${esc(w.w)}. ISBN ${esc(isbn)}</small>${w.e ? word('trade', 'Buy') : word('trade maybe', 'Maybe')}<small>BooksRun went from ${usd(w.up.from)} to ${usd(w.p)}, makes ${usd(w.p - num(S.rules.cost))}.${w.e ? '' : ' Likely edition, so scan the barcode.'}</small></div><button data-updone="${esc(isbn)}" aria-label="Done with ${esc(w.t || isbn)}">Done</button></li>`).join('');
+  $('watchNote').textContent = `${n ? `Watching ${plural(n, 'book')} seen in the last 30 days.` : 'Books with an ISBN are watched for 30 days after you scan them.'} ${WEB ? 'BooksRun is checked every morning after 6.' : 'This test version checks 40 books each time you tap the button. The web app checks them all every morning.'}${W.mail ? ' Climbs are emailed too.' : ''}`;
+  $('watchGo').hidden = !n || watching || !!g;
+  $('watchSt').textContent = g ? `Checking BooksRun: ${g[0]} of ${g[1]} done` : watching ? $('watchSt').textContent : [when && `Last checked ${when}.`, W.problem && `${W.problem}.`].filter(Boolean).join(' ');
+}
+async function checkWatch() {
+  if (watching) return; watching = true; const say = t => $('watchSt').textContent = t; let end = ''; $('watchGo').hidden = true;
+  try {
+    if (WEB) { end = (await WEB.check()).say; }
+    else {
+      const today = day(), books = watched(), all = [...books].sort(([a], [b]) => (S.watch.items[a]?.c === today) - (S.watch.items[b]?.c === today)).slice(0, 40), jobs = [...all], got = {}; let n = 0, bad = null; say(`Checking BooksRun: 0 of ${all.length} done`);
+      const work = async () => { let j; while (!bad && (j = jobs.shift())) try { const r = await askServer('value_isbn', { isbn: j[0] }); if (r.status === 'error') throw { say: `BooksRun could not be checked. ${String(r.message || '').slice(0, 80)}.` }; got[j[0]] = num(r.offer?.[{ a: 'average', g: 'good', n: 'new' }[j[1].k]]); say(`Checking BooksRun: ${++n} of ${all.length} done`); } catch (e) { bad = e; } };
+      await Promise.all([work(), work()]);
+      const items = {}, need = least(S.rules); for (const [i, w] of Object.entries(S.watch.items)) if (books.has(i)) items[i] = w;
+      for (const i in got) { const b = books.get(i); items[i] = { ...noteOffer(items[i], got[i], today, need, b.saved), t: b.t, w: b.w, e: b.e }; }
+      put('watch', 'main', { ...S.watch, items, at: Date.now() }); const u = ups().length; end = bad ? offerErr(bad) : `Checked ${plural(n, 'book')}. ${u ? `${u} went up enough to buy.` : 'None went up enough to buy.'}`;
+    }
+  } catch (e) { end = offerErr(e); }
+  watching = false; drawWatch(); if (end) say(end);
 }
 
 // ---------- barcodes ----------
@@ -946,7 +1020,7 @@ const copyText = (t, m) => navigator.clipboard.writeText(t).then(() => toast(m),
 const fillRules = () => { for (const i of document.querySelectorAll('[data-r]')) if (document.activeElement !== i) i.value = S.rules[i.dataset.r] ?? (i.dataset.r === 'tmin' ? S.rules.min : ''); };
 
 // ---------- wiring ----------
-function draw() { drawShelf(); drawDay(); drawPull(); drawCart(); drawStack(); drawProfit(); if (cur) drawBook(); }
+function draw() { drawShelf(); drawDay(); drawPull(); drawWatch(); drawCart(); drawStack(); drawProfit(); if (cur) drawBook(); }
 function route() {
   if (cam) { stopCam(); $('camNote').textContent = ''; } const h = location.hash.slice(1), v = ['shelf', 'daily', 'pull', 'barcode', 'cart', 'profit'].includes(h) ? h : 'shelf'; if (v === 'profit') drawProfit();
   for (const s of document.querySelectorAll('main>section')) s.hidden = s.id !== 'v-' + v;
@@ -962,13 +1036,15 @@ document.addEventListener('click', e => {
   else if (d.drop) dropShelf(d.drop, 'Photo deleted');
   else if (d.daypart) { const F = chunk(fileRows(dayRows(), S.rules), Math.max(1, Math.floor(num(S.rules.batch)) || 300)); save(`bookscouter-${day()}${F.length > 1 ? '-' + (+d.daypart + 1) : ''}.csv`, F[d.daypart].map(x => x.isbn).join('\r\n') + '\r\n'); }
   else if (b.id === 'dayKey') save(`book-cart-list-${day()}.csv`, [['ISBN', 'ISBN from', 'Title', 'Author', 'Where', 'BooksRun, Good', 'Web price'], ...dayRows().map(x => [x.isbn, x.isbn ? x.exact ? 'barcode' : 'likely edition' : 'none found', x.b.t, x.b.a, x.where, x.b.o?.g ?? '', x.b.v ?? ''])].map(q => q.map(cell).join(',')).join('\r\n') + '\r\n');
-  else if (b.id === 'dayCheck') checkOffers();
+  else if (b.id === 'dayCheck') checkOffers(true);
   else if (d.pull) { const i = +d.pull, was = S.shelves[sid].books[i].st; setBook(sid, i, { st: 'pull', hand: 1 }); draw(); toast('Added to your pull list', () => S.shelves[sid] && setBook(sid, i, { st: was, hand: 0 })); }
   else if (d.ok) { const t = $('fx-' + d.ok).value.trim(); if (t) { const fresh = t !== S.shelves[view].books[+d.ok].t; const old = S.shelves[view].books[+d.ok]; setBook(view, +d.ok, { t, u: 0, ...(fresh ? { was: old.was || old.t, o: undefined, v: undefined } : {}) }); draw(); if (fresh) checkOffers(); } }
   else if (b.id === 'scoutGo') { if ($('scoutText').value.trim()) loadScout($('scoutText').value); }
   else if (d.stack) { const x = stack.find(q => q.c.id === d.stack); setFast(false); coverRun++; coverFile = null; brMsg = soldMsg = ''; cur = { ...clone(S.cart[d.stack] || x.c), id: d.stack }; drawBook(); $('bk').scrollIntoView({ block: 'start' }); }
   else if (d.again) fastCheck(stack.find(q => q.c.id === d.again));
   else if (b.id === 'stackClear') { stack = []; drawStack(); }
+  else if (b.id === 'watchGo') checkWatch();
+  else if (d.updone) { const w = clone(S.watch); if (w.items[d.updone]?.up) { w.items[d.updone].up.x = 1; put('watch', 'main', w); drawWatch(); toast('Taken off the list', () => { const v = clone(S.watch); if (v.items[d.updone]?.up) { delete v.items[d.updone].up.x; put('watch', 'main', v); drawWatch(); } }); } }
   else if (b.id === 'bought') { const L = cartL(); for (const [id, c] of L) put('cart', id, { ...c, own: Date.now() }); draw(); toast(`${plural(L.length, 'book')} moved to Bought`, () => { for (const [id, c] of L) if (S.cart[id]) put('cart', id, c); }); }
   else if (d.sell) startSale(d.sell);
   else if (b.id === 'sellNo') { selling = null; drawOwn(); }
@@ -981,7 +1057,7 @@ document.addEventListener('click', e => {
   else if (b.id === 'saveAll') save(`book-cart-${day()}.csv`, [['Title', 'Author', 'ISBN', 'Store price', 'eBay sold for', 'Trade-in offer', 'Decision', 'Profit', 'Status', 'How it sold', 'Kind', 'Money received', 'Real profit'], ...allBooks().map(([, c]) => { const v = judge(c, S.rules), q = c.sale; return [c.t, c.a, c.isbn, c.paid, c.sold, c.offer, v.w, v.p === null ? '' : v.p.toFixed(2), q ? 'Sold' : c.own ? 'Bought' : 'In cart', q ? HOW[q.k] : '', q?.kind || '', q ? num(q.got).toFixed(2) : '', q ? made(c).toFixed(2) : '']; })].map(r => r.map(cell).join(',')).join('\r\n') + '\r\n');
   else if (b.id === 'copy') copyText(isbns().join('\n'), 'ISBNs copied');
   else if (b.id === 'copyOne') copyText(cur.isbn, 'ISBN copied');
-  else if (b.id === 'offers') checkOffers();
+  else if (b.id === 'offers') checkOffers(true);
   else if (b.id === 'brGo') fetchOffer(cur);
   else if (b.id === 'soldGo') fetchSold(cur);
   else if (b.id === 'price') checkPrices();
@@ -999,7 +1075,7 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => {
   const t = e.target, d = t.dataset;
   if (d.b && cur) { cur[d.b] = t.value; if (d.b === 't') { links(); drawSold(); } drawVerdict(); touch(); }
-  else if (d.r) { put('rules', 'main', { ...S.rules, [d.r]: t.value }); fillRules(); drawProfit(); drawCart(); drawShelf(); drawDay(); drawPull(); drawPrice(); if (cur) drawVerdict(); }
+  else if (d.r) { put('rules', 'main', { ...S.rules, [d.r]: t.value }); fillRules(); drawProfit(); drawCart(); drawShelf(); drawDay(); drawPull(); drawWatch(); drawPrice(); if (cur) drawVerdict(); }
   else if (t.id === 'm-sold' || t.id === 'm-offer') drawProfit();
   else if (t.id === 'find') drawRest();
 });

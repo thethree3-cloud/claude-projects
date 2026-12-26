@@ -32,6 +32,7 @@ names = ["GOOGLE_BOOKS_API_KEY", "BOOKSRUN_API_KEY", "SOLDCOMPS_API_KEY", "ANTHR
 vals = {n: env.get(n, "").strip().strip("\"'") for n in names}
 if missing := [n for n in names if not vals[n]]:
     raise SystemExit("Missing from .env: " + ", ".join(missing))
+vals.update({n: env[n].strip().strip("\"'") for n in ("BOOK_ALERT_USER", "BOOK_ALERT_PASSWORD", "BOOK_ALERT_TO") if env.get(n, "").strip("\"' \r")})   # alert emails, if set up
 low = lambda n: n.lower().replace("_", "-")
 app = {"location": os.environ["REGION"], "type": "Microsoft.App/containerApps", "properties": {
     "environmentId": os.environ["ENV_ID"],
@@ -39,12 +40,15 @@ app = {"location": os.environ["REGION"], "type": "Microsoft.App/containerApps", 
                       "secrets": [{"name": low(n), "value": v} for n, v in vals.items()]},
     "template": {
         "containers": [{"name": "book-scanner", "image": os.environ["IMAGE"], "resources": {"cpu": 0.25, "memory": "0.5Gi"},
-                        "env": [{"name": n, "secretRef": low(n)} for n in names] + [{"name": "DATA_DIR", "value": "/data"},
+                        "env": [{"name": n, "secretRef": low(n)} for n in vals] + [{"name": "DATA_DIR", "value": "/data"},
                                {"name": "PHOTO_LIMIT", "value": os.environ["PHOTO_LIMIT"]}, {"name": "DEPLOYED", "value": str(int(time.time()))}],
                         "volumeMounts": [{"volumeName": "list", "mountPath": "/data"}]}],
         "volumes": [{"name": "list", "storageType": "AzureFile", "storageName": os.environ["SHARE"],
                      "mountOptions": "uid=10001,gid=10001,dir_mode=0700,file_mode=0600"}],
-        "scale": {"minReplicas": 0, "maxReplicas": 1}}}}
+        # Asleep unless someone opens it, plus half an hour each morning for the price watch (watch.py).
+        "scale": {"minReplicas": 0, "maxReplicas": 1, "rules": [
+            {"name": "visits", "http": {"metadata": {"concurrentRequests": "50"}}},
+            {"name": "morning", "custom": {"type": "cron", "metadata": {"timezone": "America/Denver", "start": "0 6 * * *", "end": "30 6 * * *", "desiredReplicas": "1"}}}]}}}}
 open(sys.argv[1], "w").write(json.dumps(app))
 PY
 if q containerapp list -g "$RG" --query "[].name" | grep -qx "$APP"; then DO=update; else DO=create; fi

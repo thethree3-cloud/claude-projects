@@ -49,7 +49,8 @@ const mcp = { callTool: async (srv, tool, input) => {
   if (tool === 'value_isbn') return say(input.isbn === '0' ? { status: 'bad_isbn' } : window.__isbn || { status: 'no_offer', isbn: input.isbn, title: '', author: '', year: '' });
   if (tool === 'value_sold') return say(window.__sold);
   if (window.__limit) { window.__limit--; return say({ results: input.books.map((b, i) => i ? { status: 'error', message: 'Google Books limit reached. Try again later' } : { status: 'no_match' }) }); }
-  return say({ results: input.books.map(b => (window.__offers || {})[b.title] || { status: 'no_match' }) }); } };
+  if (window.__daily) return say({ results: input.books.map(() => (window.__daily === 'old' ? { status: 'error', message: 'Google Books limit reached. Try again later' } : { status: 'error', message: "Google's daily limit is reached", daily: true })) });
+  return say({ results: input.books.map(b => { const o = (window.__offers || {})[b.title] || { status: 'no_match' }, isbn = o.isbn || o.best?.isbn; return isbn && b.offers === false ? { status: 'isbn', isbn } : isbn && window.__spent ? { status: 'limit', kept: window.__spent === 'kept', isbn } : o; }) }); } };
 window.claude = { use: async n => ({ sample, mcp, db: { doc, collection: c => ({ doc: i => doc(c + '/' + i), onSnapshot: cb => { const f = () => cb(colSnap(c)); __subs.push(f); setTimeout(f, 20); } }) }, downloads: { save: async f => { __saved.push(f); } }, assets: { upload: async b => { if (window.__photoFail) throw { code: __photoFail }; const id = 'photo' + String((window.__photos ??= []).length).padStart(27, '0'); __photos.push([id, b.type, b.size]); return { id }; }, delete: async id => { (window.__gone ??= []).push(id); return { deleted: true }; } } })[n] || null };
 """
 
@@ -393,7 +394,7 @@ def main():
         tab(g, "pull")
         check("again: listed once, where it is now", g.inner_text("#pull").count("Good Textbook") == 1 and g.inner_text("#pull").count("Never Checked Pick") == 1 and "Sunday" not in g.inner_text("#pull"), g.inner_text("#pull"))
         sent = [x["title"] for m in g.evaluate("__mcp") if m[1] == "value_titles" for x in m[2]["books"]]
-        check("again: known books cost no lookups", "Good Textbook" not in sent and "Free Trade Oil" not in sent and "Brand New Arrival" in sent, sent)
+        check("again: known books cost no lookups, and a new plain one waits for a tap", sent == ["Never Checked Pick"], sent)
         tab(g, "shelf")
         g.click("#seen [data-pull] >> nth=0")
         check("again: a tucked book can still be pulled", "Dull Old Novel" in g.inner_text("#look") and g.inner_text("#seenN") == "2")
@@ -415,8 +416,8 @@ def main():
         no = [('Natural Cures "They" Don\'t Want You to Know About', "Kevin Trudeau", 'Debt Cures "They" Don\'t Want You to Know About', "Kevin Trudeau"), ("2003 Southern Living Annual Recipes", "", "2001 Southern Living Annual Recipes", ""),
               ("Girl Online: Going Solo", "Zoe Sugg", "Girl Online", "Zoe Sugg"), ("Dune Part One", "Herbert", "Dune Part Two", "Herbert"), ("Complete Craft: Crafty Gifts", "", "Complete Craft: Knitted Crafts", ""),
               ("Outliers", "", "Outliers", ""), ("Dull Old Novel", "Ann Smith", "Dull Old Novel", "Someone Else"), ("Cat", "Lee", "Car", "Lee")]
-        bad = [x for x in yes if not same(*x)] + [x for x in no if same(*x)]
-        check("same book: misreads match, look-alikes don't", not bad, bad)
+        wrong = [x for x in yes if not same(*x)] + [x for x in no if same(*x)]
+        check("same book: misreads match, look-alikes don't", not wrong, wrong)
         g.close()
 
         # the same day: a book moved to another shelf
@@ -489,8 +490,8 @@ def main():
           return [...document.querySelectorAll('button,.btn')].filter(e=>!e.disabled&&e.textContent.trim()).filter(e=>{const a=lum(getComputedStyle(e).color),b=lum(bg(e));return (Math.max(a,b)+.05)/(Math.min(a,b)+.05)<4.5}).map(e=>e.textContent.trim().slice(0,30))}"""
         for scheme in ("light", "dark"):
             g.emulate_media(color_scheme=scheme)
-            bad = g.evaluate(faint)
-            check(f"every button is readable, {scheme}", bad == [], bad)
+            faded = g.evaluate(faint)
+            check(f"every button is readable, {scheme}", faded == [], faded)
         g.emulate_media(color_scheme="light")
         check("daily: the other side starts at shelf 1", "Side B, shelf 1, book 1" in look and "Side B, shelf 3" not in look, look)
         check("daily: photos say which shelves they show", "Shelves 1 to 2" in pics and "Shelves 3 to 4" in pics, pics)
@@ -498,7 +499,7 @@ def main():
 
         # smaller minimum for trade-ins, results from BookScouter, stacks, books seen before, sales, backup
         c7 = b.new_context(viewport={"width": 390, "height": 844})
-        g = page(c7, reply="1|Early Childhood|Bredekamp|S|\n1|Zoo Animals|Patterson|S|\n2|Lost Trails|Smith|S|40,40 Regional history\n2|Left Behind Once|Jones|S|\nEND|0")
+        g = page(c7, reply="1|Early Childhood|Pearson|S|\n1|Zoo Animals|Patterson|S|\n2|Lost Trails|Smith|S|40,40 Regional history\n2|Left Behind Once|Jones|S|\nEND|0")
         js = g.evaluate
         A1, B1, C1 = "9780138049546", "9780878576135", "9780531100561"
         rr = "{fee:15,ship:5.5,min:2,extra:3,tmin:1}"
@@ -679,10 +680,15 @@ def main():
         g.set_input_files("#shelfFile", [photo])
         g.wait_for_selector("#look .tag.trade")
         g.wait_for_function("document.querySelector('#offerSt').hidden && document.querySelector('#priceSt').hidden")
+        sent = [c for c in js("__mcp") if c[1] == "value_titles"][-1]
+        check("picks and textbooks go first, by themselves", sent[0] == "Book prices" and [x["title"] for x in sent[2]["books"]] == ["Early Childhood", "Nursing Basics", "Power Plants"], sent)
+        check("the rest wait for a tap", g.inner_text("#offers") == "Check the other 3 titles with BooksRun", g.inner_text("#offers"))
+        g.click("#offers")
+        g.wait_for_function("document.querySelector('#look').innerText.includes('up to $40.00') && document.querySelector('#offerSt').hidden")
         look = g.inner_text("#look")
         calls = js("__mcp")
         sent = [c for c in calls if c[1] == "value_titles"][-1]
-        check("every readable title is sent, once", sent[0] == "Book prices" and [x["title"] for x in sent[2]["books"]] == ["Early Childhood", "Zoo", "Outliers", "Nursing Basics", "of Willow Creek", "Power Plants"], sent)
+        check("every other readable title is sent, once", [x["title"] for x in sent[2]["books"]] == ["Zoo", "Outliers", "of Willow Creek"] and not g.is_visible("#offers"), sent)
         check("server woken during the read", [c[1] for c in calls][0] == "value_isbn")
         check("possible trade-in names the edition", "up to $73.23" in look and "2023 edition" in look and "$0.30" in look, look)
         check("sure trade-in", "makes $18.00 or more" in look and g.inner_text("#c-buy") == "1", look)
@@ -696,10 +702,10 @@ def main():
         g.set_input_files("#shelfFile", [photo])
         g.wait_for_function("document.querySelectorAll('#which option').length===2 && document.querySelector('#offerSt').hidden && document.querySelector('#scanSt').hidden")
         check("the same shelf again costs no title lookups", not [c for c in js("__mcp")[n:] if c[1] == "value_titles"], js("__mcp")[n:])
-        js("window.__reply='1|Harbor Pilots|Quill|S|\\n1|Mountain Weather|Dane|S|\\n1|Clock Repair|Voss|S|\\nEND|0'")
+        js("window.__reply='1|Harbor Pilots|Wiley|S|\\n1|Mountain Weather|Wiley|S|\\n1|Clock Repair|Wiley|S|\\nEND|0'")
         js("window.__limit=2;window.limitWait=300")
         g.set_input_files("#shelfFile", [photo])
-        g.wait_for_function("document.querySelector('#offerSt').innerText.includes('carries on in a minute')")
+        g.wait_for_function("document.querySelector('#offerSt').innerText.includes('tries again in a minute')")
         g.wait_for_function("document.querySelector('#offerSt').hidden && document.querySelector('#priceSt').hidden && document.querySelector('#scanSt').hidden")
         check("carries on after the per-minute limit", js("__limit") == 0 and not g.is_visible("#offers"))
         g.click("#delShelf")

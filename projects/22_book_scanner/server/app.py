@@ -25,6 +25,7 @@ from prices import MAX_BOOKS, Prices
 class Book(BaseModel):
     title: str = Field(max_length=300, description="Title as read from the spine")
     author: str = Field(default="", max_length=200, description="Author or publisher from the spine, if known")
+    offers: bool = Field(default=True, description="False finds the ISBN only, without using a BooksRun lookup")
 
 
 def build(prices, base_url, password, secret, port=8000, callbacks=CALLBACKS):
@@ -44,14 +45,15 @@ def build(prices, base_url, password, secret, port=8000, callbacks=CALLBACKS):
     async def value_titles(books: list[Book]) -> dict:
         """BooksRun buyback offers for up to 25 books known only by title and author, such as from a shelf photo.
 
-        Returns {"results": [...]} in the same order. Each has a status: ok, no_offer, no_isbn, no_match or error.
+        Returns {"results": [...]} in the same order. Each has a status: ok, no_offer, no_isbn, no_match, isbn, limit, later or error.
         ok adds best (the edition with the highest offer in Good condition: isbn, title, author, year, good),
         no_offer adds isbn (the newest edition found). ok also has low (the lowest offer among the editions checked), editions, checked, and unsure (the title fits several authors).
+        isbn (offers was false) and limit (no BooksRun lookups to spare) add isbn only; kept means lookups are being kept for barcodes.
         The spine doesn't show the edition, so best is a possible value; confirm it with value_isbn.
         """
         if not 1 <= len(books) <= MAX_BOOKS:
             raise ValueError(f"Send 1 to {MAX_BOOKS} books at a time.")
-        return {"results": await asyncio.gather(*(prices.by_title(b.title, b.author) for b in books))}
+        return {"results": await asyncio.gather(*(prices.by_title(b.title, b.author, b.offers) for b in books))}
 
     @mcp.tool(annotations=look, structured_output=False)
     async def value_isbn(isbn: str) -> dict:

@@ -13,6 +13,7 @@ import sys
 import threading
 import time
 import unittest
+from unittest import mock
 from urllib.parse import parse_qs, urlparse
 
 import httpx
@@ -55,12 +56,25 @@ class Fake:
                                               sale("SIGNED Cookie Cookbook Clem", 200)]}.get(q, [])
             return httpx.Response(200, json={"items": items}, headers={"x-usage-remaining": "93"})
         if "booksrun" in req.url.host:
+            if self.mode == "spent":
+                return httpx.Response(200, json={"result": {"status": "error", "text": "API limit is reached, contact affiliate@booksrun.com for assistance."}})
             if self.mode == "badkey":
                 return httpx.Response(200, json={"result": {"status": "error", "text": "Invalid key"}})
             offers = {"9780138049546": 73.23, "9780138019990": 0.3, "9780531100561": 0}
             i = req.url.path.split("/")[-1]
             t = {"Average": 1, "Good": offers[i], "New": 2} if i in offers else "Isbn not found"
             return httpx.Response(200, json={"result": {"status": "success", "text": t}}, headers={"content-type": "text/html"})
+        if "openlibrary" in req.url.host:
+            if req.url.path.endswith("editions.json"):
+                return httpx.Response(200, json={"entries": [{"isbn_13": ["9780138019990"], "publish_date": "2010"}, {"isbn_10": ["0138049548"], "publish_date": "Jan 2023"}, {}]})
+            if req.url.params.get("isbn"):
+                return httpx.Response(200, json={"docs": [{"title": "Growth of Cities", "author_name": ["Hanmer"]}]})
+            if self.mode in ("limit", "down") or "Effective" not in req.url.params.get("title", ""):
+                return httpx.Response(200, json={"docs": []}) if self.mode == "day" else httpx.Response(429, json={})
+            return httpx.Response(200, json={"docs": [{"key": "/works/OL2W", "title": "REVEL for Effective Practices", "author_name": ["Bredekamp"]},
+                                                      {"key": "/works/OL1W", "title": "Effective practices", "author_name": ["Sue Bredekamp"]}][::-1]})
+        if self.mode == "day":
+            return httpx.Response(429, json={"error": {"message": "Quota exceeded for limit 'Queries per day'", "details": [{"window_start_time": str(int(time.time()) - 100)}]}})
         if self.mode == "limit":
             return httpx.Response(429, json={})
         if self.mode == "down":
@@ -154,6 +168,42 @@ class Lookups(unittest.TestCase):
             self.assertNotIn("KEY", json.dumps(r))
             self.assertEqual(len(f.calls), 1)          # failures are not retried
         self.assertEqual(asyncio.run(Prices("a", "b").sold("9780531100561"))["status"], "error")
+
+    def test_google_used_up_for_the_day(self):
+        f, p = fake_prices()
+        f.mode, p.lib_pause = "day", 0
+        r = self.ask(p, "Effective Practices", "Bredekamp")
+        self.assertEqual((r["status"], r["best"]["isbn"], r["low"]), ("ok", "9780138049546", .3))
+        self.assertEqual(self.ask(p, "Some Other Book", "Nobody"), {"status": "later"})      # not called unknown
+        self.assertEqual(sum("googleapis" in c for c in f.calls), 1)                          # Google isn't asked again
+        self.assertGreater(p.google_back, time.time() + 80000)
+        r = asyncio.run(p.by_isbn("9780531100561"))
+        self.assertEqual((r["title"], r["author"], r["status"]), ("Growth of Cities", "Hanmer", "ok"))
+        f.mode = ""
+        p.google_back = 0
+        self.assertEqual(self.ask(p, "Some Other Book", "Nobody")["status"], "no_match")
+
+    def test_booksrun_used_up(self):
+        f, p = fake_prices()
+        f.mode = "spent"
+        self.assertEqual(self.ask(p, "Effective Practices", "Bredekamp"), {"status": "limit", "kept": False, "editions": 2, "checked": 0, "isbn": "9780138049546"})
+        n = sum("booksrun" in c for c in f.calls)
+        r = asyncio.run(p.by_isbn("9780138049546"))
+        self.assertEqual((r["status"], r["message"]), ("error", "BooksRun's lookup limit is reached"))
+        self.assertEqual(sum("booksrun" in c for c in f.calls), n)       # not asked again for a while
+
+    def test_shelves_leave_lookups_for_barcodes(self):
+        f, p = fake_prices()
+        with mock.patch("prices.SHELF_MOST", 1):
+            r = self.ask(p, "Effective Practices", "Bredekamp")
+        self.assertEqual((r["status"], r["kept"], r["isbn"]), ("limit", True, "9780138049546"))
+        self.assertEqual(asyncio.run(p.by_isbn("9780138049546"))["status"], "ok")
+
+    def test_isbn_only_leaves_booksrun_alone(self):
+        f, p = fake_prices()
+        r = asyncio.run(p.by_title("Effective Practices", "Bredekamp", offers=False))
+        self.assertEqual((r["status"], r["isbn"]), ("isbn", "9780138049546"))
+        self.assertFalse([c for c in f.calls if "booksrun" in c])
 
     def test_repeat_uses_cache(self):
         f, p = fake_prices()

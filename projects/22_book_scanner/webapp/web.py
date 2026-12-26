@@ -7,12 +7,14 @@ ANTHROPIC_API_KEY                         reads shelf photos; without it, everyt
 SCANNER_WEB_PASSWORD, SCANNER_WEB_SECRET  the shared password (12+) and cookie-signing secret (32+)
 DATA_DIR                                  where the shared list is kept
 PHOTO_LIMIT                               most dollars a month for reading photos (default 10)
+BOOK_ALERT_USER, _PASSWORD, _TO           optional: email price-watch alerts from this address (an app password) to these
 
 The page is ../index.html, the same file the Claude artifact uses; web.js stands in for Claude.
 Run one copy only: the list is held in memory and written through to DATA_DIR.
 """
 import asyncio
 import base64
+import contextlib
 import copy
 import hashlib
 import hmac
@@ -34,6 +36,7 @@ from starlette.routing import Route
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "server"))
 from prices import MAX_BOOKS, Prices  # noqa: E402
+from watch import Watch, mailer  # noqa: E402
 
 MODEL = "claude-sonnet-5-6"          # read 75 of 79 hand-checked titles, against 70-73 for Opus 5.5 at three times the cost
 PRICE_IN, PRICE_OUT = 2 / 1e6, 10 / 1e6
@@ -42,7 +45,7 @@ COOKIE, STAY = "scanner", 180 * 86400
 MAX_FAILS, FAIL_WINDOW = 8, 900
 MAX_DOC, MAX_DOCS, MAX_IMAGE = 1_000_000, 3000, 5_000_000
 MAX_PHOTO, MAX_PHOTOS = 1_500_000, 2500       # saved shelf photos; the storage share holds 5 GB
-PATH = re.compile(r"(shelves|cart)/[a-z0-9]{1,40}|settings/main")
+PATH = re.compile(r"(shelves|cart)/[a-z0-9]{1,40}|settings/(?:main|watch)")
 log = logging.getLogger("scanner")
 
 
@@ -180,7 +183,7 @@ SAFE = {"X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin", "
         "font-src https://fonts.gstatic.com; img-src 'self' blob: data:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"}
 
 
-def build(prices, claude, folder, password, secret, limit=10.0, https=True, page=HERE.parent / "index.html"):
+def build(prices, claude, folder, password, secret, limit=10.0, https=True, page=HERE.parent / "index.html", send=None, url="", daily=False, pause=.5):
     html = page.read_text(encoding="utf-8")
     prompts = {k: re.search(rf"const {k.upper()}_PROMPT = `(.*?)`;", html, re.S)[1] for k in KINDS}
     first = '<script src="https://cdn.jsdelivr.net/'
@@ -188,6 +191,7 @@ def build(prices, claude, folder, password, secret, limit=10.0, https=True, page
         raise SystemExit("index.html changed: can't tell where to add web.js")
     html = html.replace(first, '<script src="/web.js"></script>\n' + first)
     store, budget, door = Store(folder), Budget(folder, limit), Door(password, secret)
+    watch, tasks = Watch(store, prices, send, url, pause), set()
 
     def answer(fn, signed=True):
         async def go(request):
@@ -254,7 +258,7 @@ def build(prices, claude, folder, password, secret, limit=10.0, https=True, page
         books = d.get("books")
         if tool != "value_titles" or not isinstance(books, list) or not 1 <= len(books) <= MAX_BOOKS or not all(isinstance(b, dict) for b in books):
             raise Say(400, "bad_request", "That request was not understood.")
-        return {"results": await asyncio.gather(*(prices.by_title(text(b, "title", 300), text(b, "author", 200)) for b in books))}
+        return {"results": await asyncio.gather(*(prices.by_title(text(b, "title", 300), text(b, "author", 200), b.get("offers") is not False) for b in books))}
 
     photos, photo_id = Path(folder) / "photos", re.compile(r"[0-9a-f]{32}")
 
@@ -360,6 +364,27 @@ def build(prices, claude, folder, password, secret, limit=10.0, https=True, page
             return Response(status_code=304, headers=h) if request.headers.get("if-none-match") == tag else Response(text, media_type=kind, headers=h)
         return go
 
+    def start(job):
+        t = asyncio.create_task(job)
+        tasks.add(t)                         # asyncio only keeps a weak hold on tasks
+        t.add_done_callback(tasks.discard)
+
+    async def check_now(_):
+        if watch.busy:
+            return {"say": "Already checking."}
+        if (ago := time.time() - watch.tried) < 1800:
+            raise Say(429, "too_soon", f"Prices were just checked. Try again in {int((1800 - ago) // 60) + 1} minutes.")
+        start(watch.run(again=True))
+        return {"say": "Checking BooksRun. New offers show up here as they come in."}
+
+    @contextlib.asynccontextmanager
+    async def life(_):
+        if daily:
+            start(watch.daily())
+        yield
+        for t in list(tasks):
+            t.cancel()
+
     async def health(_):
         return PlainTextResponse("ok")
 
@@ -369,7 +394,9 @@ def build(prices, claude, folder, password, secret, limit=10.0, https=True, page
         Route("/api/data", answer(data)), Route("/api/data/{path:path}", answer(write), methods=["POST"]),
         Route("/api/prices/{tool}", answer(price), methods=["POST"]),
         Route("/api/photos", answer(add_photo), methods=["POST"]), Route("/api/photos/{id}", answer(drop_photo), methods=["DELETE"]), Route("/_blob/{id}", show_photo),
-        Route("/api/use", answer(use)), Route("/api/read/{kind}", answer(read), methods=["POST"])])
+        Route("/api/watch", answer(check_now), methods=["POST"]),
+        Route("/api/use", answer(use)), Route("/api/read/{kind}", answer(read), methods=["POST"])], lifespan=life)
+    app.state.watch = watch
     app.state.store, app.state.budget, app.state.door = store, budget, door
     return app
 
@@ -380,8 +407,11 @@ def main():
     if missing := [n for n in ("GOOGLE_BOOKS_API_KEY", "BOOKSRUN_API_KEY", "SCANNER_WEB_PASSWORD", "SCANNER_WEB_SECRET", "DATA_DIR") if not env(n)]:
         raise SystemExit("Missing settings: " + ", ".join(missing))
     claude = anthropic.AsyncAnthropic(api_key=env("ANTHROPIC_API_KEY"), timeout=300, max_retries=1) if env("ANTHROPIC_API_KEY") else None
+    mail = [env(n) for n in ("BOOK_ALERT_USER", "BOOK_ALERT_PASSWORD", "BOOK_ALERT_TO")]
+    send = mailer(*mail, env("BOOK_ALERT_HOST", "smtp.gmail.com")) if all(mail) else None
+    url = f"https://{env('CONTAINER_APP_NAME')}.{env('CONTAINER_APP_ENV_DNS_SUFFIX')}" if env("CONTAINER_APP_ENV_DNS_SUFFIX") else ""
     app = build(Prices(env("GOOGLE_BOOKS_API_KEY"), env("BOOKSRUN_API_KEY"), sold_key=env("SOLDCOMPS_API_KEY")), claude, env("DATA_DIR"),
-                env("SCANNER_WEB_PASSWORD"), env("SCANNER_WEB_SECRET"), float(env("PHOTO_LIMIT", "10")), https=env("HTTPS", "1") != "0")
+                env("SCANNER_WEB_PASSWORD"), env("SCANNER_WEB_SECRET"), float(env("PHOTO_LIMIT", "10")), https=env("HTTPS", "1") != "0", send=send, url=url, daily=True)
     uvicorn.run(app, host=env("HOST", "0.0.0.0"), port=int(env("PORT", "8000")), log_level="warning")
 
 

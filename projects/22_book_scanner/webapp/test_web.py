@@ -19,7 +19,7 @@ class Prices:
     async def by_isbn(self, isbn):
         return {"status": "ok", "isbn": isbn, "title": "T", "author": "A", "year": "2020", "offer": {"average": 6, "good": 9, "new": 12}}
 
-    async def by_title(self, title, author):
+    async def by_title(self, title, author, offers=True):
         return {"status": "no_match", "asked": title}
 
     async def sold(self, isbn, title, author):

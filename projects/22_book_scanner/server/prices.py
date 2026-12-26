@@ -1,4 +1,8 @@
-"""Book lookups: spine title -> likely ISBNs (Google Books) -> buyback offers (BooksRun), and eBay sales (SoldComps).
+"""Book lookups: spine title -> likely ISBNs (Google Books, or Open Library when Google is used up) -> buyback offers
+(BooksRun), and eBay sales (SoldComps).
+
+Google allows 1,000 lookups a day. BooksRun has a limit too, but doesn't say how big, so shelves get at most SHELF_MOST
+BooksRun lookups a day (counted since this server started) and the rest are kept for scanned barcodes.
 
 Each API key travels only to its own service. They never appear in results, errors or logs.
 """
@@ -17,12 +21,17 @@ logging.getLogger("httpcore").setLevel(logging.WARNING)
 GOOGLE = "https://www.googleapis.com/books/v1/volumes"
 BOOKSRUN = "https://booksrun.com/api/price/sell/"
 SOLDCOMPS = "https://api.sold-comps.com/v1/scrape"
-MAX_BOOKS, MAX_ISBNS = 25, 8
+OPENLIB = "https://openlibrary.org"
+MAX_BOOKS, MAX_ISBNS, SHELF_MOST = 25, 3, 600
 DAY = 86400
 
 
 class ServiceError(Exception):
     """A message that is safe to show."""
+
+
+class LimitReached(ServiceError):
+    """Used up for now: asking again soon won't help."""
 
 
 def words(s):
@@ -94,6 +103,8 @@ class Prices:
         self.google_gate, self.booksrun_gate = asyncio.Semaphore(4), asyncio.Semaphore(4)
         self.editions_seen, self.offers_seen = Cache(30 * DAY), Cache(DAY // 2)
         self.sales_seen, self.sold_gate = Cache(DAY), asyncio.Semaphore(2)
+        self.google_back = self.booksrun_back = self.lib_next = 0      # when each may be asked again
+        self.lib_turn, self.lib_pause, self.shelf = asyncio.Lock(), 1.05, ["", 0]
 
     async def _json(self, gate, name, url, **kw):
         for attempt in range(3):
@@ -105,6 +116,10 @@ class Prices:
                     raise ServiceError(f"{name} did not answer") from None
                 await asyncio.sleep(1)
                 continue
+            if name == "Google Books" and r.status_code == 429 and "per day" in r.text.lower():
+                m = re.search(r'window_start_time\W+(\d{9,11})', r.text)
+                self.google_back = max(time.time() + 600, int(m[1]) + DAY if m else 0)
+                raise LimitReached("Google's daily limit is reached")
             if r.status_code in (429, 500, 502, 503) and attempt < 2:
                 await asyncio.sleep(1.5 * (attempt + 1))
                 continue
@@ -118,9 +133,33 @@ class Prices:
                 raise ServiceError(f"{name} sent an unreadable answer") from None
 
     async def _google(self, q):
+        if self.google_back > time.time():
+            raise LimitReached("Google's daily limit is reached")
         d = await self._json(self.google_gate, "Google Books", GOOGLE, headers={"X-goog-api-key": self.google_key},
                              params={"q": q, "maxResults": 20, "printType": "books", "country": "US"})
         return [v.get("volumeInfo", {}) for v in d.get("items", [])]
+
+    async def _library(self, path, **params):
+        """Open Library, at the one request a second it allows."""
+        async with self.lib_turn:
+            await asyncio.sleep(max(0, self.lib_next - time.time()))
+            self.lib_next = time.time() + self.lib_pause
+        return await self._json(self.google_gate, "Open Library", OPENLIB + path, params=params)
+
+    async def _library_books(self, title, author):
+        """Open Library's editions of a title, in the shape Google Books uses."""
+        d = await self._library("/search.json", title=title, limit=5, fields="key,title,subtitle,author_name", **({"author": author} if author else {}))
+        works = [w for w in d.get("docs", []) if same_title(title, w.get("title", ""), w.get("subtitle", "")) and re.fullmatch(r"/works/OL\d+W", str(w.get("key")))]
+        if not works:
+            return []
+        w = works[0]
+        out = []
+        for e in (await self._library(w["key"] + "/editions.json", limit=50)).get("entries", []):
+            year = re.search(r"\b(1[5-9]|20)\d\d\b", str(e.get("publish_date", "")))
+            out.append({"title": w["title"], "authors": w.get("author_name", [])[:3], "publishedDate": year[0] if year else "",
+                        "industryIdentifiers": [{"identifier": i} for i in [*(e.get("isbn_13") or []), *(e.get("isbn_10") or [])]]})
+        # Several works fitting a title with no author means it could be any of them.
+        return out + [{"title": x["title"], "authors": x.get("author_name", [])[:1]} for x in works[1:]]
 
     async def editions(self, title, author=""):
         """Editions whose title fits the spine, newest first: [{isbn, title, author, year}]."""
@@ -128,13 +167,20 @@ class Prices:
         if (hit := self.editions_seen.get(k)) is not None:
             return hit
         clean = lambda s: re.sub(r'["\\]', " ", s).strip()  # noqa: E731
-        found = await self._google(f'intitle:"{clean(title)}"' + (f' inauthor:"{clean(author)}"' if author else ""))
-        fits = [i for i in found if same_title(title, i.get("title", ""), i.get("subtitle", ""))]
-        if not fits and author:                    # the spine may name a publisher, or only part of the author
-            last = set(words(author))
-            fits = [i for i in await self._google(f"{clean(title)} {clean(author)}")
-                    if same_title(title, i.get("title", ""), i.get("subtitle", ""))
-                    and last & set(words(" ".join(i.get("authors", [])) + " " + i.get("publisher", "")))]
+        sure = True
+        try:
+            found = await self._google(f'intitle:"{clean(title)}"' + (f' inauthor:"{clean(author)}"' if author else ""))
+            fits = [i for i in found if same_title(title, i.get("title", ""), i.get("subtitle", ""))]
+            if not fits and author:                    # the spine may name a publisher, or only part of the author
+                last = set(words(author))
+                fits = [i for i in await self._google(f"{clean(title)} {clean(author)}")
+                        if same_title(title, i.get("title", ""), i.get("subtitle", ""))
+                        and last & set(words(" ".join(i.get("authors", [])) + " " + i.get("publisher", "")))]
+        except ServiceError as e:
+            try:
+                fits, sure = await self._library_books(clean(title), clean(author)), False
+            except ServiceError as e2:
+                raise type(e)(f"{e}, and {e2}") from None
         out = {}
         for i in fits:
             for y in i.get("industryIdentifiers", []):
@@ -142,15 +188,18 @@ class Prices:
                 if isbn and re.match(r"978[01]|979", isbn):     # English-language ISBN groups
                     out.setdefault(isbn, {"isbn": isbn, "title": i.get("title", ""), "author": (i.get("authors") or [""])[0],
                                           "year": str(i.get("publishedDate", ""))[:4]})
-        res = {"fits": len(fits), "authors": len({tuple(words((i.get("authors") or [""])[0])[-1:]) for i in fits}),
+        res = {"sure": sure, "fits": len(fits), "authors": len({tuple(words((i.get("authors") or [""])[0])[-1:]) for i in fits}),
                "list": sorted(out.values(), key=lambda e: e["year"], reverse=True)}
-        self.editions_seen.put(k, res)
+        if sure or res["list"]:                    # Google may still know a title Open Library doesn't
+            self.editions_seen.put(k, res)
         return res
 
-    async def offer(self, isbn):
-        """BooksRun's buyback offer {average, good, new} in dollars, or None if it doesn't know the ISBN."""
-        if (hit := self.offers_seen.get(isbn)) is not None:
+    async def offer(self, isbn, fresh=False):
+        """BooksRun's buyback offer {average, good, new} in dollars, or None if it doesn't know the ISBN. fresh: don't reuse a recent answer."""
+        if not fresh and (hit := self.offers_seen.get(isbn)) is not None:
             return hit or None
+        if self.booksrun_back > time.time():
+            raise LimitReached("BooksRun's lookup limit is reached")
         d = await self._json(self.booksrun_gate, "BooksRun", BOOKSRUN + isbn, params={"key": self.booksrun_key})
         res = d.get("result") if isinstance(d, dict) else None
         t = res.get("text") if isinstance(res, dict) else None
@@ -158,23 +207,45 @@ class Prices:
             val = {k.lower(): float(t.get(k) or 0) for k in ("Average", "Good", "New")}
         elif "not found" in str(t).lower():
             val = {}
+        elif "limit" in str(t).lower():
+            self.booksrun_back = time.time() + 900
+            raise LimitReached("BooksRun's lookup limit is reached")
         else:                                      # e.g. a bad key: never report that as "no offer"
             raise ServiceError("BooksRun gave an unexpected answer")
         self.offers_seen.put(isbn, val)
         return val or None
 
-    async def by_title(self, title, author=""):
+    def _shelf_may(self, n):
+        """Whether a shelf title may use n more BooksRun lookups today."""
+        day = time.strftime("%Y-%m-%d", time.gmtime(time.time() - 8 * 3600))
+        if self.shelf[0] != day:
+            self.shelf = [day, 0]
+        if self.shelf[1] + n > SHELF_MOST:
+            return False
+        self.shelf[1] += n
+        return True
+
+    async def by_title(self, title, author="", offers=True):
+        """offers=False finds the ISBN only and leaves BooksRun alone."""
         title, author = str(title or "").strip()[:200], str(author or "").strip()[:120]
         if not words(title):
             return {"status": "no_match"}
         try:
             ed = await self.editions(title, author)
             if not ed["fits"]:
-                return {"status": "no_match"}
+                return {"status": "no_match" if ed["sure"] else "later"}      # later: ask Google again when it is back
             if not ed["list"]:
                 return {"status": "no_isbn"}
             some = ed["list"][:MAX_ISBNS]
+            if not offers:
+                return {"status": "isbn", "editions": len(ed["list"]), "checked": 0, "isbn": some[0]["isbn"]}
+            if not self._shelf_may(sum(self.offers_seen.get(e["isbn"]) is None for e in some)):
+                return {"status": "limit", "kept": True, "editions": len(ed["list"]), "checked": 0, "isbn": some[0]["isbn"]}
             offers = await asyncio.gather(*(self.offer(e["isbn"]) for e in some))
+        except LimitReached as e:
+            if "BooksRun" not in str(e):
+                return {"status": "error", "message": str(e), "daily": True}
+            return {"status": "limit", "kept": False, "editions": len(ed["list"]), "checked": 0, "isbn": some[0]["isbn"]}
         except ServiceError as e:
             return {"status": "error", "message": str(e)}
         rows = [{**e, "good": o["good"] if o else None} for e, o in zip(some, offers)]
@@ -193,11 +264,18 @@ class Prices:
             try:
                 hit = self.editions_seen.get(isbn)
                 if hit is None:
-                    hit = next((i for i in await self._google(f"isbn:{isbn}")
-                                if isbn in {isbn13(y.get("identifier")) for y in i.get("industryIdentifiers", [])}), {})
-                    self.editions_seen.put(isbn, hit)
+                    try:
+                        hit = next((i for i in await self._google(f"isbn:{isbn}")
+                                    if isbn in {isbn13(y.get("identifier")) for y in i.get("industryIdentifiers", [])}), {})
+                    except LimitReached:           # don't hold up the offer if Open Library is busy with a shelf
+                        d = await asyncio.wait_for(self._library("/search.json", isbn=isbn, limit=1, fields="title,author_name"), 5)
+                        hit = next(({"title": x.get("title", ""), "authors": x.get("author_name", [])} for x in d.get("docs", [])), None)
+                    if hit is None:
+                        hit = {}
+                    else:
+                        self.editions_seen.put(isbn, hit)
                 return {"title": hit.get("title", ""), "author": (hit.get("authors") or [""])[0], "year": str(hit.get("publishedDate", ""))[:4]}
-            except ServiceError:
+            except (ServiceError, asyncio.TimeoutError):
                 return {"title": "", "author": "", "year": ""}
 
         async def price():

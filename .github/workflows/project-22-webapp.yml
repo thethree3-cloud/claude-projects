@@ -27,7 +27,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r webapp/requirements.txt
-      - run: python -m unittest test_web
+      - run: python -m unittest test_web test_watch
         working-directory: projects/22_book_scanner/webapp
       - run: docker build -f webapp/Dockerfile -t $IMAGE:latest -t $IMAGE:${{ github.sha }} .
       - name: The image starts and is closed without the password
